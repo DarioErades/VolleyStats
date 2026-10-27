@@ -22,7 +22,7 @@ export const SUBTIPOS_PISTA = {
   saque: [
     { label: 'Flotante pie',   key: 'f' },
     { label: 'Flotante salto', key: 'j' },
-    { label: 'Potente',        key: 'p' },
+    { label: 'Potente',        key: 'r' },
     { label: 'Topspin',        key: 't' },
   ],
   recepcion: [
@@ -38,7 +38,7 @@ export const SUBTIPOS_PISTA = {
     { label: 'Diagonal',       key: 'd' },
     { label: 'Línea',          key: 'l' },
     { label: 'Centro (rápida)',key: 'm' },
-    { label: 'Pipe',           key: 'p' },
+    { label: 'Pipe',           key: 'i' },
     { label: 'Finta/Tip',      key: 't' },
     { label: 'Segundo toque',  key: '2' },
     { label: 'Zaguero',        key: 'z' },
@@ -49,7 +49,7 @@ export const SUBTIPOS_PISTA = {
     { label: 'Triple',     key: '3' },
   ],
   defensa: [
-    { label: 'Plancha',  key: 'p' },
+    { label: 'Plancha',  key: 'c' },
     { label: 'Rodilla',  key: 'r' },
     { label: 'Normal',   key: 'n' },
   ],
@@ -63,7 +63,7 @@ export const SUBTIPOS_PISTA = {
   ],
   error_general: [
     { label: 'Red / Invasión',      key: 'r' },
-    { label: 'Posición / Rotación', key: 'p' },
+    { label: 'Posición / Rotación', key: 'o' },
     { label: 'Retención / Dobles',  key: 'd' },
     { label: 'Conducta / Tarjeta',  key: 'c' },
   ],
@@ -85,11 +85,11 @@ export const RESULTADOS_PISTA = {
 export const RESULTADOS_POR_ACCION = {
   saque:      ['#', '+', '-', '='],         // Ace, positivo, negativo, error
   recepcion:  ['#', '+', '!', '-', '/', '='], // La / es una recepción que regala balón, pero no cierra el rally
-  colocacion: ['#', '+', '!', '='],         // Asist. punto, buena, mala, error
+  colocacion: ['#', '+', '!', '-', '='],    // Asist. punto, buena, mala, pobre, error
   ataque:     ['#', '+', '!', '-', '/', '='],    // Kill, continuidad, negativa, pobre, bloqueado, error
-  bloqueo:    ['#', '+', '='],              // Stuff block, toque, error
-  defensa:    ['#', '+', '!', '/', '='],    // La / es una defensa que regala balón, pero no cierra el rally
-  freeball:   ['#', '+', '!', '='],         // Doble positiva, buena, mala, error
+  bloqueo:    ['#', '+', '-', '='],         // Stuff block, toque positivo, toque negativo, error
+  defensa:    ['#', '+', '!', '-', '/', '='], // La / es una defensa que regala balón, pero no cierra el rally
+  freeball:   ['#', '+', '!', '-', '='],    // Doble positiva, buena, mala, pobre, error
   tiempo_muerto: ['+'],                     // Registro de tiempo muerto
   cambio:     ['+'],                        // Cambio realizado con éxito
   rival:      ['#', '='],                   // '#' = Acierto Rival (punto del rival), '=' = Error Rival (punto a favor)

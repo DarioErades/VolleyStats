@@ -154,3 +154,61 @@ export function resumenSet(ralliesDelSet) {
   });
   return res;
 }
+
+// ---- Modo complejo: acciones de los dos equipos ----
+// Las acciones del rival llevan `equipo = 'rival'`. Las estadísticas de un equipo solo deben ver
+// sus acciones; del otro equipo basta con la que cierra el punto, convertida en «Acierto/Error
+// rival» como en el modo simple. Así todo el cálculo existente sirve sin cambios.
+export const esDelRival = (a) => a?.equipo === 'rival';
+
+function comoPuntoDelOtro(a, ganador) {
+  return {
+    ...a, equipo: 'local', tipo_accion: 'rival', dorsal: 0, codigo: '',
+    resultado: ganador === 'rival' ? '#' : '=', subtipo: ganador === 'rival' ? 'Acierto Rival' : 'Error Rival'
+  };
+}
+
+function ganadorPorMarcador(a) {
+  const dl = num(a.marcador_local) - num(a.marcador_pre_local);
+  const dr = num(a.marcador_rival) - num(a.marcador_pre_rival);
+  if (dl > 0) return 'local';
+  if (dr > 0) return 'rival';
+  return ganadorAccion(a);
+}
+
+export function vistaLocal(acciones) {
+  if (!acciones.some(esDelRival)) return acciones;
+  return acciones.flatMap((a) => {
+    if (!esDelRival(a)) return [a];
+    return cierraPunto(a) ? [comoPuntoDelOtro(a, ganadorPorMarcador(a))] : [];
+  });
+}
+
+const otroEquipo = (e) => (e === 'local' ? 'rival' : e === 'rival' ? 'local' : e);
+
+// El partido visto desde el rival: sus acciones pasan a ser «las nuestras» y se da la vuelta al marcador.
+// Cada acción del modo complejo guarda también la rotación del rival (`rotacion_rival`).
+export function vistaRival(acciones) {
+  return acciones.flatMap((a) => {
+    const espejo = {
+      ...a,
+      marcador_local: a.marcador_rival, marcador_rival: a.marcador_local,
+      marcador_pre_local: a.marcador_pre_rival, marcador_pre_rival: a.marcador_pre_local,
+      equipo_al_saque: otroEquipo(a.equipo_al_saque), saque_inicio: otroEquipo(a.saque_inicio),
+      rotacion: Number(a.rotacion_rival) || a.rotacion
+    };
+    if (a.tipo_accion === 'fin_set') return [{ ...espejo, resultado: otroEquipo(a.resultado) }];
+    if (a.tipo_accion === 'tiempo_muerto') {
+      return [{ ...espejo, subtipo: /local/i.test(a.subtipo || '') ? 'Solicitado por Rival' : 'Solicitado por Local' }];
+    }
+    if (esDelRival(a)) return [{ ...espejo, equipo: 'local' }];
+    if (a.tipo_accion === 'cambio') return [];
+    return cierraPunto(espejo) ? [comoPuntoDelOtro(espejo, ganadorPorMarcador(espejo))] : [];
+  });
+}
+
+// Rotaciones que lleva el rival en un set: rota cada vez que gana un punto con nuestro saque.
+export function girosRivalEnSet(accionesDelSet) {
+  return resumirRallies(accionesDelSet)
+    .filter((r) => r.cerrado && r.ganador === 'rival' && r.saqueInicio === 'local').length;
+}

@@ -47,6 +47,17 @@ function renderPage(container) {
 
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div>
+                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Estilo de interfaz</div>
+                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Tema nuevo (estilo profesional de análisis) o el tema viejo de la app</div>
+                    </div>
+                    <div class="theme-toggle-group" style="display: flex; gap: 8px;">
+                        <button class="btn ui-opt ${prefs.uiStyle !== 'clasico' ? 'btn-primary' : 'btn-secondary'}" data-ui="nuevo" style="white-space: nowrap;">✨ Tema nuevo</button>
+                        <button class="btn ui-opt ${prefs.uiStyle === 'clasico' ? 'btn-primary' : 'btn-secondary'}" data-ui="clasico" style="white-space: nowrap;">🕹️ Tema viejo</button>
+                    </div>
+                </div>
+
+                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <div>
                         <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Tema</div>
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Elige entre modo claro u oscuro</div>
                     </div>
@@ -148,6 +159,17 @@ function renderPage(container) {
 function bindEvents(container) {
     container.querySelector('#btn-back')?.addEventListener('click', () => {
         router.navigate('dashboard-pista');
+    });
+
+    container.querySelectorAll('.ui-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setPrefs({ uiStyle: btn.dataset.ui });
+            container.querySelectorAll('.ui-opt').forEach(b => {
+                b.classList.toggle('btn-primary', b === btn);
+                b.classList.toggle('btn-secondary', b !== btn);
+            });
+            showToast('Estilo de interfaz actualizado', 'success');
+        });
     });
 
     container.querySelectorAll('.theme-opt').forEach(btn => {

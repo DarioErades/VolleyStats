@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { descargarYtDlp } from './utils/ytdlp-helper.js';
 import { getFfmpegPath, tieneAudio } from './utils/ffmpeg-helper.js';
-import { resumirRallies, siguientePunto } from './utils/rallies-pista.js';
+import { resumirRallies, siguientePunto, vistaLocal, vistaRival } from './utils/rallies-pista.js';
 import { buscarEquipoCoincidente } from './utils/equipos-vinculo-pista.js';
 import { randomUUID } from 'node:crypto';
 
@@ -205,13 +205,14 @@ ipcMain.handle('pista:partidos:getById', (_event, id) => {
 ipcMain.handle('pista:partidos:create', (_event, data) => {
   const db = getDBPista();
   const stmt = db.prepare(`
-    INSERT INTO partidos_pista (fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre, video_tipo, video_url, resultado, resultado_parciales, notas, finalizado, carpeta_id, llevar_rotaciones, rotaciones_iniciales)
-    VALUES (@fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre, @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado, @carpeta_id, @llevar_rotaciones, @rotaciones_iniciales)
+    INSERT INTO partidos_pista (fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre, video_tipo, video_url, resultado, resultado_parciales, notas, finalizado, carpeta_id, llevar_rotaciones, rotaciones_iniciales, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival)
+    VALUES (@fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre, @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado, @carpeta_id, @llevar_rotaciones, @rotaciones_iniciales, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival)
   `);
   const completo = {
     fecha: '', torneo: '', fase: '', equipo_id: null, equipo_nombre: '', rival_nombre: '',
     video_tipo: 'local', video_url: '', resultado: '', resultado_parciales: '', notas: '', finalizado: 0, carpeta_id: null,
     llevar_rotaciones: 0, rotaciones_iniciales: '{}',
+    modo_scouting: 'simple', rival_equipo_id: null, rival_roster: '[]', rotaciones_rival: '{}',
     ...data
   };
   const result = stmt.run(completo);
@@ -220,8 +221,8 @@ ipcMain.handle('pista:partidos:create', (_event, data) => {
 
 ipcMain.handle('pista:partidos:update', (_event, id, data) => {
   const db = getDBPista();
-  const safeData = pickPista(data, ['fecha', 'torneo', 'fase', 'equipo_id', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'finalizado', 'carpeta_id', 'llevar_rotaciones', 'rotaciones_iniciales', 'calidad_ignorados']);
-  ['fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'rotaciones_iniciales', 'calidad_ignorados'].forEach(key => { if (key in safeData) safeData[key] = cleanPistaText(safeData[key]); });
+  const safeData = pickPista(data, ['fecha', 'torneo', 'fase', 'equipo_id', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'finalizado', 'carpeta_id', 'llevar_rotaciones', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_equipo_id', 'rival_roster', 'rotaciones_rival']);
+  ['fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_roster', 'rotaciones_rival'].forEach(key => { if (key in safeData) safeData[key] = cleanPistaText(safeData[key]); });
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
   const sets = campos.map(c => `${c} = @${c}`).join(', ');
@@ -285,13 +286,14 @@ ipcMain.handle('pista:acciones:getByPartido', (_event, partidoId) => {
 // Inserta una acción calculando su número de punto y quién sacaba al empezarlo (si no vienen dados).
 function insertarAccionPista(db, data) {
   const stmt = db.prepare(`
-    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival, equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp, zona_origen, zona_destino, es_favorito)
-    VALUES (@partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival, @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp, @zona_origen, @zona_destino, @es_favorito)
+    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival, equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp, zona_origen, zona_destino, es_favorito, equipo, codigo, rotacion_rival)
+    VALUES (@partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival, @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp, @zona_origen, @zona_destino, @es_favorito, @equipo, @codigo, @rotacion_rival)
   `);
   const base = {
     marcador_pre_local: data.marcador_local ?? '0', marcador_pre_rival: data.marcador_rival ?? '0',
     equipo_al_saque: data.equipo_al_saque || 'local', scouting_version: 2,
     subtipo: '', video_timestamp: 0, zona_origen: 0, zona_destino: 0, rotacion: 1,
+    equipo: 'local', codigo: '', rotacion_rival: null,
     ...data
   };
   if (base.tipo_accion === 'fin_set') {
@@ -310,7 +312,7 @@ ipcMain.handle('pista:acciones:create', (_event, data) => insertarAccionPista(ge
 
 ipcMain.handle('pista:acciones:update', (_event, id, data) => {
   const db = getDBPista();
-  const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'es_favorito']);
+  const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
   const safeData = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
@@ -634,11 +636,25 @@ ipcMain.handle('pista:equipos:getDatosAnalisis', (_event, equipoId) => {
   const equipo = db.prepare('SELECT * FROM equipos_pista WHERE id = ?').get(equipoId);
   if (!equipo) throw new Error('Equipo no encontrado.');
   const jugadores = db.prepare('SELECT * FROM jugadores_pista WHERE equipo_id = ? ORDER BY dorsal').all(equipoId);
-  const partidos = db.prepare('SELECT * FROM partidos_pista WHERE equipo_id = ? ORDER BY fecha, id').all(equipoId).map(p => ({
+  const accionesDe = (id) => db.prepare('SELECT * FROM acciones_pista WHERE partido_id = ? ORDER BY id').all(id);
+  const propios = db.prepare('SELECT * FROM partidos_pista WHERE equipo_id = ? ORDER BY fecha, id').all(equipoId).map(p => ({
     ...p,
     roster: db.prepare('SELECT * FROM roster_partido WHERE partido_id = ? ORDER BY dorsal').all(p.id),
-    acciones: db.prepare('SELECT * FROM acciones_pista WHERE partido_id = ? ORDER BY id').all(p.id)
+    acciones: vistaLocal(accionesDe(p.id))
   }));
+  // Partidos en modo complejo donde este equipo fue el rival: se ven desde su lado.
+  const comoRival = db.prepare("SELECT * FROM partidos_pista WHERE rival_equipo_id = ? AND modo_scouting = 'complejo' ORDER BY fecha, id").all(equipoId).map(p => {
+    let roster = [];
+    try { roster = JSON.parse(p.rival_roster || '[]'); } catch { roster = []; }
+    return {
+      ...p, equipo_id: equipoId, equipo_nombre: p.rival_nombre, rival_nombre: p.equipo_nombre,
+      resultado: String(p.resultado || '').split('-').reverse().join('-'), resultado_parciales: '',
+      rotaciones_iniciales: '{}', tiempo_jugado: null,
+      roster: roster.map(j => ({ ...j, jugador_pista_id: jugadores.find(x => Number(x.dorsal) === Number(j.dorsal))?.id ?? null })),
+      acciones: vistaRival(accionesDe(p.id))
+    };
+  });
+  const partidos = [...propios, ...comoRival].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
   return { equipo, jugadores, partidos };
 });
 
@@ -762,6 +778,11 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
     // Aciertos: aces, ataques ganadores y bloqueos punto.
     if (filters.aciertos) {
       query += " AND resultado = '#' AND tipo_accion IN ('saque', 'ataque', 'bloqueo')";
+    }
+    // En modo complejo hay acciones de los dos equipos: el filtro por jugador o acción es de uno solo.
+    if (filters.dorsal || filters.tipo_accion || filters.aciertos) {
+      query += " AND COALESCE(equipo, 'local') = ?";
+      params.push(filters.equipo === 'rival' ? 'rival' : 'local');
     }
   }
   

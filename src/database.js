@@ -520,6 +520,16 @@ export async function initDatabasePista() {
     { table: 'partidos_pista', column: 'origen_uid', definition: 'TEXT' },
     { table: 'partidos_pista', column: 'tiempo_jugado', definition: 'TEXT' }
   ]);
+  // Modo complejo: se analizan los dos equipos (las acciones del rival llevan equipo = 'rival').
+  applyMigration(7, [
+    { table: 'partidos_pista', column: 'modo_scouting', definition: "TEXT DEFAULT 'simple'" },
+    { table: 'partidos_pista', column: 'rival_equipo_id', definition: 'INTEGER' },
+    { table: 'partidos_pista', column: 'rival_roster', definition: "TEXT DEFAULT '[]'" },
+    { table: 'partidos_pista', column: 'rotaciones_rival', definition: "TEXT DEFAULT '{}'" },
+    { table: 'acciones_pista', column: 'equipo', definition: "TEXT DEFAULT 'local'" },
+    { table: 'acciones_pista', column: 'codigo', definition: "TEXT DEFAULT ''" },
+    { table: 'acciones_pista', column: 'rotacion_rival', definition: 'INTEGER' }
+  ]);
 
   return dbPista;
 }

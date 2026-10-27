@@ -1,6 +1,7 @@
 import { router } from '../../router.js';
 import { showToast, formatDateInput } from '../../utils/helpers.js';
 import { FASES_TORNEO_PISTA } from '../../utils/constants-pista.js';
+import { rosterRivalDesdeJugadores } from '../../utils/codigos-pista.js';
 
 export function registerNuevoPartidoPista() {
     router.register('nuevo-partido-pista', async (container) => {
@@ -56,6 +57,24 @@ export function registerNuevoPartidoPista() {
                                 <input type="text" class="form-input" id="input-rival" placeholder="Ej: CV Teruel" required>
                             </div>
                         </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Modo de scouting</label>
+                                <select class="form-select" id="input-modo-scouting">
+                                    <option value="simple">Simple · botones, solo nuestro equipo</option>
+                                    <option value="complejo">Complejo · códigos estilo DataVolley, los dos equipos</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="grupo-rival-equipo" style="display: none;">
+                                <label class="form-label">Plantilla del rival</label>
+                                <select class="form-select" id="select-rival-equipo">
+                                    <option value="">Solo dorsales (se escriben al fijar su rotación)</option>
+                                    ${equipos.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <p id="hint-modo-complejo" class="setting-hint" style="display: none; margin-top: -4px;">En modo complejo cada punto se escribe con códigos (p. ej. <code>24Sj.*21R#</code>) y se pulsa Intro. Se llevan las rotaciones de los dos equipos: del rival basta con sus 6 dorsales y quién es el colocador.</p>
 
                         <div class="form-group" style="margin-top: 12px; background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border);">
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; color: var(--text-primary); margin-bottom: 0;">
@@ -222,6 +241,22 @@ export function registerNuevoPartidoPista() {
             }
         });
 
+        const selectModo = document.getElementById('input-modo-scouting');
+        const selectRivalEquipo = document.getElementById('select-rival-equipo');
+        selectModo.addEventListener('change', () => {
+            const complejo = selectModo.value === 'complejo';
+            document.getElementById('grupo-rival-equipo').style.display = complejo ? 'block' : 'none';
+            document.getElementById('hint-modo-complejo').style.display = complejo ? 'block' : 'none';
+            const rot = document.getElementById('input-llevar-rotaciones');
+            // el modo complejo necesita las rotaciones para saber quién es quién
+            rot.checked = complejo || rot.checked;
+            rot.disabled = complejo;
+        });
+        selectRivalEquipo.addEventListener('change', () => {
+            const opt = selectRivalEquipo.selectedOptions[0];
+            if (selectRivalEquipo.value && opt) document.getElementById('input-rival').value = opt.text;
+        });
+
         // Add blank row
         btnAddPlayer.addEventListener('click', () => {
             rosterTbody.appendChild(createRosterRow());
@@ -291,8 +326,17 @@ export function registerNuevoPartidoPista() {
                 video_tipo: tipoVideo === 'none' ? '' : tipoVideo,
                 video_url: videoUrl,
                 llevar_rotaciones: document.getElementById('input-llevar-rotaciones')?.checked ? 1 : 0,
-                rotaciones_iniciales: '{}'
+                rotaciones_iniciales: '{}',
+                modo_scouting: selectModo.value === 'complejo' ? 'complejo' : 'simple'
             };
+            if (data.modo_scouting === 'complejo') {
+                data.llevar_rotaciones = 1;
+                const rivalEquipoId = parseInt(selectRivalEquipo.value, 10);
+                if (Number.isFinite(rivalEquipoId)) {
+                    data.rival_equipo_id = rivalEquipoId;
+                    data.rival_roster = rosterRivalDesdeJugadores(await window.apiPista.getJugadoresByEquipo(rivalEquipoId));
+                }
+            }
 
             try {
                 const result = await window.apiPista.createPartidoPista(data);

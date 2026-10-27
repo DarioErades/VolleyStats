@@ -1,13 +1,13 @@
 import { getKeybindingDefinitions, getKeybindings, resetKeybindings, saveKeybindings } from './keybindings.js';
 import { showToast } from './helpers.js';
 
-const groups = [['actions', 'Acciones'], ['common', 'Resultados, jugadores y vídeo'], ['subtypeRows', 'Subtipos']];
-const keyLabel = (key) => ({ ' ': 'Espacio', MouseBack: 'Mouse Atrás', MouseForward: 'Mouse Adelante' }[key] || key || 'Sin asignar');
+const groups = [['actions', 'Acciones'], ['common', 'Resultados, jugadores y vídeo'], ['subtypeRows', 'Subtipos'], ['complejo', 'Modo complejo (códigos)']];
+const keyLabel = (key) => ({ ' ': 'Espacio', MouseBack: 'Mouse Atrás', MouseForward: 'Mouse Adelante', Shift: 'Shift (sola)', Tab: 'Tabulador' }[key] || key || 'Sin asignar');
 
 export function renderKeybindings(mode) {
     const definitions = getKeybindingDefinitions(mode);
     const values = getKeybindings(mode);
-    return `<div class="card settings-card keybindings-card"><div class="settings-heading-row"><div><h3 class="settings-section-title">⌨️ Atajos de teclado</h3><p class="setting-hint">Pulsa una tecla en un campo para reasignarla. Los atajos son independientes para ${mode === 'pista' ? 'Pista' : 'Playa'}.</p></div><button class="btn btn-secondary btn-sm" id="btn-reset-keybindings">↺ Atajos predeterminados</button></div><div class="keybindings-groups">${groups.map(([id, title]) => `<details class="keybinding-group" ${id !== 'subtypeRows' ? 'open' : ''}><summary>${title} <span>${definitions[id].length}</span></summary><div class="keybinding-list">${definitions[id].map(([bindId, label]) => `<label class="keybinding-row"><span>${label}</span><input class="form-input key-capture" data-binding="${bindId}" value="${keyLabel(values[bindId])}" readonly aria-label="Atajo para ${label}"></label>`).join('')}</div></details>`).join('')}</div></div>`;
+    return `<div class="card settings-card keybindings-card"><div class="settings-heading-row"><div><h3 class="settings-section-title">⌨️ Atajos de teclado</h3><p class="setting-hint">Pulsa una tecla en un campo para reasignarla. Los atajos son independientes para ${mode === 'pista' ? 'Pista' : 'Playa'}.</p></div><button class="btn btn-secondary btn-sm" id="btn-reset-keybindings">↺ Atajos predeterminados</button></div><div class="keybindings-groups">${groups.filter(([id]) => definitions[id]?.length).map(([id, title]) => `<details class="keybinding-group" ${id !== 'subtypeRows' ? 'open' : ''}><summary>${title} <span>${definitions[id].length}</span></summary><div class="keybinding-list">${definitions[id].map(([bindId, label]) => `<label class="keybinding-row"><span>${label}</span><input class="form-input key-capture" data-binding="${bindId}" value="${keyLabel(values[bindId])}" readonly aria-label="Atajo para ${label}"></label>`).join('')}</div></details>`).join('')}</div></div>`;
 }
 
 export function bindKeybindings(container, mode, rerender) {
@@ -20,7 +20,9 @@ export function bindKeybindings(container, mode, rerender) {
         };
         input.addEventListener('keydown', (event) => {
             event.preventDefault(); event.stopPropagation();
-            if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(event.key)) return;
+            // las teclas del modo complejo sí pueden ser Shift o Tab
+            const admiteModificador = input.dataset.binding.startsWith('complex-') && ['Shift', 'Tab'].includes(event.key);
+            if (!admiteModificador && ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(event.key)) return;
             saveCaptured(event.key);
         });
         input.addEventListener('mousedown', (event) => {

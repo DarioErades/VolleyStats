@@ -2,6 +2,7 @@
 import { getPrefs, savePrefs } from './theme.js';
 import { TIPOS_ACCION, SUBTIPOS } from './constants.js';
 import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA } from './constants-pista.js';
+import { TECLAS_ANTIGUAS } from './codigos-pista.js';
 
 const COMMON_PLAYA = [
     ['open-settings', 'Abrir ajustes', 'F10'],
@@ -33,6 +34,14 @@ const COMMON_PISTA = [
     ['video-speed-3x', 'Vídeo: 3× mientras se mantiene', 'p']
 ];
 
+// Solo en el modo complejo: Shift solo (sin otra tecla) escribe el resultado #.
+const COMPLEJO_PISTA = [
+    ['complex-perfect', 'Resultado # (doble positiva / punto)', 'Shift'],
+    ['complex-error', 'Resultado = (error)', "'"],
+    ['complex-rival', 'Cambiar el código en curso al otro equipo (*)', 'º'],
+    ['complex-video-play', 'Vídeo: reproducir / pausar', 'Tab']
+];
+
 function definitions(mode) {
     const types = mode === 'pista' ? TIPOS_ACCION_PISTA : TIPOS_ACCION;
     const subtypes = mode === 'pista' ? SUBTIPOS_PISTA : SUBTIPOS;
@@ -43,14 +52,50 @@ function definitions(mode) {
     const subtypeRows = Object.entries(subtypes).flatMap(([type, entries]) =>
         entries.map((entry, index) => [`subtype-${type}-${index}`, `${types[type]?.label || type}: ${entry.label}`, entry.key])
     );
-    return { actions, common: mode === 'playa' ? [...common, ...WIZARD_PLAYA] : common, subtypeRows };
+    return { actions, common: mode === 'playa' ? [...common, ...WIZARD_PLAYA] : common, subtypeRows, complejo: mode === 'pista' ? COMPLEJO_PISTA : [] };
 }
 
 export function getKeybindingDefinitions(mode) {
     return definitions(mode);
 }
 
+// En el modo complejo «.» separa códigos: los silbatos que estaban en «,» y «.» pasan a 9 y 0
+// (solo si esas teclas están libres). Se hace una única vez.
+function migrarSilbatosPista() {
+    const prefs = getPrefs();
+    if (prefs.silbatosPista90) return;
+    const saved = { ...(prefs.keybindings?.pista || {}) };
+    const actuales = valoresConDefecto('pista', saved);
+    const libre = (tecla) => !Object.values(actuales).includes(tecla);
+    if (actuales['whistle-previous'] === ',' && libre('9')) saved['whistle-previous'] = '9';
+    if (actuales['whistle-next'] === '.' && libre('0')) saved['whistle-next'] = '0';
+    savePrefs({ silbatosPista90: true, keybindings: { ...(prefs.keybindings || {}), pista: saved } });
+}
+
+function valoresConDefecto(mode, saved) {
+    const rows = Object.values(definitions(mode)).flat();
+    return Object.fromEntries(rows.map(([id,, fallback]) => [id, saved[id] ?? fallback]));
+}
+
+// «p» queda siempre para el vídeo a 3×: los subtipos que la usaban (saque potente, pipe, plancha,
+// posición) pasan a su tecla nueva si nadie más de esa acción la usa.
+function migrarSubtiposP() {
+    const prefs = getPrefs();
+    if (prefs.subtiposSinP) return;
+    const saved = { ...(prefs.keybindings?.pista || {}) };
+    const actuales = valoresConDefecto('pista', saved);
+    Object.entries(TECLAS_ANTIGUAS).forEach(([tipo, cambios]) => {
+        Object.entries(cambios).forEach(([vieja, nueva]) => {
+            const ids = SUBTIPOS_PISTA[tipo].map((_, i) => `subtype-${tipo}-${i}`);
+            const id = ids.find(x => saved[x] === vieja);
+            if (id && !ids.some(x => x !== id && actuales[x] === nueva)) saved[id] = nueva;
+        });
+    });
+    savePrefs({ subtiposSinP: true, keybindings: { ...(prefs.keybindings || {}), pista: saved } });
+}
+
 export function getKeybindings(mode) {
+    if (mode === 'pista') { migrarSilbatosPista(); migrarSubtiposP(); }
     const saved = getPrefs().keybindings?.[mode] || {};
     const rows = Object.values(definitions(mode)).flat();
     return Object.fromEntries(rows.map(([id,, fallback]) => [id, saved[id] ?? fallback]));

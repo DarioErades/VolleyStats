@@ -21,6 +21,7 @@ export const ACCENT_PRESETS = [
 ];
 
 const DEFAULT_PREFS = {
+    uiStyle: 'nuevo',    // 'nuevo' | 'clasico'
     theme: 'dark',       // 'dark' | 'light'
     accentPlaya: '#f59e0b', // Ámbar por defecto para Playa
     accentPista: '#3b82f6', // Azul por defecto para Pista
@@ -96,6 +97,7 @@ export function applyPrefs(prefs = getPrefs()) {
     const root = document.documentElement;
 
     // modo claro/oscuro
+    root.setAttribute('data-ui', prefs.uiStyle === 'clasico' ? 'clasico' : 'nuevo');
     root.setAttribute('data-theme', prefs.theme);
     root.setAttribute('data-density', prefs.density);
     root.setAttribute('data-font-scale', prefs.fontScale || 'normal');

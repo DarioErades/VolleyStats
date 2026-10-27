@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista, trocearCodigos } from '../src/utils/codigos-pista.js';
+import { vistaLocal, vistaRival, girosRivalEnSet } from '../src/utils/rallies-pista.js';
+
+test('parsea códigos con equipo, subtipo y resultado', () => {
+  const [s, r] = parsearCodigos('24Sj.*21R#');
+  assert.deepEqual([s.equipo, s.dorsal, s.tipo, s.subtipo, s.resultado], ['local', 24, 'saque', 'Flotante salto', null]);
+  assert.deepEqual([r.equipo, r.dorsal, r.tipo, r.resultado, r.separador], ['rival', 21, 'recepcion', '#', '.']);
+  assert.equal(parsearCodigos('24X')[0].valido, false);
+  assert.equal(parsearCodigos('24Sr')[0].subtipo, 'Potente');
+  assert.equal(parsearCodigos('24Sp')[0].subtipo, 'Potente'); // códigos guardados con la tecla antigua
+  assert.equal(parsearCodigos('9Ai#')[0].subtipo, 'Pipe');
+  const tip = analizarPunto('11Sj.*7R# *10AT#').codigos[2];
+  assert.deepEqual([tip.valido, tip.subtipo, tip.subKey, tip.resultado], [true, 'Finta/Tip', 't', '#']);
+  assert.equal(parsearCodigos('4S!')[0].valido, false); // el saque no admite «!»
+});
+
+test('el resultado del saque se deduce de la recepción rival', () => {
+  const res = (t) => analizarPunto(t).codigos[0].resultado;
+  assert.equal(res('24Sj.*21R#'), '-');
+  assert.equal(res('24S.*21R+'), '-');
+  assert.equal(res('24S.*21R-'), '+');
+  assert.equal(res('24S.*21R/'), '+');
+  assert.equal(res('24S.*21R='), '#');
+});
+
+test('ataque-defensa y ataque-bloqueo también se deducen', () => {
+  assert.equal(analizarPunto('9A.*4D#').codigos[0].resultado, '-');
+  assert.equal(analizarPunto('9A.*4B#').codigos[0].resultado, '/');
+  assert.equal(analizarPunto('9A#.*4D').codigos[1].resultado, '=');
+  const p = analizarPunto('*4Ad.6D-');
+  assert.deepEqual(p.codigos.map((c) => [c.valido, c.resultado]), [[true, '+'], [true, '-']]); // defensa negativa: ataque +
+});
+
+test('quién gana el punto y quién sacaba', () => {
+  const p = analizarPunto('24S.*21R#.*9C.*4A#');
+  assert.equal(p.ganador, 'rival');
+  assert.equal(p.saque, 'local');
+  assert.equal(p.cierre, 3);
+  const q = analizarPunto('*7S.10R+ 3C 9A.*4B=');
+  assert.equal(q.ganador, 'local');
+  assert.equal(q.saque, 'rival');
+  assert.equal(analizarPunto('24S.*21R+ *p').ganador, 'rival');
+});
+
+test('tras un punto el siguiente código es del otro equipo', () => {
+  assert.equal(estadoEscritura('26Ad.').equipo, 'rival');
+  assert.equal(estadoEscritura('*26Ad.').equipo, 'local');
+  assert.equal(estadoEscritura('*26Ad ').equipo, 'rival');
+  assert.equal(estadoEscritura('').equipo, 'local');
+  assert.equal(estadoEscritura('26A').fase, 'accion');
+  assert.equal(estadoEscritura('*26Ad').fase, 'subtipo');
+  assert.equal(estadoEscritura('*2').fase, 'dorsal');
+  assert.deepEqual(trocearCodigos('1S . 2R').piezas.map((p) => p.separador), [null, '.']);
+});
+
+test('roles 5-1 desde el colocador y teclas de posición', () => {
+  // colocador (1) en P1: P2 receptor, P3 central, P4 opuesto, P5 receptor, P6 central
+  const lineup = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
+  assert.deepEqual(rolesEnPista(lineup, 1), { 1: 'colocador', 2: 'receptor', 3: 'central', 4: 'opuesto', 5: 'receptor', 6: 'central' });
+  const ctx = { lineup, colocador: 1, liberos: [12] };
+  assert.equal(dorsalPorTecla(1, ctx), 1);   // colocador zaguero
+  assert.equal(dorsalPorTecla(2, ctx), 4);   // opuesto delantero
+  assert.equal(dorsalPorTecla(4, ctx), 2);   // receptor delantero
+  assert.equal(dorsalPorTecla(6, ctx), 5);   // receptor zaguero
+  assert.equal(dorsalPorTecla(5, ctx), 12);  // el líbero sustituye al central zaguero
+  assert.equal(dorsalPorTecla(7, ctx), 12);
+  // tras una rotación el de P2 pasa a P1
+  assert.deepEqual(lineupTrasGiros(lineup, 1), { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 1 });
+});
+
+const acc = (id, equipo, tipo, resultado, pre, post, extra = {}) => ({
+  id, equipo, set_numero: 1, tipo_accion: tipo, resultado, subtipo: '', rotacion: 1, rotacion_rival: 3, scouting_version: 2, dorsal: 5,
+  marcador_pre_local: String(pre[0]), marcador_pre_rival: String(pre[1]), marcador_local: String(post[0]), marcador_rival: String(post[1]),
+  equipo_al_saque: 'local', ...extra
+});
+
+test('vistaLocal deja solo nuestras acciones y el cierre del rival como punto', () => {
+  const acciones = [
+    acc(1, 'local', 'saque', '-', [0, 0], [0, 0], { punto_num: 1, saque_inicio: 'local' }),
+    acc(2, 'rival', 'recepcion', '#', [0, 0], [0, 0], { punto_num: 1, saque_inicio: 'local' }),
+    acc(3, 'rival', 'ataque', '#', [0, 0], [0, 1], { punto_num: 1, saque_inicio: 'local' })
+  ];
+  const v = vistaLocal(acciones);
+  assert.deepEqual(v.map((a) => [a.tipo_accion, a.resultado]), [['saque', '-'], ['rival', '#']]);
+  const r = vistaRival(acciones);
+  assert.deepEqual(r.map((a) => [a.tipo_accion, a.marcador_local, a.rotacion]), [['recepcion', '0', 3], ['ataque', '1', 3]]);
+  assert.equal(girosRivalEnSet(acciones), 1);
+});

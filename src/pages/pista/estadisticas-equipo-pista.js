@@ -1,6 +1,7 @@
 import { router } from '../../router.js';
 import { showToast, formatDate, escapeHtml } from '../../utils/helpers.js';
 import { analizarEquipo, pct } from '../../utils/estadisticas-equipo-pista.js';
+import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 
 let datos = null;
 let seleccion = new Set();
@@ -33,8 +34,11 @@ function barra(valor, color = 'var(--accent-color)', max = 100) {
     return `<div style="background:#0f172a;border-radius:4px;height:8px;min-width:80px;overflow:hidden"><div style="width:${w}%;height:100%;background:${color}"></div></div>`;
 }
 
-function tarjeta(titulo, cuerpo, nota = '') {
-    return `<section class="card" style="padding:20px;margin-bottom:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border-color);border-radius:8px">
+// Cada tarjeta es un módulo que se puede elegir al exportar a PDF (data-pdf-sec).
+const idSeccion = (titulo) => String(titulo).normalize('NFD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/\s+/g, '-') || 'seccion';
+
+function tarjeta(titulo, cuerpo, nota = '', { pdf = true } = {}) {
+    return `<section class="card" ${pdf ? `data-pdf-sec="${idSeccion(titulo)}"` : 'data-no-pdf'} style="padding:20px;margin-bottom:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border-color);border-radius:8px">
         <h2 style="margin:0 0 ${nota ? '4px' : '14px'};font-size:1.1rem">${titulo}</h2>
         ${nota ? `<p style="margin:0 0 14px;color:#94a3b8;font-size:0.85rem">${nota}</p>` : ''}
         ${cuerpo}</section>`;
@@ -87,6 +91,7 @@ function render(container) {
             <button class="btn btn-secondary btn-icon" id="btn-volver" title="Volver">←</button>
             <div><h1 class="page-title">📈 ${escapeHtml(datos.equipo.nombre)} — estadísticas conjuntas</h1>
             <p class="page-subtitle">${incluidos.length} de ${datos.partidos.length} partidos incluidos</p></div>
+            <button class="btn btn-primary" id="btn-pdf-equipo" style="margin-left:auto" ${incluidos.length ? '' : 'disabled'}>📄 Exportar PDF</button>
         </div>
 
         ${datos.partidos.length === 0 ? tarjeta('Sin partidos', '<p>Este equipo todavía no tiene partidos. Importa los de la tablet desde Ajustes → «Importar todos los partidos».</p>') : ''}
@@ -108,10 +113,10 @@ function render(container) {
                     <span style="flex:1">${formatDate(p.fecha)} · ${escapeHtml(p.rival_nombre)}</span>
                     <b style="color:${color}">${info.sets}</b></label>`;
             }).join('')}
-            </div>`)}
+            </div>`, '', { pdf: false })}
 
         ${incluidos.length === 0 ? '' : `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">
+        <div data-pdf-sec="resumen" data-pdf-label="Resumen (partidos, puntos, side-out, break-point…)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px">
             ${kpi('Partidos', `${r.victorias}V · ${r.derrotas}D`, `Sets ${r.sets.ganados}-${r.sets.perdidos}`)}
             ${kpi('Puntos', `${r.global.puntosFavor}-${r.global.puntosContra}`, `Diferencia ${r.global.puntosFavor - r.global.puntosContra >= 0 ? '+' : ''}${r.global.puntosFavor - r.global.puntosContra}`)}
             ${kpi('Side-out', f0(pct(so.ganados, so.total)), `${so.ganados}/${so.total} recibiendo`)}
@@ -202,8 +207,44 @@ function render(container) {
     bind(container);
 }
 
+// El PDF se pinta en una ventana aparte sin los estilos de la app: se pasan los colores oscuros a claros.
+const COLORES_PDF = [
+    [/var\(--accent-color\)/g, '#2563eb'], [/var\(--[a-zA-Z-]+\)/g, '#d1d5db'],
+    [/background:\s*#1a2332/g, 'background:#f3f4f6'], [/background:\s*#0f172a/g, 'background:#e5e7eb'],
+    [/background:\s*rgba\(255,\s*255,\s*255,\s*0\.03\)/g, 'background:#fff'],
+    [/#1e293b/g, '#e5e7eb'], [/rgba\(255,\s*255,\s*255,\s*0\.06\)/g, '#e5e7eb']
+];
+
+async function exportarPdf(container) {
+    const raiz = container.querySelector('.estadisticas-equipo');
+    const elegidas = await elegirSeccionesPdf(raiz, 'volleystats.pdf.equipo-pista');
+    if (!elegidas) return;
+    showToast('Generando PDF...', 'info');
+    const copia = filtrarSeccionesPdf(raiz.cloneNode(true), elegidas);
+    copia.querySelectorAll('[data-no-pdf], button, select, input').forEach(el => el.remove());
+    const incluidos = datos.partidos.filter(p => seleccion.has(p.id));
+    copia.querySelector('.page-subtitle')?.insertAdjacentHTML('afterend',
+        `<p style="font-size:11px;color:#475569;margin:4px 0 0">${incluidos.map(p => `${formatDate(p.fecha)} · ${escapeHtml(p.rival_nombre)}`).join('  |  ')}</p>`);
+    let html = copia.outerHTML;
+    COLORES_PDF.forEach(([re, color]) => { html = html.replace(re, color); });
+    const documento = `<!doctype html><html><head><meta charset="utf-8"><style>
+        body { font-family: system-ui, sans-serif; color: #111827; background: #fff; margin: 0; }
+        .page-title { font-size: 22px; margin: 0; } .page-subtitle { margin: 2px 0 0; color: #475569; }
+        section { break-inside: avoid; page-break-inside: avoid; }
+        table { font-size: 11px !important; } small { color: #64748b !important; }
+        div[style*="overflow-x"] { overflow: visible !important; }
+    </style></head><body>${html}</body></html>`;
+    try {
+        const ok = await window.api.generatePDF(documento, raiz.scrollHeight + 100, { landscape: true });
+        if (ok) showToast('PDF exportado correctamente', 'success');
+    } catch (e) {
+        showToast('Error al exportar el PDF', 'error');
+    }
+}
+
 function bind(container) {
     container.querySelector('#btn-volver')?.addEventListener('click', () => router.navigate('equipos-pista'));
+    container.querySelector('#btn-pdf-equipo')?.addEventListener('click', () => exportarPdf(container));
     container.querySelectorAll('.chk-partido').forEach(c => c.addEventListener('change', () => {
         const id = Number(c.dataset.id);
         if (c.checked) seleccion.add(id); else seleccion.delete(id);

@@ -9,6 +9,7 @@ import './styles/scouting.css';
 import './styles/report.css';
 import './styles/mode-selector.css';
 import './styles/scouting-pista.css';
+import './styles/tema-nuevo.css';
 
 import { router } from './router.js';
 import { renderModeSelector } from './pages/mode-selector.js';

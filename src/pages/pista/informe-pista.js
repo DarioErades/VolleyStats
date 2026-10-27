@@ -4,7 +4,8 @@ import { TIPOS_ACCION_PISTA, RESULTADOS_PISTA } from '../../utils/constants-pist
 import { calcularStatsPista, calcularTiempoJugadoPista, detectarPatronesPista } from '../../utils/stats-calculator-pista.js';
 import { validarDatosPista } from '../../utils/data-validation-pista.js';
 import { actionsForReview, reviewCategories } from '../../utils/scouting-review.js';
-import { resumirRallies, rendimientoPorRotacion, resumenSet } from '../../utils/rallies-pista.js';
+import { resumirRallies, rendimientoPorRotacion, resumenSet, vistaLocal, vistaRival } from '../../utils/rallies-pista.js';
+import { leerRosterRival } from '../../utils/codigos-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 
 let chartInstances = [];
@@ -88,16 +89,23 @@ export function registerInformePista() {
         chartInstances = [];
 
         const partidoId = params.partidoId;
-        const partido = await window.apiPista.getPartidoPista(partidoId);
+        const partidoGuardado = await window.apiPista.getPartidoPista(partidoId);
         
-        if (!partido) {
+        if (!partidoGuardado) {
             showToast('Partido no encontrado', 'error');
             router.navigate('dashboard-pista');
             return;
         }
 
-        const roster = await window.apiPista.getRoster(partidoId);
-        const acciones = await window.apiPista.getAccionesPista(partidoId);
+        // En modo complejo se puede ver el informe de cualquiera de los dos equipos.
+        const esComplejo = partidoGuardado.modo_scouting === 'complejo';
+        const verRival = esComplejo && params.equipo === 'rival';
+        const partido = verRival
+            ? { ...partidoGuardado, equipo_nombre: partidoGuardado.rival_nombre, rival_nombre: partidoGuardado.equipo_nombre, rotaciones_iniciales: '{}' }
+            : partidoGuardado;
+        const roster = verRival ? leerRosterRival(partidoGuardado) : await window.apiPista.getRoster(partidoId);
+        const accionesGuardadas = await window.apiPista.getAccionesPista(partidoId);
+        const acciones = verRival ? vistaRival(accionesGuardadas) : vistaLocal(accionesGuardadas);
 
         const lineaPuntos = construirLineaPuntos(acciones);
         const rallies = resumirRallies(acciones);
@@ -201,6 +209,7 @@ export function registerInformePista() {
                     </div>
                     <div style="display: flex; gap: 8px;">
                         <button class="btn btn-secondary" id="btn-back">← Volver</button>
+                        ${esComplejo ? `<button class="btn btn-secondary" id="btn-cambiar-equipo-informe" title="Ver el informe del otro equipo">🔁 Ver ${escapeHtml(partido.rival_nombre || (verRival ? 'Local' : 'Rival'))}</button>` : ''}
                         <button class="btn btn-secondary" id="btn-export-csv">📥 CSV</button>
                         <button class="btn btn-secondary" id="btn-export-resumen" title="Una página para repartir a los jugadores">📃 Resumen 1 página</button>
                         <button class="btn btn-primary" id="btn-export-pdf">📄 Exportar PDF</button>
@@ -519,6 +528,10 @@ export function registerInformePista() {
                 await window.apiPista.updatePartidoPista(partidoId, { calidad_ignorados: JSON.stringify(actualizados) });
                 router.navigate('informe-pista', params);
             });
+        });
+
+        container.querySelector('#btn-cambiar-equipo-informe')?.addEventListener('click', () => {
+            router.navigate('informe-pista', { ...params, equipo: verRival ? 'local' : 'rival' });
         });
 
         container.querySelector('#btn-back').addEventListener('click', () => {

@@ -330,6 +330,7 @@ const ytCache = new Map();
 // Carpeta persistente (junto a la base de datos) donde se guardan los vídeos de YouTube ya
 // descargados, para no perderlos si el sistema limpia la carpeta temporal.
 const getYoutubeCacheDir = () => path.join(app.getPath('userData'), 'youtube_cache');
+const rutaYoutubeDescargado = (videoUrl) => path.join(getYoutubeCacheDir(), `${videoUrl.replace(/[^a-zA-Z0-9]/g, '_').slice(-60)}.mp4`);
 
 async function resolverVideoPath(partido, onProgress) {
   if (partido.video_tipo === 'local') {
@@ -350,8 +351,7 @@ async function resolverVideoPath(partido, onProgress) {
     const tmpDir = getYoutubeCacheDir();
     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
-    const safeId = partido.video_url.replace(/[^a-zA-Z0-9]/g, '_').slice(-60);
-    const outputPath = path.join(tmpDir, `${safeId}.mp4`);
+    const outputPath = rutaYoutubeDescargado(partido.video_url);
 
     if (fs.existsSync(outputPath)) {
       ytCache.set(partido.video_url, outputPath);
@@ -374,6 +374,13 @@ ipcMain.handle('video:resolveYoutube', async (event, videoUrl) => {
     event.sender.send('yt:progress', prog);
   });
   return `local-video://video?path=${encodeURIComponent(filePath)}`;
+});
+
+// url local-video:// del vídeo de YouTube si ya está descargado, o null (no descarga nada)
+ipcMain.handle('video:youtubeDescargado', (_event, videoUrl) => {
+  if (!videoUrl) return null;
+  const filePath = ytCache.get(videoUrl) || rutaYoutubeDescargado(videoUrl);
+  return fs.existsSync(filePath) ? `local-video://video?path=${encodeURIComponent(filePath)}` : null;
 });
 
 // Vacía la carpeta de vídeos de YouTube descargados (la comparten pista y playa). Devuelve

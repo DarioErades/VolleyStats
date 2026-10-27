@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   generateVideoHighlights: (partidoId, filters) => ipcRenderer.invoke('video:generateHighlights', partidoId, filters),
   cancelVideoHighlights: () => ipcRenderer.invoke('video:cancel'),
   resolveYoutube: (videoUrl) => ipcRenderer.invoke('video:resolveYoutube', videoUrl),
+  getYoutubeDescargado: (videoUrl) => ipcRenderer.invoke('video:youtubeDescargado', videoUrl),
   analyzeWhistles: (videoPath) => ipcRenderer.invoke('video:analyzeWhistles', videoPath),
   getWhistles: (videoPath) => ipcRenderer.invoke('video:getWhistles', videoPath),
   onWhistleProgress: (callback) => {

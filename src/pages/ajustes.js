@@ -26,6 +26,17 @@ function renderPage(container) {
 
                 <div class="setting-row">
                     <div>
+                        <div class="setting-label">Estilo de interfaz</div>
+                        <div class="setting-hint">Tema nuevo (estilo profesional de análisis) o el tema viejo de la app</div>
+                    </div>
+                    <div class="theme-toggle-group">
+                        <button class="ui-opt ${prefs.uiStyle !== 'clasico' ? 'active' : ''}" data-ui="nuevo">✨ Tema nuevo</button>
+                        <button class="ui-opt ${prefs.uiStyle === 'clasico' ? 'active' : ''}" data-ui="clasico">🕹️ Tema viejo</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div>
                         <div class="setting-label">Tema</div>
                         <div class="setting-hint">Elige entre modo claro u oscuro</div>
                     </div>
@@ -122,6 +133,14 @@ function renderPage(container) {
 }
 
 function bindEvents(container) {
+    container.querySelectorAll('.ui-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            savePrefs({ uiStyle: btn.dataset.ui });
+            markActive(container, '.ui-opt', btn);
+            showToast('Estilo de interfaz actualizado', 'success');
+        });
+    });
+
     container.querySelectorAll('.theme-opt').forEach(btn => {
         btn.addEventListener('click', () => {
             savePrefs({ theme: btn.dataset.theme });
@@ -178,7 +197,7 @@ function bindEvents(container) {
     bindKeybindings(container, 'playa', () => renderPage(container));
 
     container.querySelector('#btn-reset-ajustes')?.addEventListener('click', () => {
-        savePrefs({ theme: 'dark', accent: '#f59e0b', density: 'normal', fontScale: 'normal', reduceMotion: false, videoSeekSeconds: 5, videoDefaultSpeed: 1, keybindings: {} });
+        savePrefs({ uiStyle: 'nuevo', theme: 'dark', accent: '#f59e0b', density: 'normal', fontScale: 'normal', reduceMotion: false, videoSeekSeconds: 5, videoDefaultSpeed: 1, keybindings: {} });
         applyPrefs();
         renderPage(container);
         showToast('Ajustes restablecidos', 'info');
