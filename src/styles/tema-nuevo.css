@@ -138,6 +138,7 @@
 [data-ui="nuevo"] .card:hover,
 [data-ui="nuevo"] .stat-card:hover,
 [data-ui="nuevo"] .jugador-card:hover { border-color: var(--nv-line) !important; transform: none; }
+[data-ui="nuevo"] .equipo-card.active { border-color: var(--accent-primary) !important; }
 [data-ui="nuevo"] .card-title,
 [data-ui="nuevo"] .settings-section-title,
 [data-ui="nuevo"] .stat-card .stat-label,

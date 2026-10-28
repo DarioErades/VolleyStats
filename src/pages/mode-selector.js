@@ -70,7 +70,7 @@ export function renderModeSelector(container, onModeSelected) {
             </div>
 
             <div class="mode-selector-footer">
-                <p>BVScouter v1.1.0 — Desarrollado por Darío Erades</p>
+                <p>BVScouter v1.2.0 — Desarrollado por Darío Erades</p>
             </div>
         </div>
     `;

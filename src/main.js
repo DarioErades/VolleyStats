@@ -20,10 +20,12 @@ const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 1400,
-    minHeight: 900,
+    // mínimos por debajo de pantallas de portátil (1366x768, 1440x810 con escalado) para que la ventana no se salga
+    minWidth: 1024,
+    minHeight: 640,
     title: 'BVScouter - Scouting de voleibol',
-    autoHideMenuBar: true, // oculta el menú superior por defecto
+    // menú siempre oculto (con «auto-ocultar» la tecla Alt lo mostraría, y Alt se usa en el scouting)
+    autoHideMenuBar: false,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -31,6 +33,7 @@ const createWindow = () => {
       nodeIntegration: false,
     },
   });
+  mainWindow.setMenuBarVisibility(false);
 
   mainWindow.maximize();
 

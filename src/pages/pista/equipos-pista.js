@@ -21,17 +21,17 @@ export function registerEquiposPista() {
 function renderPage(container) {
     container.innerHTML = `
         <style>
-            .equipo-card:hover { border-color: var(--accent-color) !important; }
+            .equipo-card:hover { border-color: var(--accent-primary) !important; }
             .roster-row:hover { background: rgba(255,255,255,0.05) !important; }
             .roster-table th { font-weight: 600; color: #bbb; }
         </style>
         <div class="equipos-pista-page" style="display: flex; gap: 20px; height: 100%; overflow: hidden;">
-            <div class="equipos-sidebar" style="width: 320px; display: flex; flex-direction: column; overflow-y: auto;">
-                <div class="page-header flex items-center justify-between" style="margin-bottom: 20px;">
+            <div class="equipos-sidebar" style="width: 380px; flex-shrink: 0; display: flex; flex-direction: column; overflow-y: auto;">
+                <div class="page-header flex items-center justify-between" style="margin-bottom: 20px; gap: 12px; flex-wrap: wrap;">
                     <div>
                         <h1 class="page-title" style="margin: 0; font-size: 1.5rem;">🏐 Equipos</h1>
                     </div>
-                    <div style="display:flex; gap:8px;">
+                    <div style="display:flex; gap:8px; white-space: nowrap;">
                         <button class="btn btn-secondary" id="btn-importar-equipo" title="Importar plantilla desde VolleyStats Tablet">📥 Importar</button>
                         <button class="btn btn-primary" id="btn-nuevo-equipo" title="Nuevo Equipo">➕ Nuevo</button>
                     </div>
@@ -39,7 +39,7 @@ function renderPage(container) {
                 <div id="equipos-list" class="flex flex-col gap-12" style="display:flex; flex-direction:column; gap:10px;"></div>
             </div>
 
-            <div class="roster-main" style="flex: 1; overflow-y: auto; padding: 20px; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border-color);">
+            <div class="roster-main" style="flex: 1; overflow-y: auto; padding: 20px; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border);">
                 <div id="roster-content" style="height: 100%;">
                     <div class="empty-state" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:#888;">
                         <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
@@ -50,7 +50,7 @@ function renderPage(container) {
         </div>
 
         <div id="modal-equipo" class="modal-overlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000;">
-            <div class="modal-card" style="background: var(--bg-color); padding: 24px; border-radius: 8px; width: 400px; border: 1px solid var(--border-color);">
+            <div class="modal-card" style="background: var(--bg-secondary); padding: 24px; border-radius: 8px; width: 400px; border: 1px solid var(--border);">
                 <h3 id="modal-equipo-title" class="modal-title" style="margin-top:0; margin-bottom: 16px;">Nuevo Equipo</h3>
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label class="form-label">Nombre *</label>
@@ -97,16 +97,16 @@ function renderEquipos() {
 
     list.innerHTML = equiposCache.map(eq => {
         const isSelected = selectedEquipoId === eq.id;
-        const borderColor = isSelected ? 'var(--accent-color)' : 'var(--border-color)';
+        const borderColor = isSelected ? 'var(--accent-primary)' : 'var(--border)';
         const playerCount = eq.player_count !== undefined ? eq.player_count : 0;
         return `
-        <div class="equipo-card" data-id="${eq.id}" style="padding: 15px; border-radius: 8px; border: 1px solid ${borderColor}; background: var(--bg-color); cursor: pointer; transition: border-color 0.2s;">
+        <div class="equipo-card${isSelected ? ' active' : ''}" data-id="${eq.id}" style="flex-direction: column; align-items: stretch; gap: 0; padding: 15px; border-radius: 8px; border: 1px solid ${borderColor}; background: var(--bg-secondary); cursor: pointer; transition: border-color 0.2s;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    ${eq.abreviatura ? `<span style="background: var(--accent-color); color: #000; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">${escapeHtml(eq.abreviatura)}</span>` : ''}
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    ${eq.abreviatura ? `<span style="background: var(--accent-primary); color: #000; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">${escapeHtml(eq.abreviatura)}</span>` : ''}
                     <h3 style="margin: 0; font-size: 1.1rem;">${escapeHtml(eq.nombre)}</h3>
                 </div>
-                <div style="display: flex; gap: 4px;">
+                <div style="display: flex; gap: 4px; flex-shrink: 0;">
                     <button class="icon-btn btn-export-eq" data-id="${eq.id}" title="Exportar plantilla para la tablet" style="background:none; border:none; cursor:pointer;">📤</button>
                     <button class="icon-btn btn-edit-eq" data-id="${eq.id}" title="Editar" style="background:none; border:none; cursor:pointer;">✏️</button>
                     <button class="icon-btn btn-del-eq" data-id="${eq.id}" title="Eliminar" style="background:none; border:none; cursor:pointer;">🗑️</button>
@@ -272,7 +272,7 @@ function renderRosterPanel() {
         <div style="overflow-x: auto;">
             <table class="roster-table" style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
-                    <tr style="border-bottom: 2px solid var(--border-color);">
+                    <tr style="border-bottom: 2px solid var(--border);">
                         <th style="padding: 10px; width: 80px;">Dorsal</th>
                         <th style="padding: 10px;">Nombre</th>
                         <th style="padding: 10px;">Apellidos</th>
@@ -296,7 +296,7 @@ function renderRosterPanel() {
             if (editingJugadorId === j.id) {
                 // Edit row
                 tableHtml += `
-                    <tr style="border-bottom: 1px solid var(--border-color); background: rgba(255,255,255,0.05);">
+                    <tr style="border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.05);">
                         <td style="padding: 10px;">
                             <input type="number" id="edit-dorsal-${j.id}" class="form-input" style="width: 60px;" min="0" max="99" value="${j.dorsal !== null ? j.dorsal : ''}">
                         </td>
@@ -323,7 +323,7 @@ function renderRosterPanel() {
             } else {
                 // Display row
                 tableHtml += `
-                    <tr class="roster-row" style="border-bottom: 1px solid var(--border-color); transition: background 0.2s;">
+                    <tr class="roster-row" style="border-bottom: 1px solid var(--border); transition: background 0.2s;">
                         <td style="padding: 10px; font-weight: bold;">${j.dorsal !== null && j.dorsal !== undefined ? j.dorsal : '-'}</td>
                         <td style="padding: 10px;">${escapeHtml(j.nombre)}</td>
                         <td style="padding: 10px;">${escapeHtml(j.apellidos || '')}</td>
@@ -344,7 +344,7 @@ function renderRosterPanel() {
     tableHtml += `
                 </tbody>
                 <tfoot>
-                    <tr style="border-top: 2px solid var(--border-color); background: rgba(255,255,255,0.02);">
+                    <tr style="border-top: 2px solid var(--border); background: rgba(255,255,255,0.02);">
                         <td style="padding: 10px;">
                             <input type="number" id="new-dorsal" class="form-input" style="width: 60px;" min="0" max="99" placeholder="#">
                         </td>

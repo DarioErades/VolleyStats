@@ -25,7 +25,8 @@ function cleanPistaText(value, max = 10000) {
 // ---- EQUIPOS PISTA ----
 ipcMain.handle('pista:equipos:getAll', () => {
   const db = getDBPista();
-  return db.prepare('SELECT * FROM equipos_pista ORDER BY nombre').all();
+  return db.prepare(`SELECT e.*, (SELECT COUNT(*) FROM jugadores_pista j WHERE j.equipo_id = e.id) AS player_count
+    FROM equipos_pista e ORDER BY e.nombre`).all();
 });
 
 ipcMain.handle('pista:equipos:create', (_event, data) => {

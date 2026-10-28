@@ -3,10 +3,11 @@ import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../../util
 import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA, RESULTADOS_PISTA, RESULTADOS_POR_ACCION, SHORTCUTS_PISTA } from '../../utils/constants-pista.js';
 import { actionForKey, keyFor, subtypeForKey } from '../../utils/keybindings.js';
 import { calcularStatsPista } from '../../utils/stats-calculator-pista.js';
-import { getPrefs } from '../../utils/theme.js';
+import { getPrefs, savePrefs } from '../../utils/theme.js';
 import { applyScoreDelta } from '../../utils/scoring.js';
 import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, giros, slotEnPosicion } from '../../utils/scoring-pista.js';
-import { siguientePunto, resumirRallies, vistaLocal, girosRivalEnSet } from '../../utils/rallies-pista.js';
+import { siguientePunto, resumirRallies, vistaLocal, vistaRival, girosRivalEnSet, rendimientoPorRotacion, resumenSet } from '../../utils/rallies-pista.js';
+import { MODULOS_PISTA, ANCHO_MIN, normalizarDiseno, disenoPorDefecto, modulosDisponibles, esObligatorio, estaVisible, buscarModulo, moverModulo, anadirModulo, quitarModulo, cambiarModulo, cambiarAncho } from '../../utils/diseno-pista.js';
 import { analizarPunto, estadoEscritura, trocearCodigos, dorsalPorTecla, lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores, codigoDeAccion, TIPO_LETRA, LETRA_TIPO, ROLES_DESDE_COLOCADOR, TECLAS_POSICION } from '../../utils/codigos-pista.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../../utils/youtube-player.js';
 
@@ -265,6 +266,7 @@ export function registerScoutingPista() {
         window.addEventListener('resize', reacoplarModalesFlotantes);
         if (acciones.length === 0 && !saqueInicialDelSet(1)) preguntarSaqueInicial();
         router.registerDestroy(() => {
+            salirModoToma();
             window.removeEventListener('resize', reacoplarModalesFlotantes);
             if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
             limpiarShortcuts();
@@ -349,7 +351,7 @@ function renderScoutingUI(container) {
     const hasVideo = partido.video_tipo && partido.video_url;
 
     container.innerHTML = `
-        <div class="scouting-layout ${!hasVideo ? 'no-video' : ''} ${partido.video_tipo === 'youtube' ? 'youtube-choice-active' : ''}">
+        <div class="scouting-layout con-modulos ${!hasVideo ? 'no-video' : ''} ${partido.video_tipo === 'youtube' ? 'youtube-choice-active' : ''}">
             <div class="scouting-header">
                 <div class="match-info">
                     <div>
@@ -369,6 +371,7 @@ function renderScoutingUI(container) {
                     </div>
                 </div>
                 <div class="flex gap-12 items-center">
+                    <div id="marcador-casa" class="marcador-casa"><div id="marcador-bloque" class="marcador-bloque">
                     <div class="scoreboard-controls">
                         <div class="scoreboard">
                             <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">🏐</div>
@@ -380,124 +383,26 @@ function renderScoutingUI(container) {
                             <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">🏐</div>
                         </div>
                     </div>
+                    </div></div>
                     <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar set actual y pasar al siguiente">🏁 Set</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver informe estadístico DataVolley">📊 Informe</button>
                     <button class="btn btn-sm btn-secondary" id="btn-notas-partido" title="Ver/Editar notas del partido">📝 Notas</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido" title="Ajustes del partido">⚙️ Ajustes</button>
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">🎬 Vídeo</button>
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">💾 Guardar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">🧩 Módulos</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">⛶ Toma</button>
                     <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
                 </div>
             </div>
 
-            <div class="scouting-left-column" id="scouting-left-column">
-                <div class="video-container" id="video-container" style="flex: 1 1 auto; min-height: 120px;">
-                    ${renderVideoPlayer()}
-                </div>
-
-                <div class="resize-handle resize-handle-h" id="resize-handle-video" title="Arrastra para redimensionar"></div>
-
-                <!-- Timeline -->
-                <div class="timeline-container" id="timeline-container" style="flex: 0 0 auto; min-height: 60px; height: 150px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                        <div class="timeline-title" style="margin-bottom: 0;">Historial</div>
-                    </div>
-                    <div class="timeline-items" id="timeline-items"></div>
-                </div>
-
-                <div class="resize-handle resize-handle-h" id="resize-handle-timeline" title="Arrastra para redimensionar"></div>
-
-                <!-- Estadísticas Vivo -->
-                <div class="live-stats" id="live-stats" style="flex: 0 0 auto; min-height: 60px; height: 180px;">
-                    <div style="overflow-x:auto;">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Nº</th>
-                                    <th>Nombre</th>
-                                    <th title="Saques (Total/Errores/Puntos)">SAQ(T/E/P)</th>
-                                    <th title="Recepción (Total/Errores/Positivas%/Errores%)">REC(T/E/P%/E%)</th>
-                                    <th title="Ataque (Total/Errores/Bloqueados/Puntos/Puntos%)">ATQ(T/E/B/P/P%)</th>
-                                    <th title="Bloqueos Punto">BLQ(P)</th>
-                                    <th title="Ganados - Perdidos">G-P</th>
-                                </tr>
-                            </thead>
-                            <tbody id="live-stats-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
+            <div class="layout-columnas" id="layout-columnas">
+                <div class="layout-col" data-col="izq"></div>
+                <div class="layout-splitter" id="layout-splitter" title="Arrastra para cambiar el ancho de las columnas"></div>
+                <div class="layout-col" data-col="der"></div>
             </div>
-
-            <div class="action-panel">
-                <div class="action-panel-title">Panel de Registro</div>
-
-                <!-- Campo Virtual (Rotación y Posiciones) -->
-                ${scoutingState.partido.llevar_rotaciones ? renderVisualCourtWidget() : ''}
-
-                <!-- Banner Rotación Pendiente -->
-                <div id="rotation-pending-banner" style="display: none; background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%); border: 2px dashed #facc15; border-radius: 12px; padding: 24px 20px; text-align: center; margin-top: 12px; box-shadow: 0 10px 25px -5px rgba(234, 179, 8, 0.15);">
-                    <div style="font-size: 42px; margin-bottom: 12px;">⏳</div>
-                    <h3 style="color: #ffffff; font-size: 18px; font-weight: 800; margin-bottom: 8px;">Set <span id="pending-set-num">${scoutingState.setActual}</span> No Iniciado</h3>
-                    <p style="color: #cbd5e1; font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
-                        Reproduce el vídeo para ver la disposición inicial de tu equipo en pista. Una vez identifiques a los titulares y su posición, configura la rotación para iniciar el scouting.
-                    </p>
-                    <button class="btn btn-primary" id="btn-iniciar-rotacion-banner" style="padding: 12px 24px; font-size: 14px; font-weight: bold; background: linear-gradient(135deg, #facc15 0%, #eab308 100%); color: #000000; border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4); cursor: pointer; width: 100%;">
-                        ⚙️ Configurar Rotación Set <span id="pending-btn-set-num">${scoutingState.setActual}</span>
-                    </button>
-                </div>
-
-                ${esModoComplejo() ? renderRivalCourtWidget() : ''}
-
-                <div id="stats-controls-container">
-                    ${esModoComplejo() ? renderPanelComplejo() : `
-                    <!-- Dorsales Grid -->
-                    <div>
-                        <div class="form-label" style="display:flex; justify-content:space-between">
-                            <span>Jugador (Teclea el número)</span>
-                        </div>
-                        <div class="dorsal-grid" id="dorsal-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; margin-bottom: 12px;">
-                            ${renderDorsalesGrid()}
-                        </div>
-                    </div>
-
-                    <!-- Tipo Acción -->
-                    <div>
-                        <div class="form-label">Tipo de Acción</div>
-                        <div class="action-buttons" id="action-buttons">
-                            ${Object.entries(TIPOS_ACCION_PISTA).filter(([key]) => !['cambio', 'tiempo_muerto'].includes(key)).map(([key, config]) => `
-                                <button class="action-btn ${scoutingState.tipoAccion === key ? 'selected' : ''}" data-action="${key}">
-                                    ${config.icon} ${config.label}
-                                    ${config.key ? `<span class="shortcut-hint">${config.key.toUpperCase()}</span>` : ''}
-                                </button>
-                            `).join('')}
-                        </div>
-                    </div>
-                    
-                    <!-- Subtipo (dinámico) -->
-                    <div id="subtipo-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion] ? 'block' : 'none'}">
-                        <div class="form-label">Subtipo</div>
-                        <div class="subtype-buttons" id="subtype-buttons">
-                            ${renderSubtipos()}
-                        </div>
-                    </div>
-
-                    <!-- Resultados -->
-                    <div id="resultados-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion ? 'block' : 'none'}">
-                        <div class="form-label">Resultado (Guarda la acción)</div>
-                        <div class="action-buttons" id="resultado-buttons">
-                            ${renderResultados()}
-                        </div>
-                    </div>
-
-                    <div class="current-action" id="current-action">
-                        <div class="current-action-label">Acción en Curso</div>
-                        <div class="current-action-value" id="current-action-text">Selecciona Dorsal...</div>
-                    </div>`}
-                </div>
-
-                <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%; margin-top: 8px;">
-                    ${esModoComplejo() ? '↩️ Deshacer último punto' : '↩️ Deshacer Última (Z)'}
-                </button>
+            <div id="modulos-ocultos" hidden>
+                ${Object.keys(MODULOS_PISTA).filter(id => disponibleEnModo(id)).map(renderModulo).join('')}
             </div>
         </div>
 
@@ -506,8 +411,515 @@ function renderScoutingUI(container) {
 
     setupActionPanelEvents(container);
     setupModalsEvents();
-    setupResizeHandles();
+    setupDiseno();
     if (esModoComplejo()) setupPanelComplejo();
+}
+
+const disponibleEnModo = (id) => modulosDisponibles(esModoComplejo() ? 'complejo' : 'simple').includes(id);
+
+// Módulo «Registro»: aviso de rotación pendiente, botones (simple) o caja de códigos (complejo) y deshacer.
+function renderRegistro() {
+    return `
+        <div class="action-panel registro-panel">
+            <div id="rotation-pending-banner" style="display: none; background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%); border: 2px dashed #facc15; border-radius: 12px; padding: 20px 16px; text-align: center; box-shadow: 0 10px 25px -5px rgba(234, 179, 8, 0.15);">
+                <div style="font-size: 36px; margin-bottom: 10px;">⏳</div>
+                <h3 style="color: #ffffff; font-size: 17px; font-weight: 800; margin-bottom: 8px;">Set <span id="pending-set-num">${scoutingState.setActual}</span> No Iniciado</h3>
+                <p style="color: #cbd5e1; font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
+                    Reproduce el vídeo para ver la disposición inicial en pista. Cuando identifiques a los titulares y su posición, configura la rotación para iniciar el scouting.
+                </p>
+                <button class="btn btn-primary" id="btn-iniciar-rotacion-banner" style="padding: 12px 24px; font-size: 14px; font-weight: bold; background: linear-gradient(135deg, #facc15 0%, #eab308 100%); color: #000000; border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4); cursor: pointer; width: 100%;">
+                    ⚙️ Configurar Rotación Set <span id="pending-btn-set-num">${scoutingState.setActual}</span>
+                </button>
+            </div>
+
+            <div id="stats-controls-container">
+                ${esModoComplejo() ? renderPanelComplejo() : renderBotonesRegistro()}
+            </div>
+
+            <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%;">
+                ${esModoComplejo() ? '↩️ Deshacer último punto' : '↩️ Deshacer Última (Z)'}
+            </button>
+        </div>`;
+}
+
+function renderBotonesRegistro() {
+    return `
+        <div>
+            <div class="form-label">Jugador (Teclea el número)</div>
+            <div class="dorsal-grid" id="dorsal-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; margin-bottom: 12px;">
+                ${renderDorsalesGrid()}
+            </div>
+        </div>
+        <div>
+            <div class="form-label">Tipo de Acción</div>
+            <div class="action-buttons" id="action-buttons">
+                ${Object.entries(TIPOS_ACCION_PISTA).filter(([key]) => !['cambio', 'tiempo_muerto'].includes(key)).map(([key, config]) => `
+                    <button class="action-btn ${scoutingState.tipoAccion === key ? 'selected' : ''}" data-action="${key}">
+                        ${config.icon} ${config.label}
+                        ${config.key ? `<span class="shortcut-hint">${config.key.toUpperCase()}</span>` : ''}
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+        <div id="subtipo-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion] ? 'block' : 'none'}">
+            <div class="form-label">Subtipo</div>
+            <div class="subtype-buttons" id="subtype-buttons">${renderSubtipos()}</div>
+        </div>
+        <div id="resultados-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion ? 'block' : 'none'}">
+            <div class="form-label">Resultado (Guarda la acción)</div>
+            <div class="action-buttons" id="resultado-buttons">${renderResultados()}</div>
+        </div>
+        <div class="current-action" id="current-action">
+            <div class="current-action-label">Acción en Curso</div>
+            <div class="current-action-value" id="current-action-text">Selecciona Dorsal...</div>
+        </div>`;
+}
+
+// ---- Diseño en ventanas (módulos) ----
+// Cada parte del scouting es un módulo que se puede mover entre las dos columnas, redimensionar,
+// minimizar o quitar. Los módulos quitados siguen en el DOM (ocultos) para que todo lo que los
+// actualiza funcione igual. El diseño se guarda en las preferencias, uno por modo de scouting.
+
+const modoDiseno = () => (esModoComplejo() ? 'complejo' : 'simple');
+
+function cargarDiseno() {
+    return normalizarDiseno(getPrefs().disenoScoutingPista?.[modoDiseno()], modoDiseno());
+}
+
+function guardarDiseno(diseno) {
+    scoutingState.diseno = diseno;
+    savePrefs({ disenoScoutingPista: { ...(getPrefs().disenoScoutingPista || {}), [modoDiseno()]: diseno } });
+}
+
+function tituloModulo(id) {
+    if (id === 'registro' && esModoComplejo()) return { icono: '⌨️', titulo: 'Códigos del punto' };
+    return MODULOS_PISTA[id];
+}
+
+function contenidoModulo(id) {
+    switch (id) {
+        case 'video': return `<div class="video-container" id="video-container">${renderVideoPlayer()}</div>`;
+        case 'marcador': return '<div id="marcador-slot" class="marcador-slot"></div>';
+        case 'historial': return '<div class="timeline-container" id="timeline-container"><div class="timeline-items" id="timeline-items"></div></div>';
+        case 'estadisticas': return `<div class="live-stats" id="live-stats">${tablaStatsVivo('live-stats-tbody')}</div>`;
+        case 'campo': return scoutingState.partido.llevar_rotaciones
+            ? renderVisualCourtWidget()
+            : '<p class="modulo-vacio">Activa «Llevar control de rotaciones» en ⚙️ Ajustes del partido para ver el campo.</p>';
+        case 'registro': return renderRegistro();
+        case 'ayuda': return renderAyudaCodigos();
+        case 'notas': return `<textarea id="mod-notas" class="form-input mod-notas" placeholder="Observaciones del partido… (se guardan solas)">${escapeHtml(scoutingState.partido.notas || '')}</textarea>`;
+        default: return `<div id="mod-${id}" class="mod-dinamico"></div>`;
+    }
+}
+
+function renderModulo(id) {
+    const { icono, titulo } = tituloModulo(id);
+    const fijo = esObligatorio(id, modoDiseno());
+    return `
+        <section class="modulo" data-modulo="${id}">
+            <header class="modulo-cabecera" draggable="true" title="Arrastra para mover la ventana">
+                <span class="modulo-titulo ${id === 'historial' ? 'timeline-title' : ''}">${icono} ${escapeHtml(titulo)}</span>
+                <span class="modulo-botones">
+                    <button class="modulo-btn" data-accion-modulo="minimizar" title="Minimizar / desplegar">▁</button>
+                    ${fijo ? '' : '<button class="modulo-btn" data-accion-modulo="cerrar" title="Quitar este módulo">✕</button>'}
+                </span>
+            </header>
+            <div class="modulo-cuerpo">${contenidoModulo(id)}</div>
+            <div class="modulo-resize" title="Arrastra para cambiar la altura · doble clic: altura automática"></div>
+        </section>`;
+}
+
+// Coloca cada módulo en su columna moviendo solo los que cambian de sitio (mover el vídeo lo pausa).
+function aplicarDiseno() {
+    const d = scoutingState.diseno;
+    const columnas = document.getElementById('layout-columnas');
+    if (!columnas) return;
+    columnas.style.gridTemplateColumns = `${d.anchoIzq}px 8px minmax(0, 1fr)`;
+    ['izq', 'der'].forEach(col => {
+        const destino = columnas.querySelector(`.layout-col[data-col="${col}"]`);
+        d.columnas[col].forEach((m, i) => {
+            const el = document.querySelector(`.modulo[data-modulo="${m.id}"]`);
+            if (!el) return;
+            const actual = [...destino.children].filter(c => c.classList.contains('modulo'))[i];
+            if (actual !== el) destino.insertBefore(el, actual || null);
+            el.classList.toggle('minimizado', !!m.min);
+            el.classList.toggle('llenar', m.alto === 'llenar' && !m.min);
+            el.style.height = Number.isFinite(m.alto) && !m.min ? `${m.alto}px` : '';
+        });
+    });
+    const visibles = new Set([...d.columnas.izq, ...d.columnas.der].map(m => m.id));
+    const ocultos = document.getElementById('modulos-ocultos');
+    document.querySelectorAll('.modulo').forEach(el => { if (!visibles.has(el.dataset.modulo)) ocultos.appendChild(el); });
+    const bloque = document.getElementById('marcador-bloque');
+    const sitio = document.getElementById(visibles.has('marcador') ? 'marcador-slot' : 'marcador-casa');
+    if (bloque && sitio && bloque.parentElement !== sitio) sitio.appendChild(bloque);
+}
+
+// ---- Modo toma de estadísticas (Alt+Intro) ----
+// Pantalla completa, sin barra lateral ni barra superior: solo las ventanas. Alt solo muestra u
+// oculta sus barras de título para moverlas.
+let modoTomaTeclas = null;
+
+function activarModoToma(activo) {
+    const body = document.body;
+    if (activo === body.classList.contains('modo-toma')) return;
+    body.classList.toggle('modo-toma', activo);
+    body.classList.toggle('modo-toma-sin-barras', activo);
+    window.api.setPantallaCompleta?.(activo);
+    if (activo) {
+        // sin la barra superior el marcador tiene que estar en una ventana
+        if (!estaVisible(scoutingState.diseno, 'marcador')) cambiarDiseno(moverModulo(scoutingState.diseno, 'marcador', 'izq', 0));
+        showToast('Modo toma: Alt muestra/oculta las barras de las ventanas · Alt+Intro para salir', 'info');
+    }
+    setTimeout(reacoplarModalesFlotantes, 300);
+    document.getElementById('codigos-input')?.focus();
+}
+
+function setupModoToma() {
+    document.getElementById('btn-modo-toma')?.addEventListener('click', () => activarModoToma(true));
+    if (modoTomaTeclas) return;
+    let altSolo = false;
+    const down = (e) => {
+        if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'l') {
+            e.preventDefault();
+            e.stopPropagation();
+            abrirSelectorLiberos();
+            return;
+        }
+        if (e.key === 'Enter' && e.altKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            altSolo = false;
+            activarModoToma(!document.body.classList.contains('modo-toma'));
+            return;
+        }
+        altSolo = e.key === 'Alt' && !e.repeat && !e.ctrlKey && !e.shiftKey;
+        if (e.key === 'Alt') e.preventDefault();
+    };
+    const up = (e) => {
+        if (e.key !== 'Alt') return;
+        e.preventDefault();
+        if (altSolo && document.body.classList.contains('modo-toma')) document.body.classList.toggle('modo-toma-sin-barras');
+        altSolo = false;
+    };
+    document.addEventListener('keydown', down, true);
+    document.addEventListener('keyup', up, true);
+    modoTomaTeclas = { down, up };
+}
+
+function salirModoToma() {
+    activarModoToma(false);
+    if (modoTomaTeclas) {
+        document.removeEventListener('keydown', modoTomaTeclas.down, true);
+        document.removeEventListener('keyup', modoTomaTeclas.up, true);
+        modoTomaTeclas = null;
+    }
+}
+
+function cambiarDiseno(nuevo) {
+    guardarDiseno(nuevo);
+    aplicarDiseno();
+    refrescarModulos();
+}
+
+function setupDiseno() {
+    scoutingState.diseno = cargarDiseno();
+    aplicarDiseno();
+    const columnas = document.getElementById('layout-columnas');
+    if (!columnas) return;
+
+    // minimizar / quitar
+    document.querySelectorAll('.modulo').forEach(el => {
+        el.querySelector('.modulo-botones')?.addEventListener('click', (e) => {
+            const accion = e.target.closest('[data-accion-modulo]')?.dataset.accionModulo;
+            const id = el.dataset.modulo;
+            if (accion === 'minimizar') {
+                const m = buscarModulo(scoutingState.diseno, id)?.modulo;
+                cambiarDiseno(cambiarModulo(scoutingState.diseno, id, { min: !m?.min }));
+            } else if (accion === 'cerrar') {
+                cambiarDiseno(quitarModulo(scoutingState.diseno, id, modoDiseno()));
+            }
+        });
+    });
+
+    // arrastrar módulos entre columnas
+    const marcador = document.createElement('div');
+    marcador.className = 'layout-marcador';
+    let arrastrado = null;
+    document.querySelectorAll('.modulo-cabecera').forEach(cab => {
+        cab.addEventListener('dragstart', (e) => {
+            arrastrado = cab.closest('.modulo').dataset.modulo;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', arrastrado);
+            document.body.classList.add('diseno-arrastrando');
+            cab.closest('.modulo').classList.add('arrastrando');
+        });
+        cab.addEventListener('dragend', () => {
+            document.body.classList.remove('diseno-arrastrando');
+            document.querySelectorAll('.modulo.arrastrando').forEach(m => m.classList.remove('arrastrando'));
+            marcador.remove();
+            arrastrado = null;
+        });
+    });
+    const posicionDestino = (colEl, y) => {
+        const mods = [...colEl.children].filter(c => c.classList.contains('modulo') && c.dataset.modulo !== arrastrado);
+        const i = mods.findIndex(m => { const r = m.getBoundingClientRect(); return y < r.top + r.height / 2; });
+        return { mods, i: i < 0 ? mods.length : i };
+    };
+    columnas.querySelectorAll('.layout-col').forEach(colEl => {
+        colEl.addEventListener('dragover', (e) => {
+            if (!arrastrado) return;
+            e.preventDefault();
+            const { mods, i } = posicionDestino(colEl, e.clientY);
+            colEl.insertBefore(marcador, mods[i] || null);
+        });
+        colEl.addEventListener('drop', (e) => {
+            if (!arrastrado) return;
+            e.preventDefault();
+            const { mods, i } = posicionDestino(colEl, e.clientY);
+            const antes = mods[i]?.dataset.modulo;
+            const col = colEl.dataset.col;
+            const lista = scoutingState.diseno.columnas[col].map(m => m.id);
+            // índice en la lista actual (con el arrastrado); moverModulo descuenta su hueco
+            const indice = antes ? lista.indexOf(antes) : lista.length;
+            marcador.remove();
+            cambiarDiseno(moverModulo(scoutingState.diseno, arrastrado, col, indice));
+        });
+    });
+
+    // alto de cada módulo (borde inferior) y ancho de las columnas (separador)
+    const arrastrarCon = (e, mover, soltar) => {
+        e.preventDefault();
+        document.body.classList.add('diseno-redimensionando');
+        const onMove = (ev) => mover(ev);
+        const onUp = (ev) => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+            document.body.classList.remove('diseno-redimensionando');
+            soltar(ev);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    };
+    document.querySelectorAll('.modulo-resize').forEach(h => {
+        const el = h.closest('.modulo');
+        h.addEventListener('mousedown', (e) => {
+            const inicioY = e.clientY;
+            const inicioAlto = el.getBoundingClientRect().height;
+            let alto = inicioAlto;
+            el.classList.remove('llenar');
+            arrastrarCon(e, (ev) => {
+                alto = Math.max(60, Math.round(inicioAlto + ev.clientY - inicioY));
+                el.style.height = `${alto}px`;
+            }, () => cambiarDiseno(cambiarModulo(scoutingState.diseno, el.dataset.modulo, { alto, min: false })));
+        });
+        h.addEventListener('dblclick', () => {
+            const id = el.dataset.modulo;
+            cambiarDiseno(cambiarModulo(scoutingState.diseno, id, { alto: MODULOS_PISTA[id].alto === 'llenar' ? 'llenar' : 'auto' }));
+        });
+    });
+    document.getElementById('layout-splitter')?.addEventListener('mousedown', (e) => {
+        const izq = columnas.getBoundingClientRect().left;
+        let ancho = scoutingState.diseno.anchoIzq;
+        arrastrarCon(e, (ev) => {
+            ancho = Math.max(ANCHO_MIN, Math.min(columnas.getBoundingClientRect().width - 260, ev.clientX - izq));
+            columnas.style.gridTemplateColumns = `${ancho}px 8px minmax(0, 1fr)`;
+        }, () => cambiarDiseno(cambiarAncho(scoutingState.diseno, ancho)));
+    });
+
+    document.getElementById('btn-modulos')?.addEventListener('click', (e) => abrirMenuModulos(e.currentTarget));
+    setupModoToma();
+
+    let temporizadorNotas = null;
+    document.getElementById('mod-notas')?.addEventListener('input', (e) => {
+        clearTimeout(temporizadorNotas);
+        const notas = e.target.value;
+        temporizadorNotas = setTimeout(async () => {
+            await window.apiPista.updatePartidoPista(scoutingState.partidoId, { notas });
+            scoutingState.partido.notas = notas;
+            const modal = document.getElementById('partido-notas-text');
+            if (modal) modal.value = notas;
+        }, 600);
+    });
+}
+
+function abrirMenuModulos(boton) {
+    document.getElementById('menu-modulos')?.remove();
+    const modo = modoDiseno();
+    const menu = document.createElement('div');
+    menu.id = 'menu-modulos';
+    menu.className = 'menu-modulos';
+    const r = boton.getBoundingClientRect();
+    menu.style.top = `${r.bottom + 6}px`;
+    menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    const pintar = () => {
+        menu.innerHTML = `
+            <div class="menu-modulos-titulo">Módulos visibles</div>
+            ${modulosDisponibles(modo).map(id => {
+                const { icono, titulo } = tituloModulo(id);
+                const fijo = esObligatorio(id, modo);
+                return `<label class="menu-modulos-item ${fijo ? 'fijo' : ''}" title="${fijo ? 'Obligatorio en este modo' : ''}">
+                    <input type="checkbox" data-modulo-menu="${id}" ${estaVisible(scoutingState.diseno, id) ? 'checked' : ''} ${fijo ? 'disabled' : ''}>
+                    <span>${icono} ${escapeHtml(titulo)}</span></label>`;
+            }).join('')}
+            <p class="menu-modulos-nota">Arrastra la cabecera de una ventana para moverla, su borde inferior para cambiar la altura y la barra entre columnas para el ancho. Se guarda solo.</p>
+            <button class="btn btn-sm btn-secondary" data-restablecer style="width:100%;">↺ Diseño por defecto</button>`;
+    };
+    pintar();
+    menu.addEventListener('change', (e) => {
+        const id = e.target.dataset.moduloMenu;
+        if (!id) return;
+        cambiarDiseno(e.target.checked ? anadirModulo(scoutingState.diseno, id) : quitarModulo(scoutingState.diseno, id, modo));
+    });
+    menu.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-restablecer]')) return;
+        cambiarDiseno(disenoPorDefecto(modo));
+        pintar();
+    });
+    const cerrar = (e) => {
+        if (menu.contains(e.target) || e.target === boton) return;
+        menu.remove();
+        document.removeEventListener('mousedown', cerrar, true);
+    };
+    document.body.appendChild(menu);
+    setTimeout(() => document.addEventListener('mousedown', cerrar, true), 0);
+}
+
+// Los módulos que existen quitados no se repintan: solo los visibles.
+const moduloVisible = (id) => !!scoutingState?.diseno && estaVisible(scoutingState.diseno, id);
+
+function tablaStatsVivo(tbodyId) {
+    return `<div style="overflow-x:auto;"><table class="data-table"><thead><tr>
+        <th>Nº</th><th>Nombre</th>
+        <th title="Saques (Total/Errores/Puntos)">SAQ(T/E/P)</th>
+        <th title="Recepción (Total/Errores/Positivas%/Errores%)">REC(T/E/P%/E%)</th>
+        <th title="Ataque (Total/Errores/Bloqueados/Puntos/Puntos%)">ATQ(T/E/B/P/P%)</th>
+        <th title="Bloqueos Punto">BLQ(P)</th><th title="Ganados - Perdidos">G-P</th>
+    </tr></thead><tbody id="${tbodyId}"></tbody></table></div>`;
+}
+
+// soloConAcciones: para el rival, cuya plantilla puede traer jugadores que no han jugado.
+function filasStatsVivo(acciones, roster, { soloConAcciones = false } = {}) {
+    const statsObj = calcularStatsPista(acciones, roster);
+    const lista = Object.values(statsObj.porJugador || {}).filter(s => !soloConAcciones || s.setsJugados?.length);
+    if (statsObj.totalEquipo) lista.push(statsObj.totalEquipo);
+    return lista.map(s => `
+        <tr ${s.dorsal === 'Equ' ? 'style="font-weight:bold; background:rgba(255,255,255,0.05); border-top:1px solid var(--border);"' : ''}>
+            <td style="color:var(--accent); font-weight:bold;">${s.dorsal}</td>
+            <td>${escapeHtml(s.nombre || '')}</td>
+            <td>${s.saques_totales}/${s.saques_errores}/${s.saques_puntos}</td>
+            <td>${s.recepciones_totales}/${s.recepciones_errores}/${s.recepciones_positivas_pct}%/${s.recepciones_errores_pct}%</td>
+            <td>${s.ataques_totales}/${s.ataques_errores}/${s.ataques_bloqueados}/${s.ataques_puntos}/${s.ataques_eficiencia}%</td>
+            <td>${s.bloqueos_puntos}</td>
+            <td class="${s.ganados_perdidos > 0 ? 'text-green-400' : s.ganados_perdidos < 0 ? 'text-red-400' : ''}">${s.ganados_perdidos > 0 ? '+' : ''}${s.ganados_perdidos}</td>
+        </tr>`).join('');
+}
+
+const pctTexto = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+
+function pintarModulo(id, html) {
+    const el = document.getElementById(`mod-${id}`);
+    if (el) el.innerHTML = html;
+}
+
+// Repinta los módulos de análisis que estén a la vista.
+function refrescarModulos() {
+    if (!scoutingState?.diseno) return;
+    const acciones = scoutingState.acciones || [];
+    const set = Number(scoutingState.setActual);
+    const delSet = acciones.filter(a => Number(a.set_numero) === set);
+    const local = vistaLocal(acciones);
+    const nombreLocal = escapeHtml(nombreEquipo('local'));
+    const nombreRival = escapeHtml(nombreEquipo('rival'));
+
+    if (moduloVisible('puntos')) {
+        const rallies = resumirRallies(delSet).filter(r => r.cerrado && r.ganador && r.marcador);
+        pintarModulo('puntos', rallies.length
+            ? `<div class="mod-puntos">${rallies.map(r => `<span class="mod-punto ${r.ganador}" title="${r.ganador === 'local' ? nombreLocal : nombreRival}">${r.marcador.local}-${r.marcador.rival}</span>`).join('')}</div>`
+            : `<p class="modulo-vacio">Aún no hay puntos en el Set ${set}.</p>`);
+    }
+
+    if (moduloVisible('resumenSet')) {
+        const rallies = resumirRallies(vistaLocal(delSet));
+        const res = resumenSet(rallies);
+        const so = rallies.filter(r => r.cerrado && r.saqueInicio === 'rival');
+        const bp = rallies.filter(r => r.cerrado && r.saqueInicio === 'local');
+        const tm = (eq) => delSet.filter(a => a.tipo_accion === 'tiempo_muerto' && (eq === 'local' ? /local/i : /rival/i).test(a.subtipo || '')).length;
+        const cambios = delSet.filter(a => a.tipo_accion === 'cambio').length;
+        const fila = (k, v) => `<div class="mod-kv"><span>${k}</span><strong>${v}</strong></div>`;
+        pintarModulo('resumenSet', `<div class="mod-kvs">
+            ${fila(`Set ${set}`, `${scoutingState.marcadorLocal} - ${scoutingState.marcadorRival}`)}
+            ${fila('Side-out', `${pctTexto(so.filter(r => r.ganador === 'local').length, so.length)} <small>(${so.filter(r => r.ganador === 'local').length}/${so.length})</small>`)}
+            ${fila('Break-point', `${pctTexto(bp.filter(r => r.ganador === 'local').length, bp.length)} <small>(${bp.filter(r => r.ganador === 'local').length}/${bp.length})</small>`)}
+            ${fila('Mejor racha', `${nombreLocal} ${res.rachaLocal} · ${nombreRival} ${res.rachaRival}`)}
+            ${fila('Mayor ventaja', `${nombreLocal} +${res.ventajaLocal} · ${nombreRival} +${res.ventajaRival}`)}
+            ${fila('Tiempos muertos', `${nombreLocal} ${tm('local')} · ${nombreRival} ${tm('rival')}`)}
+            ${fila('Cambios', cambios)}
+        </div>`);
+    }
+
+    if (moduloVisible('rotaciones')) {
+        const filas = rendimientoPorRotacion(resumirRallies(local));
+        const actual = getRotacionEfectiva();
+        pintarModulo('rotaciones', `<table class="data-table mod-tabla"><thead><tr><th>Rot.</th><th>Side-out</th><th>Break-point</th><th>Total</th></tr></thead><tbody>
+            ${filas.map(f => {
+                const g = f.recibiendo.ganados + f.sacando.ganados; const t = f.recibiendo.total + f.sacando.total;
+                return `<tr class="${f.rot === actual ? 'fila-actual' : ''}"><td><strong>R${f.rot}</strong></td>
+                    <td>${pctTexto(f.recibiendo.ganados, f.recibiendo.total)} <small>(${f.recibiendo.ganados}/${f.recibiendo.total})</small></td>
+                    <td>${pctTexto(f.sacando.ganados, f.sacando.total)} <small>(${f.sacando.ganados}/${f.sacando.total})</small></td>
+                    <td>${g}-${t - g}</td></tr>`;
+            }).join('')}</tbody></table><p class="modulo-nota">Todo el partido. Resaltada la rotación actual.</p>`);
+    }
+
+    if (moduloVisible('reparto')) {
+        const reparto = (equipo, titulo) => {
+            const ataques = delSet.filter(a => a.tipo_accion === 'ataque' && (a.equipo === 'rival') === (equipo === 'rival'));
+            if (!ataques.length) return `<p class="modulo-vacio">${titulo}: sin ataques en este set.</p>`;
+            const por = {};
+            ataques.forEach(a => {
+                const p = por[a.dorsal] || (por[a.dorsal] = { total: 0, puntos: 0, fallos: 0 });
+                p.total++;
+                if (a.resultado === '#') p.puntos++;
+                if (['=', '/'].includes(a.resultado)) p.fallos++;
+            });
+            return `<div class="mod-subtitulo">${titulo} · ${ataques.length} ataques</div>${Object.entries(por).sort((x, y) => y[1].total - x[1].total).map(([d, p]) => `
+                <div class="mod-barra-fila"><span>${equipo === 'rival' ? '*' : '#'}${d}</span>
+                    <div class="mod-barra"><div style="width:${Math.round((p.total / ataques.length) * 100)}%" class="${equipo}"></div></div>
+                    <span>${pctTexto(p.total, ataques.length)} · ${p.puntos}✓ ${p.fallos}✕</span></div>`).join('')}`;
+        };
+        pintarModulo('reparto', reparto('local', nombreLocal) + (esModoComplejo() ? reparto('rival', nombreRival) : ''));
+    }
+
+    if (moduloVisible('estadisticasRival')) {
+        pintarModulo('estadisticasRival', `<div class="live-stats live-stats-rival">${tablaStatsVivo('live-stats-rival-tbody')}</div>`);
+        const tbody = document.getElementById('live-stats-rival-tbody');
+        if (tbody) tbody.innerHTML = filasStatsVivo(vistaRival(acciones), scoutingState.rosterRival, { soloConAcciones: true });
+    }
+
+    if (moduloVisible('ultimas')) {
+        const ultimas = acciones.filter(a => a.tipo_accion !== 'fin_set').slice(-8).reverse();
+        pintarModulo('ultimas', ultimas.length ? ultimas.map(a => `
+            <div class="mod-ultima ${a.equipo === 'rival' ? 'rival' : ''}">
+                <span class="mod-ultima-t">${formatTimestamp(a.video_timestamp)}</span>
+                <strong>${a.dorsal ? `${a.equipo === 'rival' ? '*' : '#'}${a.dorsal}` : ''}</strong>
+                <span>${TIPOS_ACCION_PISTA[a.tipo_accion]?.label || a.tipo_accion}${a.subtipo ? ` · ${escapeHtml(a.subtipo)}` : ''}</span>
+                <span class="mod-ultima-res">${a.resultado || ''}</span>
+            </div>`).join('') : '<p class="modulo-vacio">Sin acciones todavía.</p>');
+    }
+
+    if (moduloVisible('atajos')) {
+        const k = (id) => escapeHtml(({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante' }[keyFor('pista', id)] || keyFor('pista', id) || '—'));
+        const filas = [
+            ['Vídeo ▶/⏸', esModoComplejo() ? k('complex-video-play') : k('video-play')], ['Vídeo a 3×', k('video-speed-3x')],
+            ['Avanzar / retroceder', `${k('video-forward')} / ${k('video-backward')}`], ['Silbato anterior / siguiente', `${k('whistle-previous')} / ${k('whistle-next')}`],
+            ['Tiempo muerto', k('timeout')], ['Ajustes', k('open-settings')],
+            ['Líberos (cuál juega / rece-defensa)', 'Ctrl+L'], ['Modo toma (pantalla completa)', 'Alt+Intro'], ['Barras de las ventanas (en modo toma)', 'Alt']
+        ].concat(esModoComplejo()
+            ? [['Equipo rival (*)', k('complex-rival')], ['Resultado #', k('complex-perfect')], ['Error =', k('complex-error')], ['Enviar punto', 'Intro']]
+            : [['Punto / error', `${k('result-point')} / ${k('result-error')}`], ['Deshacer', k('undo')]]);
+        pintarModulo('atajos', `<div class="mod-kvs">${filas.map(([n, v]) => `<div class="mod-kv"><span>${n}</span><kbd>${v}</kbd></div>`).join('')}</div>
+            <p class="modulo-nota">Se cambian en Ajustes → Atajos de teclado.</p>`);
+    }
 }
 
 // ---- Modo complejo (códigos estilo DataVolley) ----
@@ -541,29 +953,143 @@ function posicionRivalDeDorsal(dorsal) {
     return p ? Number(p) : null;
 }
 
-function renderRivalCourtWidget() {
-    return `<div id="rival-court-widget" class="rival-court">${renderRivalCourtContenido()}</div>`;
+// ---- Líberos del rival (modo complejo) ----
+// Igual que los nuestros: uno fijo o uno de recepción (saca el otro) y otro de defensa (sacan ellos).
+// Se guarda por partido en localStorage.
+const claveLiberosRival = () => `pista-liberos-rival-${scoutingState.partidoId}`;
+
+function getCfgLiberosRival() {
+    try { return JSON.parse(localStorage.getItem(claveLiberosRival()) || '{}'); } catch { return {}; }
+}
+
+function setCfgLiberosRival(cfg) {
+    try { localStorage.setItem(claveLiberosRival(), JSON.stringify(cfg)); } catch { /* sin almacenamiento */ }
+}
+
+const liberosRivalSet = () => (datosRivalSet()?.liberos || []).filter(l => l !== null && l !== '' && l !== undefined).map(Number);
+
+function liberoRivalEnJuego() {
+    const liberos = liberosRivalSet();
+    if (!liberos.length) return null;
+    const cfg = getCfgLiberosRival();
+    const valido = (d) => d != null && liberos.includes(Number(d));
+    if (valido(cfg.recepcion) && valido(cfg.defensa)) {
+        return Number(scoutingState.equipoAlSaque === 'rival' ? cfg.defensa : cfg.recepcion);
+    }
+    return valido(cfg.activo) ? Number(cfg.activo) : liberos[0];
+}
+
+// Ctrl+L: qué líbero juega en cada equipo, o uno en recepción y otro en defensa.
+function abrirSelectorLiberos() {
+    if (document.getElementById('selector-liberos')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'selector-liberos';
+    overlay.className = 'aviso-fin-set';
+    let opciones = [];
+
+    const opcionesDe = (equipo, liberos) => {
+        const lista = liberos.map(d => ({ equipo, tipo: 'activo', d, texto: `Juega ${equipo === 'rival' ? '*' : '#'}${d}` }));
+        if (liberos.length >= 2) {
+            const [a, b] = liberos;
+            const pre = equipo === 'rival' ? '*' : '#';
+            lista.push({ equipo, tipo: 'reparto', rec: a, def: b, texto: `${pre}${a} recepción · ${pre}${b} defensa` });
+            lista.push({ equipo, tipo: 'reparto', rec: b, def: a, texto: `${pre}${b} recepción · ${pre}${a} defensa` });
+        }
+        return lista;
+    };
+    const elegida = (o) => {
+        if (o.equipo === 'local') {
+            const s2 = scoutingState;
+            if (o.tipo === 'activo') return s2.liberoRecepcion == null && s2.liberoDefensa == null && Number(getLiberoActivo()) === o.d;
+            return Number(s2.liberoRecepcion) === o.rec && Number(s2.liberoDefensa) === o.def;
+        }
+        const cfg = getCfgLiberosRival();
+        if (o.tipo === 'activo') return cfg.recepcion == null && Number(liberoRivalEnJuego()) === o.d;
+        return Number(cfg.recepcion) === o.rec && Number(cfg.defensa) === o.def;
+    };
+    const aplicar = (o) => {
+        if (o.equipo === 'local') {
+            if (o.tipo === 'activo') { scoutingState.liberoActivo = o.d; scoutingState.liberoRecepcion = null; scoutingState.liberoDefensa = null; }
+            else { scoutingState.liberoRecepcion = o.rec; scoutingState.liberoDefensa = o.def; }
+            scoutingState.liberoSaqueAplicado = null; // se reaplica según quién saca ahora
+            guardarLiberos();
+        } else {
+            setCfgLiberosRival(o.tipo === 'activo' ? { activo: o.d } : { recepcion: o.rec, defensa: o.def });
+        }
+        updateUI();
+        pintar();
+    };
+    const seccion = (equipo, liberos, aviso) => {
+        const titulo = `<div class="selector-liberos-equipo ${equipo}">${escapeHtml(nombreEquipo(equipo))}</div>`;
+        if (!liberos.length) return `${titulo}<p class="modulo-vacio">${aviso}</p>`;
+        return titulo + opcionesDe(equipo, liberos).map(o => {
+            opciones.push(o);
+            return `<button class="btn ${elegida(o) ? 'btn-primary' : 'btn-secondary'} selector-liberos-op" data-op="${opciones.length - 1}"><b>${opciones.length}</b> ${o.texto}</button>`;
+        }).join('');
+    };
+    const pintar = () => {
+        opciones = [];
+        overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta selector-liberos">
+            <h3>🟡 Líberos</h3>
+            ${seccion('local', getLiberosRoster().map(j => Number(j.dorsal)), 'No hay líberos en la plantilla.')}
+            ${esModoComplejo() ? seccion('rival', liberosRivalSet(), 'Sin líberos: añádelos en «🆚 Rival».') : ''}
+            <p class="modulo-nota">Número = elegir · Intro o Esc = cerrar. «Recepción» juega cuando saca el otro equipo y «defensa» cuando sacan ellos.</p>
+        </div>`;
+    };
+    const cerrar = () => {
+        document.removeEventListener('keydown', teclas, true);
+        overlay.remove();
+        scoutingState.wizardModalAbierto = false;
+        setTimeout(() => document.getElementById('codigos-input')?.focus(), 0);
+    };
+    const teclas = (e) => {
+        if (e.key === 'Escape' || e.key === 'Enter' || (e.ctrlKey && e.key.toLowerCase() === 'l')) {
+            e.preventDefault(); e.stopPropagation(); cerrar(); return;
+        }
+        const n = Number(e.key);
+        if (Number.isInteger(n) && opciones[n - 1]) { e.preventDefault(); e.stopPropagation(); aplicar(opciones[n - 1]); }
+    };
+    overlay.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-op]');
+        if (b) aplicar(opciones[Number(b.dataset.op)]);
+        else if (e.target === overlay) cerrar();
+    });
+    pintar();
+    document.addEventListener('keydown', teclas, true);
+    scoutingState.wizardModalAbierto = true;
+    document.body.appendChild(overlay);
+}
+
+function textoLiberoLocal() {
+    if (!getLiberosRoster().length) return '';
+    const activo = getLiberoActivo();
+    const reparto = scoutingState.liberoRecepcion != null && scoutingState.liberoDefensa != null;
+    return `L #${activo}${reparto ? (scoutingState.equipoAlSaque === 'local' ? ' (def.)' : ' (rec.)') : ''}`;
+}
+
+function textoRotacionRival() {
+    const libero = liberoRivalEnJuego();
+    const cfg = getCfgLiberosRival();
+    const reparto = cfg.recepcion != null && cfg.defensa != null;
+    return `🆚 R${rotacionRivalActual() ?? '?'}${libero != null ? ` · L *${libero}${reparto ? (scoutingState.equipoAlSaque === 'rival' ? ' (def.)' : ' (rec.)') : ''}` : ''}`;
 }
 
 function renderRivalCourtContenido() {
     const datos = datosRivalSet();
+    if (!datos) return '<p class="campo-sin-rival">Rotación del rival sin fijar · pulsa «🆚 Rival»</p>';
     const lineup = lineupRivalActual();
-    const roles = datos ? rolesEnPista(lineup, datos.colocador) : {};
+    const roles = rolesEnPista(lineup, datos.colocador);
     const saca = scoutingState.equipoAlSaque === 'rival';
-    const celda = (p) => `
-        <div class="rival-court-celda ${p === 1 && saca ? 'sacando' : ''}">
-            <span class="rival-court-pos">P${p}${p === 1 && saca ? ' 🏐' : ''}</span>
+    const circulo = (p) => `
+        <div class="campo-jugador rival ${p === 1 && saca ? 'sacando' : ''}" title="P${p}${roles[p] ? ' · ' + roles[p] : ''}">
+            <span class="campo-pos">P${p}${p === 1 && saca ? ' 🏐' : ''}</span>
             <strong>${lineup[p] !== undefined ? '*' + lineup[p] : '—'}</strong>
-            <span class="rival-court-rol">${ABREV_ROL[roles[p]] || ''}</span>
+            <span class="campo-rol">${ABREV_ROL[roles[p]] || ''}</span>
         </div>`;
-    const liberos = (datos?.liberos || []).filter(l => l !== null && l !== '' && l !== undefined);
     return `
-        <div class="rival-court-cabecera">
-            <span>🆚 ${escapeHtml(nombreEquipo('rival'))} · <strong>R${rotacionRivalActual() ?? '?'}</strong>${liberos.length ? ` · L ${liberos.map(l => '*' + l).join(', ')}` : ''}</span>
-            <button class="btn btn-sm btn-secondary" id="btn-lineup-rival" title="Dorsales y colocador del rival en este set">⚙️ Rotación rival</button>
-        </div>
-        <div class="rival-court-fila">${[4, 3, 2].map(celda).join('')}</div>
-        <div class="rival-court-fila">${[5, 6, 1].map(celda).join('')}</div>`;
+        <div class="campo-fila">${[1, 6, 5].map(circulo).join('')}</div>
+        <div class="campo-linea3"></div>
+        <div class="campo-fila">${[2, 3, 4].map(circulo).join('')}</div>`;
 }
 
 function renderPanelComplejo() {
@@ -576,7 +1102,12 @@ function renderPanelComplejo() {
             </div>
             <input id="codigos-input" class="codigos-input" type="text" autocomplete="off" spellcheck="false" placeholder="24Sj.*21R#   →   Intro envía el punto">
             <div id="codigos-chips" class="codigos-chips"></div>
-        </div>
+        </div>`;
+}
+
+function renderAyudaCodigos() {
+    const tecla = (id) => ({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab' }[keyFor('pista', id)] || keyFor('pista', id) || '—');
+    return `
         <div class="codigos-ayuda">
             <span><b>.</b> siguiente del otro equipo</span><span><b>Espacio</b> mismo equipo</span>
             <span><b>${escapeHtml(tecla('complex-rival'))}</b> cambia de equipo (*)</span><span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
@@ -598,9 +1129,6 @@ function setupPanelComplejo() {
     });
     input.addEventListener('input', actualizarCodigos);
     input.addEventListener('click', actualizarCodigos);
-    document.getElementById('rival-court-widget')?.addEventListener('click', (e) => {
-        if (e.target.closest('#btn-lineup-rival')) openLineupRivalModal();
-    });
     actualizarCodigos();
     setTimeout(() => input.focus(), 0);
 }
@@ -662,7 +1190,7 @@ function dorsalParaTecla(n, equipo) {
     if (!datos) return null;
     return dorsalPorTecla(n, {
         lineup: lineupRivalActual(), colocador: datos.colocador,
-        liberos: datos.liberos || [], sacando: scoutingState.equipoAlSaque === 'rival'
+        liberos: liberoRivalEnJuego() != null ? [liberoRivalEnJuego()] : [], sacando: scoutingState.equipoAlSaque === 'rival'
     });
 }
 
@@ -913,6 +1441,7 @@ async function enviarPuntoComplejo() {
         const panel = document.querySelector('.action-panel');
         panel?.classList.add('action-flash');
         setTimeout(() => panel?.classList.remove('action-flash'), 400);
+        comprobarFinDeSet();
     } catch (err) {
         showToast('Error al guardar el punto: ' + err.message, 'error');
         scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
@@ -1038,47 +1567,36 @@ async function guardarLineupRival() {
     document.getElementById('codigos-input')?.focus();
 }
 
+// Campo entero visto desde arriba: el rival en la mitad de arriba (de cara a nosotros, así que su
+// P4 queda a nuestra derecha), la red en medio y nuestro equipo abajo. En modo simple, solo nuestra mitad.
 function renderVisualCourtWidget() {
+    const complejo = esModoComplejo();
     return `
-        <div id="visual-court-widget" style="margin-bottom: 16px; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 12px; padding: 14px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-                <span class="form-label" style="margin-bottom:0; display:flex; align-items:center; gap:8px; font-size:14px;">
-                    🏐 Campo Virtual - Set <span style="color:white; font-weight:bold;" id="court-set-label">${scoutingState.setActual}</span> 
-                    <span style="background: var(--accent-primary); color: #000; padding: 2px 8px; border-radius: 12px; font-weight: 800; font-size: 13px;" id="court-rot-label">R${getRotacionEfectiva()}</span>
+        <div id="visual-court-widget" class="campo-widget">
+            <div class="campo-cabecera">
+                <span class="campo-titulo">Set <strong id="court-set-label">${scoutingState.setActual}</strong>
+                    · <span class="campo-rot local" id="court-rot-label" title="Nuestra rotación">R${getRotacionEfectiva()}</span>
+                    <span class="campo-libero" id="court-libero-local" title="Líbero en juego · Ctrl+L para cambiarlo">${textoLiberoLocal()}</span>
+                    ${complejo ? `· <span class="campo-rot rival" id="court-rot-rival" title="Rotación del rival">${textoRotacionRival()}</span>` : ''}
                 </span>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-                    <button class="btn btn-sm btn-secondary" id="btn-cambio-jugador" title="Registrar un cambio / sustitución" style="padding: 4px 8px; font-size: 11px; background: #334155; color: white;">🔄 Cambio</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-edit-lineup-set" title="Configurar titulares de este set" style="padding: 4px 8px; font-size: 11px;">⚙️ Titulares</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-rotar-prev" title="Rotar atrás (-1)" style="padding: 4px 8px; font-size: 11px;">↺ -1</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-rotar-next" title="Rotar adelante (+1)" style="padding: 4px 8px; font-size: 11px;">↻ +1</button>
+                <div class="campo-botones">
+                    <button class="btn btn-sm btn-secondary" id="btn-cambio-jugador" title="Registrar un cambio / sustitución">🔄 Cambio</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-edit-lineup-set" title="Configurar titulares de este set">⚙️ Titulares</button>
+                    ${complejo ? '<button class="btn btn-sm btn-secondary" id="btn-lineup-rival" title="Dorsales y colocador del rival en este set">🆚 Rival</button>' : ''}
+                    <button class="btn btn-sm btn-secondary" id="btn-rotar-prev" title="Rotar atrás (-1)">↺</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-rotar-next" title="Rotar adelante (+1)">↻</button>
                 </div>
             </div>
-            <div class="volleyball-court-visual" style="background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%); border: 3px solid #3b82f6; border-radius: 12px; padding: 16px 12px; position: relative; box-shadow: inset 0 0 25px rgba(0,0,0,0.5); min-height: 220px; display: flex; flex-direction: column; justify-content: space-around;">
-                <!-- Red en la parte superior -->
-                <div style="position: absolute; top: 0; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffffff, #ffffff 12px, #ef4444 12px, #ef4444 24px); border-radius: 9px 9px 0 0; opacity: 0.9;" title="Red"></div>
-                <div style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: bold; color: rgba(255,255,255,0.4); letter-spacing: 2px;">RED</div>
-                
-                <!-- Línea de 3 metros -->
-                <div style="position: absolute; top: 48%; left: 0; right: 0; border-top: 2px dashed rgba(255, 255, 255, 0.35); pointer-events: none;"></div>
-                <span style="position: absolute; top: 48%; right: 8px; font-size: 10px; color: rgba(255,255,255,0.4); transform: translateY(-120%); pointer-events: none; font-weight: 600;">Línea 3m</span>
-
-                <!-- Fila Delantera: P4, P3, P2 -->
-                <div style="display: flex; justify-content: space-around; align-items: center; z-index: 2; margin-top: 16px;" id="court-row-front">
-                    ${renderCourtPlayerCircle(4)}
-                    ${renderCourtPlayerCircle(3)}
-                    ${renderCourtPlayerCircle(2)}
-                </div>
-
-                <!-- Fila Trasera: P5, P6, P1 -->
-                <div style="display: flex; justify-content: space-around; align-items: center; z-index: 2; margin-bottom: 6px;" id="court-row-back">
-                    ${renderCourtPlayerCircle(5)}
-                    ${renderCourtPlayerCircle(6)}
-                    ${renderCourtPlayerCircle(1)}
+            <div class="campo-pista ${complejo ? 'completo' : ''}">
+                ${complejo ? `<div class="campo-mitad rival" id="rival-court-widget">${renderRivalCourtContenido()}</div>` : ''}
+                <div class="campo-red">RED</div>
+                <div class="campo-mitad local">
+                    <div class="campo-fila" id="court-row-front">${renderCourtPlayerCircle(4)}${renderCourtPlayerCircle(3)}${renderCourtPlayerCircle(2)}</div>
+                    <div class="campo-linea3"></div>
+                    <div class="campo-fila" id="court-row-back">${renderCourtPlayerCircle(5)}${renderCourtPlayerCircle(6)}${renderCourtPlayerCircle(1)}</div>
                 </div>
             </div>
-            <div style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 8px;">
-                💡 Haz clic en cualquier jugador de la cancha para seleccionarlo. Rotación automática al ganar punto al resto (Side-Out).
-            </div>
+            <div class="campo-ayuda">💡 Clic en un jugador para seleccionarlo. La rotación avanza sola al ganar el punto con saque contrario.</div>
         </div>
     `;
 }
@@ -1211,7 +1729,8 @@ function pintarNombreLineup(inp) {
 // Los modales flotantes (titulares, rotación) se colocan encima del panel de registro de la
 // derecha para no tapar el vídeo.
 function acoplarAlPanelDerecho(modal) {
-    const panel = document.querySelector('.action-panel');
+    const panel = document.querySelector('.modulo[data-modulo="registro"]')?.closest('.layout-col')
+        || document.querySelector('.layout-col[data-col="izq"]');
     const contenido = modal.querySelector('.notes-modal-content');
     if (!panel || !contenido) return;
     const r = panel.getBoundingClientRect();
@@ -2160,66 +2679,6 @@ async function setupYoutubeDownload(container) {
     }
 }
 
-function setupResizeHandles() {
-    const handleVideo = document.getElementById('resize-handle-video');
-    const handleTimeline = document.getElementById('resize-handle-timeline');
-    if (!handleVideo && !handleTimeline) return;
-
-    function makeResizable(handle, aboveId, belowId) {
-        if (!handle) return;
-        let startY = 0;
-        let startAboveH = 0;
-        let startBelowH = 0;
-        let above = null;
-        let below = null;
-
-        const onMouseDown = (e) => {
-            e.preventDefault();
-            above = document.getElementById(aboveId);
-            below = document.getElementById(belowId);
-            if (!above || !below) return;
-
-            startY = e.clientY;
-            startAboveH = above.getBoundingClientRect().height;
-            startBelowH = below.getBoundingClientRect().height;
-
-            // Set explicit heights to take over from flex
-            above.style.height = startAboveH + 'px';
-            above.style.flex = '0 0 auto';
-            below.style.height = startBelowH + 'px';
-            below.style.flex = '0 0 auto';
-
-            handle.classList.add('active');
-            document.body.style.cursor = 'ns-resize';
-            document.body.style.userSelect = 'none';
-
-            document.addEventListener('mousemove', onMouseMove);
-            document.addEventListener('mouseup', onMouseUp);
-        };
-
-        const onMouseMove = (e) => {
-            const delta = e.clientY - startY;
-            const newAboveH = Math.max(60, startAboveH + delta);
-            const newBelowH = Math.max(60, startBelowH - delta);
-            above.style.height = newAboveH + 'px';
-            below.style.height = newBelowH + 'px';
-        };
-
-        const onMouseUp = () => {
-            handle.classList.remove('active');
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-            document.removeEventListener('mousemove', onMouseMove);
-            document.removeEventListener('mouseup', onMouseUp);
-        };
-
-        handle.addEventListener('mousedown', onMouseDown);
-    }
-
-    makeResizable(handleVideo, 'video-container', 'timeline-container');
-    makeResizable(handleTimeline, 'timeline-container', 'live-stats');
-}
-
 function setupActionPanelEvents(container) {
     container.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
@@ -2316,6 +2775,7 @@ function setupActionPanelEvents(container) {
         openCambioModal();
     });
     document.getElementById('btn-edit-lineup-set')?.addEventListener('click', () => openLineupSetModal());
+    document.getElementById('btn-lineup-rival')?.addEventListener('click', () => openLineupRivalModal());
     document.getElementById('btn-rotar-prev')?.addEventListener('click', () => {
         scoutingState.rotacionActual = rotarAtras(scoutingState.rotacionActual);
         updateUI();
@@ -2336,58 +2796,7 @@ function setupActionPanelEvents(container) {
     document.getElementById('server-rival').addEventListener('click', () => cambiarSaque('rival'));
 
     // Botones de cabecera
-    document.getElementById('btn-finalizar-set')?.addEventListener('click', async () => {
-        if (isRotationPending()) {
-            showToast('⚠️ El set actual no ha sido iniciado (falta configurar rotación)', 'warning');
-            return;
-        }
-        if (scoutingState.marcadorLocal === scoutingState.marcadorRival) {
-            showToast('El marcador está empatado. Imposible finalizar set.', 'error');
-            return;
-        }
-        const ganadorLocal = scoutingState.marcadorLocal > scoutingState.marcadorRival;
-        const nombreGanador = ganadorLocal ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
-        
-        if (!confirm(`¿Finalizar el Set ${scoutingState.setActual}?\n\nVictoria para: ${nombreGanador} (${scoutingState.marcadorLocal}-${scoutingState.marcadorRival})`)) {
-            return;
-        }
-        
-        await window.apiPista.createAccionPista({
-            partido_id: scoutingState.partidoId,
-            dorsal: 0,
-            rotacion: getRotacionEfectiva(),
-            tipo_accion: 'fin_set',
-            subtipo: 'Ganador Set',
-            resultado: ganadorLocal ? 'local' : 'rival',
-            set_numero: scoutingState.setActual,
-            marcador_local: scoutingState.marcadorLocal.toString(),
-            marcador_rival: scoutingState.marcadorRival.toString(),
-            video_timestamp: getVideoTimestamp(),
-            equipo_al_saque: scoutingState.equipoAlSaque
-        });
-
-        scoutingState.setActual++;
-        scoutingState.marcadorLocal = 0;
-        scoutingState.marcadorRival = 0;
-        scoutingState.equipoAlSaque = saqueAlternado(scoutingState.setActual - 1);
-        setSaqueInicial(scoutingState.setActual, scoutingState.equipoAlSaque);
-        
-        await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
-            resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
-        });
-
-        updateUI();
-        refreshTimelineAndStats();
-        const sacaNuevoSet = scoutingState.equipoAlSaque === 'local' ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
-        showToast(`Set finalizado. ¡Comienza el Set ${scoutingState.setActual}! Saca ${sacaNuevoSet}. Configura la rotación.`, 'success');
-        
-        if (scoutingState.partido.llevar_rotaciones) {
-            scoutingState.rotacionActual = 1;
-            updateUI();
-        } else {
-            abrirModalFlotante(document.getElementById('rotacion-modal'));
-        }
-    });
+    document.getElementById('btn-finalizar-set')?.addEventListener('click', () => finalizarSet());
 
     document.getElementById('btn-ver-informe')?.addEventListener('click', async () => {
         await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
@@ -2482,6 +2891,105 @@ function setupActionPanelEvents(container) {
     });
 }
 
+// Cierra el set actual (acción fin_set) y prepara el siguiente. Con confirmado no vuelve a preguntar.
+async function finalizarSet({ confirmado = false } = {}) {
+    if (isRotationPending()) {
+        showToast('⚠️ El set actual no ha sido iniciado (falta configurar rotación)', 'warning');
+        return;
+    }
+    if (scoutingState.marcadorLocal === scoutingState.marcadorRival) {
+        showToast('El marcador está empatado. Imposible finalizar set.', 'error');
+        return;
+    }
+    const ganadorLocal = scoutingState.marcadorLocal > scoutingState.marcadorRival;
+    const nombreGanador = ganadorLocal ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
+    
+    if (!confirmado && !confirm(`¿Finalizar el Set ${scoutingState.setActual}?\n\nVictoria para: ${nombreGanador} (${scoutingState.marcadorLocal}-${scoutingState.marcadorRival})`)) {
+        return;
+    }
+    
+    await window.apiPista.createAccionPista({
+        partido_id: scoutingState.partidoId,
+        dorsal: 0,
+        rotacion: getRotacionEfectiva(),
+        tipo_accion: 'fin_set',
+        subtipo: 'Ganador Set',
+        resultado: ganadorLocal ? 'local' : 'rival',
+        set_numero: scoutingState.setActual,
+        marcador_local: scoutingState.marcadorLocal.toString(),
+        marcador_rival: scoutingState.marcadorRival.toString(),
+        video_timestamp: getVideoTimestamp(),
+        equipo_al_saque: scoutingState.equipoAlSaque
+    });
+
+    scoutingState.setActual++;
+    scoutingState.marcadorLocal = 0;
+    scoutingState.marcadorRival = 0;
+    scoutingState.equipoAlSaque = saqueAlternado(scoutingState.setActual - 1);
+    setSaqueInicial(scoutingState.setActual, scoutingState.equipoAlSaque);
+    
+    await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
+        resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
+    });
+
+    scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
+    updateUI();
+    refreshTimelineAndStats();
+    const sacaNuevoSet = scoutingState.equipoAlSaque === 'local' ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
+    showToast(`Set finalizado. ¡Comienza el Set ${scoutingState.setActual}! Saca ${sacaNuevoSet}. Configura la rotación.`, 'success');
+    
+    if (scoutingState.partido.llevar_rotaciones) {
+        scoutingState.rotacionActual = 1;
+        updateUI();
+    } else {
+        abrirModalFlotante(document.getElementById('rotacion-modal'));
+    }
+}
+
+// Al llegar a 25 (15 en el quinto set) con dos de ventaja se ofrece cerrar el set.
+function comprobarFinDeSet() {
+    const l = Number(scoutingState.marcadorLocal) || 0;
+    const r = Number(scoutingState.marcadorRival) || 0;
+    const objetivo = Number(scoutingState.setActual) >= 5 ? 15 : 25;
+    if (Math.max(l, r) < objetivo || Math.abs(l - r) < 2) return;
+    preguntarFinDeSet(l > r ? 'local' : 'rival', l, r);
+}
+
+function preguntarFinDeSet(ganador, l, r) {
+    if (document.getElementById('aviso-fin-set')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'aviso-fin-set';
+    overlay.className = 'aviso-fin-set';
+    overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta">
+        <div style="font-size:34px;">🏁</div>
+        <h3>Fin del Set ${scoutingState.setActual}</h3>
+        <p>Gana <strong>${escapeHtml(nombreEquipo(ganador))}</strong> ${l}-${r}</p>
+        <div class="aviso-fin-set-botones">
+            <button class="btn btn-primary" data-fin="si">Finalizar set (Intro)</button>
+            <button class="btn btn-secondary" data-fin="no">Seguir anotando (Esc)</button>
+        </div></div>`;
+    const cerrar = (finalizar) => {
+        document.removeEventListener('keydown', teclas, true);
+        overlay.remove();
+        scoutingState.wizardModalAbierto = false;
+        if (finalizar) finalizarSet({ confirmado: true });
+        else setTimeout(() => document.getElementById('codigos-input')?.focus(), 0);
+    };
+    const teclas = (e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        cerrar(e.key === 'Enter');
+    };
+    overlay.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-fin]');
+        if (b) cerrar(b.dataset.fin === 'si');
+    });
+    document.addEventListener('keydown', teclas, true);
+    scoutingState.wizardModalAbierto = true;
+    document.body.appendChild(overlay);
+}
+
 function limpiarShortcuts() {
     if (keyHandler) {
         document.removeEventListener('keydown', keyHandler);
@@ -2514,6 +3022,7 @@ async function updateScore(team, delta) {
         resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
     });
     updateUI();
+    if (d > 0) comprobarFinDeSet();
 }
 
 function updateUI() {
@@ -2627,6 +3136,11 @@ function updateUI() {
 
     const rivalCourt = document.getElementById('rival-court-widget');
     if (rivalCourt) rivalCourt.innerHTML = renderRivalCourtContenido();
+    const rotRival = document.getElementById('court-rot-rival');
+    if (rotRival) rotRival.textContent = textoRotacionRival();
+    const liberoLocal = document.getElementById('court-libero-local');
+    if (liberoLocal) liberoLocal.textContent = textoLiberoLocal();
+    refrescarModulos();
 
     const frontRow = document.getElementById('court-row-front');
     const backRow = document.getElementById('court-row-back');
@@ -2760,6 +3274,7 @@ async function guardarAccion(resultado) {
             actionPanel.classList.add('action-flash');
             setTimeout(() => actionPanel.classList.remove('action-flash'), 400);
         }
+        if (scored) comprobarFinDeSet();
     } catch (e) {
         showToast('Error al guardar: ' + e.message, 'error');
     }
@@ -3087,23 +3602,8 @@ function refreshTimelineAndStats() {
 
     // Stats
     const tbody = document.getElementById('live-stats-tbody');
-    const statsObj = calcularStatsPista(vistaLocal(scoutingState.acciones), scoutingState.roster);
-    const listaStats = Object.values(statsObj.porJugador || {});
-    if (statsObj.totalEquipo) listaStats.push(statsObj.totalEquipo);
-    
-    tbody.innerHTML = listaStats.map(s => `
-        <tr ${s.dorsal === 'Equ' ? 'style="font-weight:bold; background:rgba(255,255,255,0.05); border-top:1px solid var(--border);"' : ''}>
-            <td style="color:var(--accent); font-weight:bold;">${s.dorsal}</td>
-            <td>${s.nombre}</td>
-            <td>${s.saques_totales}/${s.saques_errores}/${s.saques_puntos}</td>
-            <td>${s.recepciones_totales}/${s.recepciones_errores}/${s.recepciones_positivas_pct}%/${s.recepciones_errores_pct}%</td>
-            <td>${s.ataques_totales}/${s.ataques_errores}/${s.ataques_bloqueados}/${s.ataques_puntos}/${s.ataques_eficiencia}%</td>
-            <td>${s.bloqueos_puntos}</td>
-            <td class="${s.ganados_perdidos > 0 ? 'text-green-400' : s.ganados_perdidos < 0 ? 'text-red-400' : ''}">
-                ${s.ganados_perdidos > 0 ? '+' : ''}${s.ganados_perdidos}
-            </td>
-        </tr>
-    `).join('');
+    if (tbody) tbody.innerHTML = filasStatsVivo(vistaLocal(scoutingState.acciones), scoutingState.roster);
+    refrescarModulos();
 }
 
 // Modo "posiciones": los roles salen del colocador (único en pista). Contando desde su

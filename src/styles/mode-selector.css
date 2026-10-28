@@ -12,15 +12,18 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    padding: 32px 24px 24px;
+    box-sizing: border-box;
     z-index: 9999;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 /* fondo animado con gradientes */
 .mode-selector-screen::before {
     content: '';
-    position: absolute;
+    /* fixed: al ser absolute y del 200% generaba scroll en la pantalla */
+    position: fixed;
     top: -50%;
     left: -50%;
     width: 200%;
@@ -83,7 +86,8 @@
 /* cabecera del selector */
 .mode-selector-header {
     text-align: center;
-    margin-bottom: 48px;
+    margin-top: auto;
+    margin-bottom: 40px;
     position: relative;
     z-index: 1;
     animation: mode-header-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -134,6 +138,7 @@
     gap: 32px;
     position: relative;
     z-index: 1;
+    flex-shrink: 0;
 }
 
 /* card de modalidad */
@@ -279,10 +284,11 @@
     transform: translateX(0);
 }
 
-/* footer del selector */
+/* footer del selector: en el flujo para que nunca se monte sobre las cards */
 .mode-selector-footer {
-    position: absolute;
-    bottom: 24px;
+    position: relative;
+    margin-top: auto;
+    padding-top: 24px;
     text-align: center;
     color: var(--text-muted);
     font-size: 12px;
@@ -322,6 +328,18 @@
 .btn-back-to-selector:hover {
     background: rgba(245, 158, 11, 0.15);
     border-color: rgba(245, 158, 11, 0.3);
+}
+
+/* pantallas bajas (portátiles 768-810 px, escalado de Windows) */
+@media (max-height: 820px) {
+    .mode-selector-header { margin-bottom: 24px; }
+    .mode-selector-logo { font-size: 40px; margin-bottom: 6px; }
+    .mode-selector-title { font-size: 34px; margin-bottom: 4px; }
+    .mode-card-image { height: 140px; }
+    .mode-card-content { padding: 16px 24px 20px; }
+    .mode-card-emoji { font-size: 28px; margin-bottom: 6px; }
+    .mode-card-label { margin-bottom: 6px; }
+    .mode-card-description { margin-bottom: 14px; }
 }
 
 /* responsive */

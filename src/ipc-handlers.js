@@ -228,6 +228,12 @@ ipcMain.handle('dialog:openFile', async () => {
   return result.filePaths[0];
 });
 
+// Pantalla completa de la ventana (modo toma de estadísticas del scouting).
+ipcMain.handle('window:setFullScreen', (event, activa) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && !win.isDestroyed()) win.setFullScreen(!!activa);
+});
+
 // En Windows, tras un confirm()/alert() nativo los campos de texto dejan de recibir teclado
 // hasta que la ventana pierde y recupera el foco.
 ipcMain.handle('window:restoreFocus', (event) => {

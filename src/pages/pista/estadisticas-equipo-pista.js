@@ -29,7 +29,7 @@ const dorsalNombre = (jugadores, d) => {
     return `#${d}${j?.nombre ? ' ' + escapeHtml(j.nombre) : ''}`;
 };
 
-function barra(valor, color = 'var(--accent-color)', max = 100) {
+function barra(valor, color = 'var(--accent-primary)', max = 100) {
     const w = Math.max(0, Math.min(100, ((valor || 0) / max) * 100));
     return `<div style="background:#0f172a;border-radius:4px;height:8px;min-width:80px;overflow:hidden"><div style="width:${w}%;height:100%;background:${color}"></div></div>`;
 }
@@ -38,7 +38,7 @@ function barra(valor, color = 'var(--accent-color)', max = 100) {
 const idSeccion = (titulo) => String(titulo).normalize('NFD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/\s+/g, '-') || 'seccion';
 
 function tarjeta(titulo, cuerpo, nota = '', { pdf = true } = {}) {
-    return `<section class="card" ${pdf ? `data-pdf-sec="${idSeccion(titulo)}"` : 'data-no-pdf'} style="padding:20px;margin-bottom:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border-color);border-radius:8px">
+    return `<section class="card" ${pdf ? `data-pdf-sec="${idSeccion(titulo)}"` : 'data-no-pdf'} style="padding:20px;margin-bottom:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px">
         <h2 style="margin:0 0 ${nota ? '4px' : '14px'};font-size:1.1rem">${titulo}</h2>
         ${nota ? `<p style="margin:0 0 14px;color:#94a3b8;font-size:0.85rem">${nota}</p>` : ''}
         ${cuerpo}</section>`;
@@ -46,7 +46,7 @@ function tarjeta(titulo, cuerpo, nota = '', { pdf = true } = {}) {
 
 function tabla(cabeceras, filas, opciones = {}) {
     return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.88rem;text-align:${opciones.align || 'center'}">
-        <thead><tr style="border-bottom:2px solid var(--border-color);color:#94a3b8">${cabeceras.map((h, i) => `<th style="padding:8px 6px;${i === 0 ? 'text-align:left' : ''}">${h}</th>`).join('')}</tr></thead>
+        <thead><tr style="border-bottom:2px solid var(--border);color:#94a3b8">${cabeceras.map((h, i) => `<th style="padding:8px 6px;${i === 0 ? 'text-align:left' : ''}">${h}</th>`).join('')}</tr></thead>
         <tbody>${filas.map(fila => `<tr style="border-bottom:1px solid rgba(255,255,255,0.06)">${fila.map((c, i) => `<td style="padding:7px 6px;${i === 0 ? 'text-align:left;white-space:nowrap' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div>`;
 }

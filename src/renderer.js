@@ -45,7 +45,6 @@ async function initPlayaMode() {
         <li><a href="#" data-page="dashboard" class="nav-link active"><span class="nav-icon">📊</span> <span class="nav-label">Dashboard</span></a></li>
         <li><a href="#" data-page="nuevo-partido" class="nav-link"><span class="nav-icon">➕</span> <span class="nav-label">Nuevo Partido</span></a></li>
         <li><a href="#" data-page="jugadores" class="nav-link"><span class="nav-icon">👥</span> <span class="nav-label">Jugadores</span></a></li>
-        <li><a href="#" data-page="ajustes" class="nav-link"><span class="nav-icon">⚙️</span> <span class="nav-label">Ajustes</span></a></li>
     `;
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes';
@@ -76,7 +75,6 @@ async function initPistaMode() {
         <li><a href="#" data-page="dashboard-pista" class="nav-link active"><span class="nav-icon">📊</span> <span class="nav-label">Dashboard</span></a></li>
         <li><a href="#" data-page="nuevo-partido-pista" class="nav-link"><span class="nav-icon">➕</span> <span class="nav-label">Nuevo Partido</span></a></li>
         <li><a href="#" data-page="equipos-pista" class="nav-link"><span class="nav-icon">🏐</span> <span class="nav-label">Equipos</span></a></li>
-        <li><a href="#" data-page="ajustes-pista" class="nav-link"><span class="nav-icon">⚙️</span> <span class="nav-label">Ajustes</span></a></li>
     `;
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes-pista';

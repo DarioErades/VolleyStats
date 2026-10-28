@@ -88,3 +88,17 @@ test('vistaLocal deja solo nuestras acciones y el cierre del rival como punto', 
   assert.deepEqual(r.map((a) => [a.tipo_accion, a.marcador_local, a.rotacion]), [['recepcion', '0', 3], ['ataque', '1', 3]]);
   assert.equal(girosRivalEnSet(acciones), 1);
 });
+
+test('la otra cara de una jugada ya puntuada no es un marcador incoherente', async () => {
+  const { validarDatosPista } = await import('../src/utils/data-validation-pista.js');
+  const fila = (id, tipo, res, pre, post, extra = {}) => ({ id, set_numero: 1, punto_num: 12, scouting_version: 2, rotacion: 1, equipo_al_saque: 'local', dorsal: 18, tipo_accion: tipo, resultado: res,
+    marcador_pre_local: String(pre[0]), marcador_pre_rival: String(pre[1]), marcador_local: String(post[0]), marcador_rival: String(post[1]), ...extra });
+  // *21Ad/ (vista local: «error rival» que suma) y 18B#: mismo punto, mismo ganador
+  const bien = [fila(1, 'rival', '=', [4, 7], [5, 7], { dorsal: 0, subtipo: 'Error Rival' }), fila(2, 'bloqueo', '#', [5, 7], [5, 7])];
+  assert.equal(validarDatosPista(bien, [{ dorsal: 18 }]).issues.filter((i) => i.key.startsWith('marcador')).length, 0);
+  // si la segunda acción da el punto al otro equipo sí es un error, y el texto dice cuál es
+  const mal = [fila(1, 'rival', '=', [4, 7], [5, 7], { dorsal: 0, subtipo: 'Error Rival' }), fila(2, 'ataque', '=', [5, 7], [5, 7], { codigo: '18A=' })];
+  const avisos = validarDatosPista(mal, [{ dorsal: 18 }]).issues.filter((i) => i.key.startsWith('marcador'));
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0].text, /Set 1 · 5-7 · #18 Ataque = \(18A=\)/);
+});
