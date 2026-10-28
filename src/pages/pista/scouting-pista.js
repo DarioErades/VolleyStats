@@ -2655,7 +2655,7 @@ async function setupYoutubeDownload(container) {
         if (statusMsg) statusMsg.textContent = 'Analizando silbatos localmente…';
         if (whistleProgressWrap) whistleProgressWrap.style.display = 'block';
         if (!window.api.analyzeWhistles || !window.api.onWhistleProgress) {
-            if (statusMsg) statusMsg.textContent = '⚠️ Reinicia BVScouter para activar el análisis local de silbatos.';
+            if (statusMsg) statusMsg.textContent = '⚠️ Reinicia VolleyStats para activar el análisis local de silbatos.';
             showToast('Reinicia la aplicación para activar el análisis de silbatos', 'warning');
         } else {
         window.api.onWhistleProgress?.((progress) => {

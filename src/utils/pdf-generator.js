@@ -102,7 +102,7 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Informe BVScouter – ${j1Nombre} / ${j2Nombre}</title>
+<title>Informe VolleyStats – ${j1Nombre} / ${j2Nombre}</title>
 <style>
     @page { size: A4; margin: 18mm 16mm; }
 
@@ -616,7 +616,7 @@ ${notas ? `
 
 <!-- ====== PIE ====== -->
 <div class="footer">
-    <span>BVScouter – Informe generado el ${new Date().toLocaleDateString('es-ES', { day:'2-digit', month:'long', year:'numeric' })}</span>
+    <span>VolleyStats – Informe generado el ${new Date().toLocaleDateString('es-ES', { day:'2-digit', month:'long', year:'numeric' })}</span>
     <span>${j1Nombre} &amp; ${j2Nombre} vs ${partido.torneo || 'Rival'} · ${formatDate(partido.fecha)}</span>
 </div>
 

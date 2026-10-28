@@ -2,6 +2,7 @@
 
 import beachImg from '../assets/beach-volleyball.jpg';
 import indoorImg from '../assets/indoor-volleyball.jpg';
+import logoImg from '../assets/logo.svg';
 
 export function renderModeSelector(container, onModeSelected) {
     container.style.display = 'block';
@@ -14,8 +15,8 @@ export function renderModeSelector(container, onModeSelected) {
             <div class="floating-shape"></div>
 
             <div class="mode-selector-header">
-                <span class="mode-selector-logo">🏐</span>
-                <h1 class="mode-selector-title">BVScouter</h1>
+                <img class="mode-selector-logo" src="${logoImg}" alt="" />
+                <h1 class="mode-selector-title">VolleyStats</h1>
                 <p class="mode-selector-subtitle">Análisis Profesional de Voleibol</p>
             </div>
 
@@ -70,7 +71,7 @@ export function renderModeSelector(container, onModeSelected) {
             </div>
 
             <div class="mode-selector-footer">
-                <p>BVScouter v1.2.0 — Desarrollado por Darío Erades</p>
+                <p>VolleyStats v1.2.0 — Desarrollado por Darío Erades</p>
             </div>
         </div>
     `;

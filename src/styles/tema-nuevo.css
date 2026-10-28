@@ -71,7 +71,7 @@
     border-right: 1px solid var(--border);
 }
 [data-ui="nuevo"] .sidebar-logo { padding: 16px 16px; }
-[data-ui="nuevo"] .logo-icon { font-size: 20px; filter: none; }
+[data-ui="nuevo"] .logo-icon { width: 24px; height: 24px; filter: none; }
 [data-ui="nuevo"] .logo-text {
     font-size: 15px;
     font-weight: 800;

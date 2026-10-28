@@ -11,6 +11,9 @@ if (started) {
   app.quit();
 }
 
+// Los datos (bases de datos y preferencias) siguen en la carpeta de cuando la app se llamaba BVScouter.
+app.setPath('userData', path.join(app.getPath('appData'), 'bvscouter'));
+
 app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 
 // Forzamos un User-Agent de Chrome estándar de Linux para que YouTube no detecte "Electron" y bloquee el reproductor
@@ -23,10 +26,10 @@ const createWindow = () => {
     // mínimos por debajo de pantallas de portátil (1366x768, 1440x810 con escalado) para que la ventana no se salga
     minWidth: 1024,
     minHeight: 640,
-    title: 'BVScouter - Scouting de voleibol',
+    title: 'VolleyStats - Scouting de voleibol',
     // menú siempre oculto (con «auto-ocultar» la tecla Alt lo mostraría, y Alt se usa en el scouting)
     autoHideMenuBar: false,
-    icon: path.join(__dirname, 'assets', 'icon.png'),
+    icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(__dirname, '../../src/assets/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

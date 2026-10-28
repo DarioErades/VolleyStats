@@ -100,8 +100,9 @@
 }
 
 .mode-selector-logo {
-    font-size: 56px;
-    margin-bottom: 12px;
+    width: 88px;
+    height: 88px;
+    margin: 0 auto 12px;
     display: block;
     filter: drop-shadow(0 4px 20px rgba(245, 158, 11, 0.3));
 }
@@ -333,7 +334,7 @@
 /* pantallas bajas (portátiles 768-810 px, escalado de Windows) */
 @media (max-height: 820px) {
     .mode-selector-header { margin-bottom: 24px; }
-    .mode-selector-logo { font-size: 40px; margin-bottom: 6px; }
+    .mode-selector-logo { width: 64px; height: 64px; margin-bottom: 6px; }
     .mode-selector-title { font-size: 34px; margin-bottom: 4px; }
     .mode-card-image { height: 140px; }
     .mode-card-content { padding: 16px 24px 20px; }

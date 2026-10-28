@@ -1,6 +1,6 @@
 {
-  "name": "bvscouter",
-  "productName": "BVScouter",
+  "name": "volleystats",
+  "productName": "VolleyStats",
   "version": "1.2.0",
   "description": "Scouting y estadísticas de voleibol (playa y pista)",
   "main": ".vite/build/main.js",

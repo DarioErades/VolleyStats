@@ -2,6 +2,7 @@ const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const path = require('path');
 const fs = require('fs');
+const { pathToFileURL } = require('url');
 
 // copiamos recursivamente un directorio
 function copiarDirectorio(src, dest) {
@@ -20,6 +21,9 @@ function copiarDirectorio(src, dest) {
 module.exports = {
   packagerConfig: {
     asar: false,
+    icon: path.resolve(__dirname, 'src/assets/icon'),
+    // icono de la ventana en la app instalada (main.js lo lee de process.resourcesPath)
+    extraResource: [path.resolve(__dirname, 'src/assets/icon.png')],
     afterCopy: [
       // copiamos sql.js al node_modules del paquete
       (buildPath, electronVersion, platform, arch, callback) => {
@@ -42,7 +46,12 @@ module.exports = {
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
-      config: {},
+      config: {
+        name: 'volleystats',
+        setupExe: 'VolleyStats-Setup.exe',
+        setupIcon: path.resolve(__dirname, 'src/assets/icon.ico'),
+        iconUrl: pathToFileURL(path.resolve(__dirname, 'src/assets/icon.ico')).href,
+      },
     },
     {
       name: '@electron-forge/maker-zip',

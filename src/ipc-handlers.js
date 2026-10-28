@@ -753,7 +753,7 @@ ipcMain.handle('pdf:generate', async (_event, html, _contentHeight, opciones = {
 
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Guardar informe PDF',
-    defaultPath: 'informe-bvscouter.pdf',
+    defaultPath: 'informe-volleystats.pdf',
     filters: [{ name: 'PDF', extensions: ['pdf'] }]
   });
 
@@ -773,8 +773,8 @@ ipcMain.handle('db:backup', async () => {
   const fecha = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Guardar copia de seguridad',
-    defaultPath: `bvscouter_backup_${fecha}.db`,
-    filters: [{ name: 'Base de datos BVScouter', extensions: ['db'] }]
+    defaultPath: `volleystats_backup_${fecha}.db`,
+    filters: [{ name: 'Base de datos VolleyStats', extensions: ['db'] }]
   });
   if (canceled || !filePath) return null;
   await db.backup(filePath);
@@ -784,7 +784,7 @@ ipcMain.handle('db:backup', async () => {
 ipcMain.handle('db:restore', async () => {
   const result = await dialog.showOpenDialog({
     title: 'Seleccionar copia de seguridad',
-    filters: [{ name: 'Base de datos BVScouter', extensions: ['db'] }],
+    filters: [{ name: 'Base de datos VolleyStats', extensions: ['db'] }],
     properties: ['openFile']
   });
   if (result.canceled || result.filePaths.length === 0) return null;

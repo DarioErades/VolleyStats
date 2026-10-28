@@ -142,7 +142,7 @@ function renderPage(container) {
             </div>
 
             <div class="card settings-card" style="padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">ℹ️ Acerca de BVScouter Pista</h3>
+                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">ℹ️ Acerca de VolleyStats Pista</h3>
                 <div class="setting-row">
                     <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5;">
                         Módulo de scouting para voleibol indoor. <br>

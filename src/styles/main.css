@@ -124,8 +124,10 @@ html, body {
 }
 
 .logo-icon {
-    font-size: 28px;
-    filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.4));
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 8px rgba(124, 58, 237, 0.45));
 }
 
 .logo-text {

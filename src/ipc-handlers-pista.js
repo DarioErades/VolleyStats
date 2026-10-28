@@ -430,8 +430,8 @@ ipcMain.handle('pista:db:backup', async () => {
   const fecha = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Guardar copia de seguridad (Pista)',
-    defaultPath: `bvscouter_pista_backup_${fecha}.db`,
-    filters: [{ name: 'Base de datos BVScouter Pista', extensions: ['db'] }]
+    defaultPath: `volleystats_pista_backup_${fecha}.db`,
+    filters: [{ name: 'Base de datos VolleyStats Pista', extensions: ['db'] }]
   });
   if (canceled || !filePath) return null;
   await db.backup(filePath);
@@ -441,7 +441,7 @@ ipcMain.handle('pista:db:backup', async () => {
 ipcMain.handle('pista:db:restore', async () => {
   const result = await dialog.showOpenDialog({
     title: 'Seleccionar copia de seguridad (Pista)',
-    filters: [{ name: 'Base de datos BVScouter Pista', extensions: ['db'] }],
+    filters: [{ name: 'Base de datos VolleyStats Pista', extensions: ['db'] }],
     properties: ['openFile']
   });
   if (result.canceled || result.filePaths.length === 0) return null;
