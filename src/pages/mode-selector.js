@@ -2,7 +2,7 @@
 
 import beachImg from '../assets/beach-volleyball.jpg';
 import indoorImg from '../assets/indoor-volleyball.jpg';
-import logoImg from '../assets/logo.svg';
+import logoImg from '../assets/logo.png';
 
 export function renderModeSelector(container, onModeSelected) {
     container.style.display = 'block';
@@ -71,7 +71,7 @@ export function renderModeSelector(container, onModeSelected) {
             </div>
 
             <div class="mode-selector-footer">
-                <p>VolleyStats v1.2.0 — Desarrollado por Darío Erades</p>
+                <p>VolleyStats v1.2.1 — Desarrollado por Darío Erades</p>
             </div>
         </div>
     `;

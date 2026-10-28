@@ -127,7 +127,7 @@ html, body {
     width: 28px;
     height: 28px;
     flex-shrink: 0;
-    filter: drop-shadow(0 2px 8px rgba(124, 58, 237, 0.45));
+    filter: drop-shadow(0 2px 8px rgba(14, 165, 233, 0.35));
 }
 
 .logo-text {
