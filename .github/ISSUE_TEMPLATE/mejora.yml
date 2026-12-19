@@ -1,0 +1,23 @@
+name: Proponer una mejora
+description: Sugiere una nueva funcionalidad o mejora para VolleyStats
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: modulo
+    attributes:
+      label: Módulo
+      options:
+        - VolleyStats PC
+        - VolleyStats Tablet
+        - VolleyStats Nube / Web
+        - General / Varios
+    validations:
+      required: true
+
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué te gustaría añadir o mejorar
+      placeholder: Explica el problema que resuelve y cómo debería funcionar.
+    validations:
+      required: true

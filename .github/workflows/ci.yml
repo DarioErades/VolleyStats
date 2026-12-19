@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verificar:
+    name: Lint y tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Comprobar sintaxis (lint)
+        run: npm run lint
+
+      - name: Copiar módulos compartidos a servidor-nube
+        run: npm run nube:lib
+
+      - name: Ejecutar tests (PC y Nube)
+        run: npm test

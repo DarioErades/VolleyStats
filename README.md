@@ -1,6 +1,25 @@
-# VolleyStats
+<p align="center">
+  <img src="pc/src/assets/logo.png" alt="VolleyStats" width="96" height="96" />
+</p>
 
-Plataforma completa de scouting, vídeo y estadísticas de voleibol (pista y playa) compuesta por una aplicación de escritorio, una aplicación de tablet Android para pista en vivo y un servidor en la nube con portal web de estadísticas.
+<h1 align="center">VolleyStats</h1>
+
+<p align="center">
+  Plataforma completa de scouting, vídeo y estadísticas de voleibol (pista y playa):<br/>
+  aplicación de escritorio, tablet Android en vivo y servidor en la nube con portal web.
+</p>
+
+<p align="center">
+  <a href="https://github.com/DarioErades/VolleyStats/actions/workflows/ci.yml">
+    <img src="https://github.com/DarioErades/VolleyStats/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/licencia-MIT-blue.svg" alt="Licencia MIT" />
+  </a>
+  <img src="https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=node.js&logoColor=white" alt="Node 22.13+" />
+  <img src="https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white" alt="Electron 43" />
+  <img src="https://img.shields.io/badge/Capacitor-7-119EFF?logo=capacitor&logoColor=white" alt="Capacitor 7" />
+</p>
 
 ---
 
@@ -70,7 +89,11 @@ VolleyStats/
 ├── servidor-nube/       # Backend de sincronización y web de estadísticas
 ├── scripts/
 │   └── lint.mjs         # Comprobación de sintaxis de todo el monorepo
-├── .github/workflows/   # CI (lint, tests) y releases automáticos de Windows
+├── .github/
+│   ├── workflows/       # CI en push/PR (ci.yml) y releases de Windows (build.yml)
+│   └── ISSUE_TEMPLATE/  # Plantillas de issues y pull requests
+├── .editorconfig        # Formato consistente en todo el monorepo
+├── LICENSE              # Licencia MIT
 └── package.json         # Scripts globales del monorepo
 ```
 
@@ -78,10 +101,11 @@ VolleyStats/
 
 ## Integración continua y releases
 
-El flujo [`.github/workflows/build.yml`](.github/workflows/build.yml) ejecuta `npm run lint` y `npm test` (escritorio + nube) y, al publicar una etiqueta `v*`, compila los instaladores de Windows (`VolleyStats-Setup.exe` y `.zip` portable) y crea la release en GitHub.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): ejecuta `npm run lint`, `npm run nube:lib` y `npm test` en cada `push` a `main` y en cada Pull Request.
+- [`.github/workflows/build.yml`](.github/workflows/build.yml): al publicar una etiqueta `v*`, compila los instaladores de Windows (`VolleyStats-Setup.exe` y `.zip` portable) y crea la release en GitHub.
 
 ---
 
 ## Autor y licencia
 
-Desarrollado por **Darío Erades** · Licencia [MIT](pc/package.json).
+Desarrollado por **Darío Erades** · Distribuido bajo licencia [MIT](LICENSE).
