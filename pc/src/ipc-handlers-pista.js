@@ -268,11 +268,12 @@ ipcMain.handle('pista:roster:addJugador', (_event, data) => {
 
 ipcMain.handle('pista:roster:updateJugador', (_event, id, data) => {
   const db = getDBPista();
-  const campos = Object.keys(data);
+  const limpios = pickPista(data, ['dorsal', 'nombre', 'apellidos', 'posicion', 'es_libero', 'jugador_pista_id']);
+  const campos = Object.keys(limpios);
   if (campos.length === 0) return true;
   const sets = campos.map(c => `${c} = @${c}`).join(', ');
   const stmt = db.prepare(`UPDATE roster_partido SET ${sets} WHERE id = @id`);
-  return stmt.run({ ...data, id });
+  return stmt.run({ ...limpios, id });
 });
 
 ipcMain.handle('pista:roster:removeJugador', (_event, id) => {

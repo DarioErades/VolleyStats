@@ -1410,7 +1410,7 @@ async function enviarPuntoComplejo() {
         let subtipo = c.subtipo || '';
         if (c.tipo === 'ataque') {
             const pos = c.equipo === 'rival' ? posicionRivalDeDorsal(c.dorsal) : getCurrentPositionForDorsal(c.dorsal, rotacionEstado);
-            if ((pos === 5 || pos === 6) && !/zaguero/i.test(subtipo)) subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
+            if ((pos === 1 || pos === 5 || pos === 6) && !/zaguero/i.test(subtipo)) subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
         }
         return {
             ...base, ...marcadores(i), equipo: c.equipo, dorsal: c.dorsal, tipo_accion: c.tipo, subtipo, resultado: c.resultado,
@@ -1688,7 +1688,8 @@ async function createOrGetPlayerByDorsal(dorsal) {
                 posicion: '',
                 es_libero: 0
             });
-            if (res && res.lastInsertRowid) jugadorPistaId = res.lastInsertRowid;
+            const nuevoId = res?.id ?? res?.lastInsertRowid;
+            if (nuevoId) jugadorPistaId = nuevoId;
         }
     }
 
@@ -3214,7 +3215,7 @@ async function guardarAccion(resultado) {
     }
 
     autoSeleccionarSacador();
-    if (!scoutingState.dorsalSeleccionado) {
+    if (scoutingState.dorsalSeleccionado === null || scoutingState.dorsalSeleccionado === undefined || scoutingState.dorsalSeleccionado === '') {
         if (scoutingState.tipoAccion === 'rival' || scoutingState.tipoAccion === 'error_general') {
             scoutingState.dorsalSeleccionado = 0;
         } else {
@@ -3256,7 +3257,7 @@ async function guardarAccion(resultado) {
     const posicionActual = scoutingState.tipoAccion === 'ataque'
         ? getCurrentPositionForDorsal(scoutingState.dorsalSeleccionado, rotacionAccion)
         : null;
-    const esAtaqueZaguero = posicionActual === 5 || posicionActual === 6;
+    const esAtaqueZaguero = posicionActual === 1 || posicionActual === 5 || posicionActual === 6;
     if (esAtaqueZaguero && !/zaguero/i.test(subtipo)) {
         subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
     }

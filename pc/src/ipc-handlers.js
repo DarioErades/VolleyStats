@@ -641,7 +641,8 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
               const txtPath = path.join(os.tmpdir(), `volleystats_card_${sessionId}_${i}.txt`);
               fs.writeFileSync(txtPath, lines.join('\n'));
               textFiles.push(txtPath);
-              vFilters.push(`drawtext=textfile=${txtPath}:expansion=none:fontcolor=white:fontsize=26:line_spacing=10:box=1:boxcolor=black@0.65:boxborderw=14:x=30:y=h-th-40`);
+              const rutaEscapada = txtPath.replace(/\\/g, '/').replace(/:/g, '\\:');
+              vFilters.push(`drawtext=textfile='${rutaEscapada}':expansion=none:fontcolor=white:fontsize=26:line_spacing=10:box=1:boxcolor=black@0.65:boxborderw=14:x=30:y=h-th-40`);
           }
       }
 
@@ -676,7 +677,6 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
 
           ffmpeg.stderr.on('data', (data) => {
               const str = data.toString();
-              try { fs.appendFileSync('/tmp/ffmpeg_debug.log', str); } catch (e) {}
               const timeMatch = str.match(/time=(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
               if (timeMatch) {
                   const hours = parseInt(timeMatch[1], 10);

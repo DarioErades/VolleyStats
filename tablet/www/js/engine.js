@@ -97,7 +97,7 @@ export function rotate(m, dir) {
   const L = m.live;
   L.lineup = rotateLineup(L.lineup, dir);
   L.rot = (L.rot + (dir > 0 ? 1 : 5)) % 6;
-  actualizarRotFijada(m);
+  actualizarRotFijada(m, dir > 0 ? 1 : -1);
 }
 
 export const slotOf = (m, playerId) => {
@@ -132,9 +132,10 @@ export const contarColocadores = (m, lineup) =>
 
 // Actualiza L.rotFijada si se puede detectar un único colocador; si no, la deja como estaba
 // (se llama tras cualquier cambio de alineación: rotar, sustituir o empezar un set).
-function actualizarRotFijada(m) {
+function actualizarRotFijada(m, deltaRot = 0) {
   const detectada = slotColocadorDetectado(m);
   if (detectada != null) m.live.rotFijada = detectada;
+  else if (deltaRot && m.live.rotFijada != null) m.live.rotFijada = ((m.live.rotFijada - 1 - deltaRot + 6) % 6) + 1;
   return detectada;
 }
 
@@ -208,7 +209,7 @@ function awardPoint(m, ev, winner) {
       L.lineup = rotateLineup(L.lineup, 1);
       L.rot = (L.rot + 1) % 6;
       L.serving = 'local';
-      actualizarRotFijada(m);
+      actualizarRotFijada(m, 1);
     }
   } else {
     L.score.r++;

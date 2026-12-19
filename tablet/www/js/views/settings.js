@@ -97,7 +97,9 @@ function mount(root) {
     ?.catch(() => { root.querySelector('#act-info').textContent = ''; });
 
   const quitar = suscribir((s) => {
-    root.querySelector('#act-estado').textContent = textoFase(s);
+    const elEstado = root.querySelector('#act-estado');
+    if (!elEstado) return;
+    elEstado.textContent = textoFase(s);
     const notas = root.querySelector('#act-notas');
     notas.style.display = (s.fase === 'disponible' && s.notas) ? '' : 'none';
     notas.textContent = s.notas || '';
@@ -161,6 +163,8 @@ function mount(root) {
     if (t.dataset.act === 'buscar') comprobarActualizacion();
     if (t.dataset.act === 'instalar') descargarEInstalar();
   };
+
+  return () => { quitar(); quitarNube(); };
 }
 
 register('ajustes', mount);

@@ -247,12 +247,12 @@ function renderScoutingUI(container) {
                     <h3>📝 Notas del Partido</h3>
                     <button id="btn-close-notes" class="btn btn-sm btn-secondary">✖</button>
                 </div>
-                <div class="notes-toolbar">
-                    <button class="btn btn-sm btn-secondary" onmousedown="event.preventDefault(); document.execCommand('bold', false, null)"><b>B</b></button>
-                    <button class="btn btn-sm btn-secondary" onmousedown="event.preventDefault(); document.execCommand('italic', false, null)"><i>I</i></button>
-                    <button class="btn btn-sm btn-secondary" onmousedown="event.preventDefault(); document.execCommand('underline', false, null)"><u>U</u></button>
-                    <button class="btn btn-sm btn-secondary" onmousedown="event.preventDefault(); document.execCommand('insertUnorderedList', false, null)">• Lista</button>
-                    <button class="btn btn-sm btn-secondary" onmousedown="event.preventDefault(); document.execCommand('insertOrderedList', false, null)">1. Lista</button>
+                <div class="notes-toolbar" id="notes-toolbar">
+                    <button class="btn btn-sm btn-secondary" data-cmd="bold"><b>B</b></button>
+                    <button class="btn btn-sm btn-secondary" data-cmd="italic"><i>I</i></button>
+                    <button class="btn btn-sm btn-secondary" data-cmd="underline"><u>U</u></button>
+                    <button class="btn btn-sm btn-secondary" data-cmd="insertUnorderedList">• Lista</button>
+                    <button class="btn btn-sm btn-secondary" data-cmd="insertOrderedList">1. Lista</button>
                 </div>
                 <div id="notes-editor" class="notes-editor" contenteditable="true" spellcheck="false"></div>
                 <div class="notes-footer">
@@ -491,6 +491,13 @@ function setupNotesEvents() {
     const btnClose = document.getElementById('btn-close-notes');
     const btnSave = document.getElementById('btn-save-notes');
     const editor = document.getElementById('notes-editor');
+
+    document.getElementById('notes-toolbar')?.addEventListener('mousedown', (e) => {
+        const btn = e.target.closest('[data-cmd]');
+        if (!btn) return;
+        e.preventDefault();
+        document.execCommand(btn.dataset.cmd, false, null);
+    });
 
     btnOpen.addEventListener('click', () => {
         // Cargar notas actuales
