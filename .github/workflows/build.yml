@@ -67,7 +67,8 @@ jobs:
   build-linux:
     name: Linux (.deb y .rpm)
     needs: tests
-    runs-on: ubuntu-latest
+    # Fijamos ubuntu-24.04 (rpm 4.18.2): rpm 4.20+ (en ubuntu-latest / 26.04) añade %mkbuilddir y rompe electron-installer-redhat 3.x
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: pc

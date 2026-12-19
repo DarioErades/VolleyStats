@@ -1,0 +1,108 @@
+name: Publicar OTA Tablet
+
+on:
+  workflow_dispatch:
+    inputs:
+      notas:
+        description: 'Notas de la versión (aparecen en Ajustes → Actualizaciones)'
+        required: false
+        default: 'Convocatoria con dorsales editables, nombres completos en modo campo y nuevo diseño visual.'
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publicar-ota:
+    name: Compilar APK release y subir al servidor OTA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar secrets necesarios
+        env:
+          OTA_URL: ${{ secrets.OTA_URL }}
+          OTA_TOKEN: ${{ secrets.OTA_TOKEN }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          faltan=""
+          for v in OTA_URL OTA_TOKEN RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              faltan="$faltan $v"
+            fi
+          done
+          if [ -n "$faltan" ]; then
+            echo "::error::Faltan los siguientes Secrets en GitHub (Settings → Secrets and variables → Actions):$faltan"
+            exit 1
+          fi
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: tablet/package-lock.json
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias y sincronizar Capacitor
+        working-directory: tablet
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Compilar APK release firmado
+        working-directory: tablet/android
+        env:
+          OTA_URL: ${{ secrets.OTA_URL }}
+          OTA_TOKEN: ${{ secrets.OTA_TOKEN }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release-keystore.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          OTA_URL_CLEAN="${OTA_URL%/}"
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -POTA_URL="$OTA_URL_CLEAN" \
+            -POTA_TOKEN="$OTA_TOKEN" \
+            -PRELEASE_STORE_FILE="$KEYSTORE_PATH" \
+            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          rm -f "$KEYSTORE_PATH"
+
+      - name: Subir APK y ficha de versión al servidor OTA
+        working-directory: tablet/android
+        env:
+          OTA_URL: ${{ secrets.OTA_URL }}
+          OTA_TOKEN: ${{ secrets.OTA_TOKEN }}
+          NOTAS: ${{ github.event.inputs.notas || 'Nueva versión de VolleyStats Tablet' }}
+        run: |
+          OTA_URL_CLEAN="${OTA_URL%/}"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          VERSION_CODE=$(grep -Eo 'versionCode[[:space:]]+[0-9]+' app/build.gradle | awk '{print $2}' | head -n1)
+          VERSION_NAME=$(grep -Eo 'versionName[[:space:]]+"[^"]+"' app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/' | head -n1)
+          echo "Publicando versión $VERSION_NAME (build $VERSION_CODE)..."
+
+          curl --fail-with-body -sS -X PUT "$OTA_URL_CLEAN/api/app/apk" \
+            -H "Authorization: Bearer $OTA_TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary "@$APK"
+
+          PAYLOAD=$(node -e 'console.log(JSON.stringify({ versionCode: Number(process.argv[1]), versionName: process.argv[2], notas: process.argv[3] }))' "$VERSION_CODE" "$VERSION_NAME" "$NOTAS")
+          curl --fail-with-body -sS -X PUT "$OTA_URL_CLEAN/api/app/version" \
+            -H "Authorization: Bearer $OTA_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD"
+
+          echo "OTA publicada correctamente: $VERSION_NAME (build $VERSION_CODE)"
