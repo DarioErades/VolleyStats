@@ -8,6 +8,7 @@ on:
 
 jobs:
   tests:
+    name: Lint y tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,12 +19,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: Lint y tests
+      - name: Lint, módulos compartidos y tests
         run: |
           npm run lint
+          npm run nube:lib
           npm test
 
   build-windows:
+    name: Windows (.exe y .zip)
     needs: tests
     runs-on: windows-2022
     defaults:
@@ -43,30 +46,158 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Compilar para Windows
+      - name: Compilar instaladores de Windows
         run: npm run make -- --platform=win32
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Subir artefactos
+      - name: Recopilar artefactos de Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Get-ChildItem -Path out/make -Recurse -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Copy-Item -Destination release-assets/
+
+      - name: Subir artefactos de Windows
         uses: actions/upload-artifact@v4
         with:
           name: VolleyStats-Windows
-          path: pc/out/make/**/*
+          path: pc/release-assets/*
+          retention-days: 30
+
+  build-linux:
+    name: Linux (.deb y .rpm)
+    needs: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: pc/package-lock.json
+
+      - name: Instalar herramientas de empaquetado Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar paquetes de Linux
+        run: npm run make -- --platform=linux
+
+      - name: Recopilar artefactos de Linux
+        run: |
+          mkdir -p release-assets
+          find out/make -type f \( -name '*.deb' -o -name '*.rpm' \) -exec cp {} release-assets/ \;
+
+      - name: Subir artefactos de Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: VolleyStats-Linux
+          path: pc/release-assets/*
+          retention-days: 30
+
+  build-macos:
+    name: macOS (.zip)
+    needs: tests
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: pc/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar paquete de macOS
+        run: npm run make -- --platform=darwin
+
+      - name: Recopilar artefactos de macOS
+        run: |
+          mkdir -p release-assets
+          find out/make -type f -name '*.zip' -exec cp {} release-assets/ \;
+
+      - name: Subir artefactos de macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: VolleyStats-macOS
+          path: pc/release-assets/*
+          retention-days: 30
+
+  build-android:
+    name: Android Tablet (.apk)
+    needs: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tablet
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: tablet/package-lock.json
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias y sincronizar Capacitor
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Compilar APK de VolleyStats Tablet
+        working-directory: tablet/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          mkdir -p ../release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk ../release-assets/VolleyStats-Tablet.apk
+
+      - name: Subir artefacto Android
+        uses: actions/upload-artifact@v4
+        with:
+          name: VolleyStats-Tablet-Android
+          path: tablet/release-assets/VolleyStats-Tablet.apk
           retention-days: 30
 
   release:
-    needs: build-windows
+    name: Publicar Release en GitHub
+    needs: [build-windows, build-linux, build-macos, build-android]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
-      - name: Descargar artefactos de Windows
+      - name: Descargar artefactos
         uses: actions/download-artifact@v4
         with:
-          name: VolleyStats-Windows
-          path: ./artifacts/windows
+          path: ./artifacts
+          merge-multiple: true
 
       - name: Crear Release
         uses: softprops/action-gh-release@v2
@@ -75,9 +206,20 @@ jobs:
           body: |
             ## VolleyStats ${{ github.ref_name }}
 
-            ### Descarga para Windows
-            - **VolleyStats-Setup.exe** → instalador (recomendado)
-            - **VolleyStats-win32-x64.zip** → versión portable sin instalador
-          files: ./artifacts/windows/**/*
+            ### Instaladores y paquetes incluidos
+
+            | Plataforma | Archivo | Notas |
+            | :--- | :--- | :--- |
+            | **Windows** | `VolleyStats-Setup.exe` | Instalador recomendado |
+            | **Windows (portable)** | `VolleyStats-win32-x64-*.zip` | Sin instalador |
+            | **Linux (Debian / Ubuntu)** | `volleystats_*.deb` | Paquete DEB (x64) |
+            | **Linux (Fedora / RHEL)** | `volleystats-*.rpm` | Paquete RPM (x64) |
+            | **macOS (Apple Silicon)** | `VolleyStats-darwin-arm64-*.zip` | Paquete ZIP |
+            | **Tablet Android** | `VolleyStats-Tablet.apk` | Instalable directamente en tablets Android |
+
+            ### Probar con datos de ejemplo
+
+            En la carpeta [`ejemplos/`](https://github.com/DarioErades/VolleyStats/tree/${{ github.ref_name }}/ejemplos) del repositorio tienes una plantilla, un partido completo y una temporada de 3 partidos listos para importar en PC y Tablet.
+          files: ./artifacts/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

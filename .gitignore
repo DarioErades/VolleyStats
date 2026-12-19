@@ -93,6 +93,7 @@ out/
 
 # Salida de vite build suelta (Forge compila en .vite/)
 dist/
+release-assets/
 
 # Ficheros locales de herramientas
 .claude/

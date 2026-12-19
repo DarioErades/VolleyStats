@@ -19,7 +19,9 @@ function copiarDirectorio(src, dest) {
 module.exports = {
   packagerConfig: {
     asar: false,
-    icon: path.resolve(__dirname, 'src/assets/icon'),
+    icon: process.platform === 'win32'
+      ? path.resolve(__dirname, 'src/assets/icon.ico')
+      : path.resolve(__dirname, 'src/assets/icon.png'),
     // icono de la ventana en la app instalada (main.js lo lee de process.resourcesPath)
     extraResource: [path.resolve(__dirname, 'src/assets/icon.png')],
     afterCopy: [
@@ -57,11 +59,22 @@ module.exports = {
     },
     {
       name: '@electron-forge/maker-deb',
-      config: {},
+      config: {
+        options: {
+          maintainer: 'Darío Erades',
+          homepage: 'https://github.com/DarioErades/VolleyStats',
+          icon: path.resolve(__dirname, 'src/assets/icon.png'),
+        },
+      },
     },
     {
       name: '@electron-forge/maker-rpm',
-      config: {},
+      config: {
+        options: {
+          homepage: 'https://github.com/DarioErades/VolleyStats',
+          icon: path.resolve(__dirname, 'src/assets/icon.png'),
+        },
+      },
     },
   ],
   plugins: [
