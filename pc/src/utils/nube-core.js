@@ -7,6 +7,7 @@
 //   2. se suben los equipos y partidos nuevos o cambiados, y los borrados.
 // No depende de Electron: recibe la base de datos (envoltorio de database.js) y una función fetch.
 import { createHash, randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { normalizarTexto, nombresCompatibles } from './equipos-vinculo-pista.js';
 
 const CAMPOS_ACCION = ['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival',
@@ -23,19 +24,29 @@ export function prepararTablas(db) {
       PRIMARY KEY (tipo, uid)
     );
     CREATE INDEX IF NOT EXISTS idx_nube_estado_local ON nube_estado(tipo, local_id);
-    CREATE TABLE IF NOT EXISTS nube_sucio (tipo TEXT NOT NULL, local_id INTEGER NOT NULL, PRIMARY KEY (tipo, local_id));
-
-    CREATE TRIGGER IF NOT EXISTS nube_acc_i AFTER INSERT ON acciones_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', NEW.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_acc_u AFTER UPDATE ON acciones_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', NEW.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_acc_d AFTER DELETE ON acciones_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', OLD.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_ros_i AFTER INSERT ON roster_partido BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', NEW.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_ros_u AFTER UPDATE ON roster_partido BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', NEW.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_ros_d AFTER DELETE ON roster_partido BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', OLD.partido_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_par_u AFTER UPDATE ON partidos_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('partido', NEW.id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_equ_u AFTER UPDATE ON equipos_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('equipo', NEW.id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_jug_i AFTER INSERT ON jugadores_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('equipo', NEW.equipo_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_jug_u AFTER UPDATE ON jugadores_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('equipo', NEW.equipo_id); END;
-    CREATE TRIGGER IF NOT EXISTS nube_jug_d AFTER DELETE ON jugadores_pista BEGIN INSERT OR IGNORE INTO nube_sucio VALUES ('equipo', OLD.equipo_id); END;
+    CREATE TABLE IF NOT EXISTS nube_sucio (tipo TEXT NOT NULL, local_id INTEGER NOT NULL, actualizado INTEGER DEFAULT 0, PRIMARY KEY (tipo, local_id));
+  `);
+  const cols = db.prepare('PRAGMA table_info(nube_sucio)').all();
+  if (!cols.some((c) => c.name === 'actualizado')) {
+    db.exec('ALTER TABLE nube_sucio ADD COLUMN actualizado INTEGER DEFAULT 0;');
+  }
+  const ts = "CAST(strftime('%s','now') AS INTEGER) * 1000";
+  db.exec(`
+    DROP TRIGGER IF EXISTS nube_acc_i; DROP TRIGGER IF EXISTS nube_acc_u; DROP TRIGGER IF EXISTS nube_acc_d;
+    DROP TRIGGER IF EXISTS nube_ros_i; DROP TRIGGER IF EXISTS nube_ros_u; DROP TRIGGER IF EXISTS nube_ros_d;
+    DROP TRIGGER IF EXISTS nube_par_u; DROP TRIGGER IF EXISTS nube_equ_u;
+    DROP TRIGGER IF EXISTS nube_jug_i; DROP TRIGGER IF EXISTS nube_jug_u; DROP TRIGGER IF EXISTS nube_jug_d;
+    CREATE TRIGGER nube_acc_i AFTER INSERT ON acciones_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', NEW.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_acc_u AFTER UPDATE ON acciones_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', NEW.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_acc_d AFTER DELETE ON acciones_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', OLD.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_ros_i AFTER INSERT ON roster_partido BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', NEW.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_ros_u AFTER UPDATE ON roster_partido BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', NEW.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_ros_d AFTER DELETE ON roster_partido BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', OLD.partido_id, ${ts}); END;
+    CREATE TRIGGER nube_par_u AFTER UPDATE ON partidos_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('partido', NEW.id, ${ts}); END;
+    CREATE TRIGGER nube_equ_u AFTER UPDATE ON equipos_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('equipo', NEW.id, ${ts}); END;
+    CREATE TRIGGER nube_jug_i AFTER INSERT ON jugadores_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('equipo', NEW.equipo_id, ${ts}); END;
+    CREATE TRIGGER nube_jug_u AFTER UPDATE ON jugadores_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('equipo', NEW.equipo_id, ${ts}); END;
+    CREATE TRIGGER nube_jug_d AFTER DELETE ON jugadores_pista BEGIN INSERT OR REPLACE INTO nube_sucio (tipo, local_id, actualizado) VALUES ('equipo', OLD.equipo_id, ${ts}); END;
   `);
 }
 
@@ -93,11 +104,18 @@ export function crearSincronizador({ db, fetch: hacerFetch, config, guardarConfi
   }
 
   async function api(metodo, ruta, cuerpo) {
-    const r = await hacerFetch(`${config().servidor.replace(/\/+$/, '')}${ruta}`, {
-      method: metodo,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config().token}` },
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined
-    });
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${config().token}` };
+    let body;
+    if (cuerpo) {
+      const json = JSON.stringify(cuerpo);
+      if (json.length > 2048) {
+        body = gzipSync(Buffer.from(json, 'utf8'));
+        headers['Content-Encoding'] = 'gzip';
+      } else {
+        body = json;
+      }
+    }
+    const r = await hacerFetch(`${config().servidor.replace(/\/+$/, '')}${ruta}`, { method: metodo, headers, body });
     let datos = null;
     try { datos = await r.json(); } catch { /* vacío */ }
     if (!r.ok) {
@@ -386,7 +404,8 @@ export function crearSincronizador({ db, fetch: hacerFetch, config, guardarConfi
       const previo = estadoLocal(tipo, id);
       if (previo && previo.hash === hash) { limpiarSucio(tipo, id); continue; }
       const uid = previo?.uid || (tipo === 'equipo' ? uidEquipo(id) : uidPartido(id));
-      lote.push({ localId: id, hash, envio: { uid, actualizado: ahora, ...doc } });
+      const tsSucio = db.prepare('SELECT actualizado FROM nube_sucio WHERE tipo = ? AND local_id = ?').get(tipo, id)?.actualizado || 0;
+      lote.push({ localId: id, hash, envio: { uid, actualizado: tsSucio > 0 ? tsSucio : ahora, ...doc } });
       if (lote.length >= LOTE) { await subirLote(tipo, lote, resumen); lote = []; }
     }
     lote.push(...borrados.map((b) => ({ localId: b.local_id, envio: { uid: b.uid, actualizado: ahora, borrado: true } })));

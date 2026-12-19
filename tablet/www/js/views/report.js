@@ -73,8 +73,9 @@ const COLS_COMPLEJO = [
   { key: 'pts', label: 'Pts', get: (r) => r.pts, cls: (r) => (r.pts ? 'pos strong' : '') },
   { key: 'err', label: 'Err', get: (r) => r.err, cls: (r) => (r.err ? 'neg strong' : '') },
   { key: 'net', label: '+/−', get: (r) => r.net, fmt: (r) => (r.net > 0 ? `+${r.net}` : r.net), cls: (r) => (r.net > 0 ? 'pos' : r.net < 0 ? 'neg' : '') },
+  { key: 'voto', label: 'Voto', get: (r) => r.voto || 0, fmt: (r) => (r.voto ? r.voto.toFixed(1) : '–'), cls: (r) => (r.voto >= 7 ? 'pos' : r.voto && r.voto < 5 ? 'neg' : '') },
   { grp: 'Ataque', k: 'ataque', cols: [['t', 'T'], ['win', 'Pts'], ['err', 'Err'], ['blocked', 'Blq']], extra: { label: 'Efic', f: (x) => eff(x.win - x.err - x.blocked, x.t) } },
-  { grp: 'Recepción', k: 'rece', cols: [['t', 'T'], ['good', 'Ac'], ['err', 'Err']], extra: { label: '% Ac', f: (x) => pct(x.good, x.t) } },
+  { grp: 'Recepción', k: 'rece', cols: [['t', 'T'], ['exc', '##'], ['good', 'Ac'], ['err', 'Err']], extra: { label: '% Ac', f: (x) => pct(x.good, x.t) } },
   { grp: 'Defensa', k: 'defensa', cols: [['t', 'T'], ['good', 'Ac'], ['err', 'Err']], extra: { label: '% Ac', f: (x) => pct(x.good, x.t) } },
   { grp: 'Saque', k: 'saque', cols: [['t', 'T'], ['win', 'Ace'], ['err', 'Err']], extra: { label: '% Err', f: (x) => pct(x.err, x.t) } },
   { grp: 'Bloqueo', k: 'bloqueo', cols: [['t', 'T'], ['win', 'Pts'], ['err', 'Err']] }

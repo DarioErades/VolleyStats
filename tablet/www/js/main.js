@@ -1,4 +1,5 @@
 import { go } from './nav.js';
+import { iniciarStore } from './store.js';
 import { aplicarTema, temaActual } from './tema.js';
 import './views/home.js';
 import './views/setup.js';
@@ -24,5 +25,7 @@ try {
 } catch (e) { /* solo en nativo */ }
 
 aplicarTema(temaActual());
-go('home');
-iniciarNube();
+iniciarStore().finally(() => {
+  go('home');
+  iniciarNube();
+});

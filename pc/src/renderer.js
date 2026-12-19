@@ -167,5 +167,15 @@ window.addEventListener('unhandledrejection', e => {
     if (window.showToast) showToast(`Error: ${msg}`, 'error');
 });
 
+// Refrescar vista de pista si llegan cambios de la nube en segundo plano
+window.apiNube?.onCambios?.((r) => {
+    if (currentMode !== 'pista') return;
+    const paginasRefrescables = ['dashboard-pista', 'equipos-pista', 'estadisticas-equipo-pista'];
+    const actual = router.getCurrentPage?.();
+    if (paginasRefrescables.includes(actual)) router.navigate(actual);
+    const total = (r?.partidosBajados || 0) + (r?.equiposBajados || 0);
+    if (total > 0) showToast(`Nube: ${r.partidosBajados || 0} partido(s) y ${r.equiposBajados || 0} equipo(s) sincronizados`, 'info');
+});
+
 // arrancamos mostrando el selector de modalidad
 showModeSelector();
