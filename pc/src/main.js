@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, session } from 'electron';
+import { app, BrowserWindow, protocol } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import http from 'node:http';
@@ -12,8 +12,17 @@ if (started) {
   app.quit();
 }
 
-// Los datos (bases de datos y preferencias) siguen en la carpeta de cuando la app se llamaba BVScouter.
-app.setPath('userData', path.join(app.getPath('appData'), 'bvscouter'));
+// Migra los datos de la carpeta heredada si aún no existe la de VolleyStats.
+const carpetaDatos = path.join(app.getPath('appData'), 'volleystats');
+const carpetaHeredada = path.join(app.getPath('appData'), 'bvscouter');
+if (!fs.existsSync(carpetaDatos) && fs.existsSync(carpetaHeredada)) {
+  try {
+    fs.cpSync(carpetaHeredada, carpetaDatos, { recursive: true });
+  } catch (error) {
+    console.error('No se pudieron migrar los datos previos:', error);
+  }
+}
+app.setPath('userData', carpetaDatos);
 
 app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 
@@ -101,7 +110,6 @@ const createWindow = () => {
 
 };
 
-import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 
 protocol.registerSchemesAsPrivileged([

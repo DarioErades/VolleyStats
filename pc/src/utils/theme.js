@@ -1,6 +1,7 @@
 // gestion de preferencias de tema (modo claro/oscuro + color de acento + densidad)
 
-const STORAGE_KEY = 'bvscouter_prefs';
+const CLAVE_PREFS = 'volleystats_prefs';
+const CLAVE_PREFS_HEREDADA = 'bvscouter_prefs';
 
 let activeMode = null; // 'playa' | 'pista' | null
 
@@ -38,7 +39,14 @@ const DEFAULT_PREFS = {
 
 export function getPrefs() {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        let raw = localStorage.getItem(CLAVE_PREFS);
+        if (!raw) {
+            raw = localStorage.getItem(CLAVE_PREFS_HEREDADA);
+            if (raw) {
+                localStorage.setItem(CLAVE_PREFS, raw);
+                localStorage.removeItem(CLAVE_PREFS_HEREDADA);
+            }
+        }
         let parsed = raw ? JSON.parse(raw) : {};
         const res = {
             ...DEFAULT_PREFS,
@@ -68,7 +76,7 @@ export function savePrefs(newPrefs) {
     }
     toSave.accent = activeMode === 'pista' ? toSave.accentPista : toSave.accentPlaya;
     
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    localStorage.setItem(CLAVE_PREFS, JSON.stringify(toSave));
     applyPrefs(toSave);
     return toSave;
 }

@@ -1,41 +1,15 @@
 {
-  "name": "volleystats",
-  "productName": "VolleyStats",
-  "version": "1.3.1",
-  "description": "Scouting y estadísticas de voleibol (playa y pista)",
-  "main": ".vite/build/main.js",
+  "name": "volleystats-monorepo",
   "private": true,
+  "description": "VolleyStats — Plataforma completa de scouting y estadísticas de voleibol (PC, tablet y nube)",
   "scripts": {
-    "start": "electron-forge start",
-    "package": "electron-forge package",
-    "make": "electron-forge make",
-    "publish": "electron-forge publish",
     "lint": "node scripts/lint.mjs",
-    "test": "node --test test/scoring.test.js test/stats-and-review.test.js test/stats-pista.test.js test/rallies-pista.test.js test/estadisticas-equipo-pista.test.js test/codigos-pista.test.js test/diseno-pista.test.js"
-  },
-  "keywords": [],
-  "author": {
-    "name": "Darío Erades",
-    "email": "dario@erades.es"
-  },
-  "license": "MIT",
-  "devDependencies": {
-    "@electron-forge/cli": "^7.11.2",
-    "@electron-forge/maker-deb": "^7.11.2",
-    "@electron-forge/maker-rpm": "^7.11.2",
-    "@electron-forge/maker-squirrel": "^7.11.2",
-    "@electron-forge/maker-zip": "^7.11.2",
-    "@electron-forge/plugin-auto-unpack-natives": "^7.11.2",
-    "@electron-forge/plugin-fuses": "^7.11.2",
-    "@electron-forge/plugin-vite": "^7.11.2",
-    "@electron/fuses": "^1.8.0",
-    "electron": "43.1.0",
-    "vite": "^5.4.21"
-  },
-  "dependencies": {
-    "chart.js": "^4.5.1",
-    "electron-squirrel-startup": "^1.0.1",
-    "ffmpeg-static": "^5.3.0",
-    "sql.js": "^1.14.1"
+    "test": "npm run test:pc && npm run test:nube",
+    "test:pc": "npm --prefix pc test",
+    "test:nube": "npm --prefix servidor-nube test",
+    "start:pc": "npm --prefix pc start",
+    "serve:tablet": "npm --prefix tablet run serve",
+    "start:nube": "npm --prefix servidor-nube start",
+    "nube:lib": "npm --prefix servidor-nube run web:lib"
   }
 }

@@ -1,6 +1,6 @@
 import { router } from '../../router.js';
 import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../../utils/helpers.js';
-import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA, RESULTADOS_PISTA, RESULTADOS_POR_ACCION, SHORTCUTS_PISTA } from '../../utils/constants-pista.js';
+import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA, RESULTADOS_PISTA, RESULTADOS_POR_ACCION } from '../../utils/constants-pista.js';
 import { actionForKey, keyFor, subtypeForKey } from '../../utils/keybindings.js';
 import { calcularStatsPista } from '../../utils/stats-calculator-pista.js';
 import { getPrefs, savePrefs } from '../../utils/theme.js';

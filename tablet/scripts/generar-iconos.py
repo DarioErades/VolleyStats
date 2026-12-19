@@ -1,13 +1,13 @@
 """Genera los iconos y la pantalla de arranque de la app de Android a partir del logo de VolleyStats.
 
 Uso (desde la carpeta del repo):  python tablet/scripts/generar-iconos.py
-Origen: src/assets/icon.png (el mismo logo que la app de escritorio). Necesita Pillow.
+Origen: pc/src/assets/icon.png (el mismo logo que la app de escritorio). Necesita Pillow.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 RAIZ = Path(__file__).resolve().parents[2]
-LOGO = RAIZ / 'src' / 'assets' / 'icon.png'
+LOGO = RAIZ / 'pc' / 'src' / 'assets' / 'icon.png'
 RES = RAIZ / 'tablet' / 'android' / 'app' / 'src' / 'main' / 'res'
 FONDO = (8, 12, 26, 255)  # #080c1a, el mismo que capacitor.config.json
 DENSIDADES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}

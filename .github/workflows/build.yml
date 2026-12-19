@@ -26,6 +26,9 @@ jobs:
   build-windows:
     needs: tests
     runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: pc
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,30 +36,23 @@ jobs:
       - name: Instalar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
-
-      - name: Instalar Python (para node-gyp)
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+          cache-dependency-path: pc/package-lock.json
 
       - name: Instalar dependencias
         run: npm ci
-        env:
-          npm_config_msvs_version: '2022'
 
       - name: Compilar para Windows
         run: npm run make -- --platform=win32
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          npm_config_msvs_version: '2022'
 
       - name: Subir artefactos
         uses: actions/upload-artifact@v4
         with:
-          name: BVScouter-Windows
-          path: out/make/**/*
+          name: VolleyStats-Windows
+          path: pc/out/make/**/*
           retention-days: 30
 
   release:
@@ -69,20 +65,19 @@ jobs:
       - name: Descargar artefactos de Windows
         uses: actions/download-artifact@v4
         with:
-          name: BVScouter-Windows
+          name: VolleyStats-Windows
           path: ./artifacts/windows
 
-      # crea el release en GitHub y sube los instaladores
       - name: Crear Release
         uses: softprops/action-gh-release@v2
         with:
-          name: BVScouter ${{ github.ref_name }}
+          name: VolleyStats ${{ github.ref_name }}
           body: |
-            ## BVScouter ${{ github.ref_name }}
+            ## VolleyStats ${{ github.ref_name }}
 
             ### Descarga para Windows
-            - **BVScouter Setup.exe** → instalador (recomendado)
-            - **BVScouter-win32-x64.zip** → versión portable sin instalador
+            - **VolleyStats-Setup.exe** → instalador (recomendado)
+            - **VolleyStats-win32-x64.zip** → versión portable sin instalador
           files: ./artifacts/windows/**/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

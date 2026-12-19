@@ -150,12 +150,22 @@ class DatabaseWasm {
   }
 }
 
+function resolverRutaBD(nombreActual, nombreHeredado) {
+  const carpeta = app.getPath('userData');
+  const rutaActual = path.join(carpeta, nombreActual);
+  const rutaHeredada = path.join(carpeta, nombreHeredado);
+  if (!fs.existsSync(rutaActual) && fs.existsSync(rutaHeredada)) {
+    fs.renameSync(rutaHeredada, rutaActual);
+  }
+  return rutaActual;
+}
+
 export async function initDatabase() {
   if (!globalSQL) {
     globalSQL = await initSqlJs();
   }
   const SQL = globalSQL;
-  const dbPath = path.join(app.getPath('userData'), 'bvscouter.db');
+  const dbPath = resolverRutaBD('volleystats.db', 'bvscouter.db');
 
   let rawDb;
   if (fs.existsSync(dbPath)) {
@@ -361,7 +371,7 @@ export async function initDatabasePista() {
     globalSQL = await initSqlJs();
   }
   const SQL = globalSQL;
-  const dbPath = path.join(app.getPath('userData'), 'bvscouter_pista.db');
+  const dbPath = resolverRutaBD('volleystats_pista.db', 'bvscouter_pista.db');
 
   let rawDb;
   if (fs.existsSync(dbPath)) {

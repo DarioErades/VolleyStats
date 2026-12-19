@@ -2,7 +2,7 @@
 
 import { router } from '../router.js';
 import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../utils/helpers.js';
-import { TIPOS_ACCION, SUBTIPOS, RESULTADOS, COMPLEJOS, SHORTCUTS } from '../utils/constants.js';
+import { TIPOS_ACCION, SUBTIPOS, RESULTADOS } from '../utils/constants.js';
 import { calcularStats } from '../utils/stats-calculator.js';
 import { getPrefs } from '../utils/theme.js';
 import { actionForKey, keyFor, subtypeForKey } from '../utils/keybindings.js';

@@ -571,7 +571,7 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
   // comprobamos si tiene audio para que el filtro no pete
   const hasAudio = await tieneAudio(videoPath);
 
-  const filterFilePath = path.join(os.tmpdir(), `bvscouter_filter_${Date.now()}.txt`);
+  const filterFilePath = path.join(os.tmpdir(), `volleystats_filter_${Date.now()}.txt`);
   let filterGraph = '';
   let concatInputs = '';
 
@@ -638,7 +638,7 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
       if (mostrarAcciones) {
           const lines = buildActionLines(interval.acciones);
           if (lines.length > 0) {
-              const txtPath = path.join(os.tmpdir(), `bvscouter_card_${sessionId}_${i}.txt`);
+              const txtPath = path.join(os.tmpdir(), `volleystats_card_${sessionId}_${i}.txt`);
               fs.writeFileSync(txtPath, lines.join('\n'));
               textFiles.push(txtPath);
               vFilters.push(`drawtext=textfile=${txtPath}:expansion=none:fontcolor=white:fontsize=26:line_spacing=10:box=1:boxcolor=black@0.65:boxborderw=14:x=30:y=h-th-40`);

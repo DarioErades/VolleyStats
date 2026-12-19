@@ -1,4 +1,4 @@
-import { ipcMain, dialog, BrowserWindow, shell, app } from 'electron';
+import { ipcMain, dialog, shell, app } from 'electron';
 import { getDBPista } from './database.js';
 import { exec, execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -907,7 +907,7 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
 
   const { audio: hasAudio, alto: altoOriginal } = await infoVideo(videoPath);
 
-  const filterFilePath = path.join(os.tmpdir(), `bvscouter_pista_filter_${Date.now()}.txt`);
+  const filterFilePath = path.join(os.tmpdir(), `volleystats_pista_filter_${Date.now()}.txt`);
   let filterGraph = '';
   let concatInputs = '';
 
@@ -956,7 +956,7 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
       rival: limpiarEquipoMarcador(filters.marcador?.rival, partido.rival_nombre, 'rival')
   };
   const guardarPngs = (imagenes, prefijo) => imagenes.map((png, n) => {
-      const ruta = path.join(os.tmpdir(), `bvscouter_pista_${prefijo}_${sessionId}_${n}.png`);
+      const ruta = path.join(os.tmpdir(), `volleystats_pista_${prefijo}_${sessionId}_${n}.png`);
       fs.writeFileSync(ruta, png);
       textFiles.push(ruta);
       return ruta;

@@ -1,6 +1,6 @@
 import { router } from '../../router.js';
 import { showToast, formatDate, formatTimestamp, escapeHtml, coloresTemaGrafico } from '../../utils/helpers.js';
-import { TIPOS_ACCION_PISTA, RESULTADOS_PISTA } from '../../utils/constants-pista.js';
+import { TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
 import { calcularStatsPista, calcularTiempoJugadoPista, detectarPatronesPista } from '../../utils/stats-calculator-pista.js';
 import { validarDatosPista } from '../../utils/data-validation-pista.js';
 import { actionsForReview, reviewCategories } from '../../utils/scouting-review.js';
