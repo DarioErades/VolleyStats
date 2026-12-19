@@ -174,7 +174,7 @@ export function exportPayload(m) {
     if (e.kind === 'rivalError') return { ...base, dorsal: 0, tipo_accion: 'rival', subtipo: 'Error Rival', resultado: '=' };
     if (e.kind === 'teamError') return { ...base, dorsal: 0, tipo_accion: 'error_general', subtipo: e.label || '', resultado: '=' };
     if (e.kind === 'timeout') return { ...base, dorsal: 0, tipo_accion: 'tiempo_muerto', subtipo: e.team === 'local' ? 'Solicitado por Local' : 'Solicitado por Rival', resultado: '+' };
-    return { ...base, dorsal: 0, tipo_accion: e.winner === 'local' ? 'rival' : 'error_general', subtipo: e.winner === 'local' ? 'Error Rival' : 'Manual', resultado: e.winner === 'local' ? '=' : '#' };
+    return { ...base, dorsal: 0, tipo_accion: 'rival', subtipo: 'Manual', resultado: e.winner === 'local' ? '=' : '#' };
   });
   return {
     format: 'volleystats-tablet', version: 1, exportedAt: new Date().toISOString(),

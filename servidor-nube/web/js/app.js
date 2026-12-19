@@ -61,10 +61,13 @@ function cabecera(r, eq) {
   </header>`;
 }
 
+let cerrarMenuCabecera = null;
 function engancharCabecera() {
   const menu = document.getElementById('menu-usuario');
   document.getElementById('btn-menu')?.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('abierto'); });
-  document.addEventListener('click', () => menu?.classList.remove('abierto'), { once: true });
+  if (cerrarMenuCabecera) document.removeEventListener('click', cerrarMenuCabecera);
+  cerrarMenuCabecera = () => document.getElementById('menu-usuario')?.classList.remove('abierto');
+  document.addEventListener('click', cerrarMenuCabecera);
   menu?.querySelectorAll('[data-club]').forEach((b) => b.addEventListener('click', () => { elegirClub(Number(b.dataset.club)); location.hash = '#/'; render(); }));
   document.getElementById('btn-salir')?.addEventListener('click', async () => {
     try { await api('POST', '/api/logout'); } catch { /* da igual */ }

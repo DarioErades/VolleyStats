@@ -28,12 +28,13 @@ function leerConfig() {
 
 function guardarConfig(cambios) {
   cfg = { ...leerConfig(), ...cambios };
-  const { token, ...resto } = cfg;
+  const { token, tokenCifrado: _descartado, ...resto } = cfg;
   const disco = { ...resto };
   if (token) {
     if (safeStorage.isEncryptionAvailable()) disco.tokenCifrado = safeStorage.encryptString(token).toString('base64');
     else disco.token = token;
   }
+  cfg = { ...resto, token: token || '' };
   fs.writeFileSync(rutaConfig(), JSON.stringify(disco, null, 2));
 }
 

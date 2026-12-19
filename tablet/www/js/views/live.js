@@ -9,6 +9,7 @@ let root, m;
 let open = null;        // { pid, skill } — fila con los resultados desplegados
 let suppress = false;   // ignora el clic que sigue a una pulsación larga
 let lpTimer = null;
+let avisoFinSetClave = '';
 
 const COURT_ORDER = [4, 3, 2, 5, 6, 1];
 // Acciones de cada recuadro en la vista de campo. El saque solo lo tiene P1 cuando sacamos.
@@ -17,6 +18,8 @@ const SKILLS_LIBERO = ['rece', 'defensa'];
 
 // ---------- pintado ----------
 function draw() {
+  const scrollRows = root.querySelector('.rows')?.scrollTop || 0;
+  const scrollSide = root.querySelector('.side')?.scrollTop || 0;
   const L = m.live;
   const st = computeStats(m);
   const byId = Object.fromEntries(st.rows.map((r) => [r.p.id, r]));
@@ -87,6 +90,10 @@ function draw() {
       </aside>
     </main>
   </div>`;
+  const elRows = root.querySelector('.rows');
+  const elSide = root.querySelector('.side');
+  if (elRows && scrollRows) elRows.scrollTop = scrollRows;
+  if (elSide && scrollSide) elSide.scrollTop = scrollSide;
 }
 
 const ownErrors = (st) => { const a = st.team.against; return a.ataque + a.bloqueado + a.saque + a.rece + a.defensa + a.bloqueo + a.general; };
@@ -185,7 +192,13 @@ async function afterChange(msg, tone) {
   draw();
   if (msg) toast(msg, tone);
   const w = E.setWinner(m);
-  if (w) await askEndSet(w);
+  const clave = w ? `${m.live.set}:${m.live.score.l}-${m.live.score.r}` : '';
+  if (w && clave !== avisoFinSetClave) {
+    avisoFinSetClave = clave;
+    await askEndSet(w);
+  } else if (!w) {
+    avisoFinSetClave = '';
+  }
 }
 
 async function askEndSet(w) {
@@ -351,6 +364,7 @@ async function onClick(e) {
   if (act === 'skill') { open = { pid, skill: t.dataset.skill }; return draw(); }
   if (act === 'close') { open = null; return draw(); }
   if (act === 'res') {
+    if (!open) return;
     const { skill } = open;
     const ev = E.recordSkill(m, pid, skill, t.dataset.res);
     open = null;

@@ -48,7 +48,7 @@ export function vistaPartido(cont, ctx) {
   const pintar = () => {
     const accionesLado = lado === 'local' ? p.acciones : p.accionesRival;
     const roster = lado === 'local' ? p.roster : rosterRival(p);
-    const sets = [...new Set(accionesLado.filter((a) => a.tipo_accion !== 'fin_set').map((a) => Number(a.set_numero)))].sort();
+    const sets = [...new Set(accionesLado.filter((a) => a.tipo_accion !== 'fin_set').map((a) => Number(a.set_numero)))].sort((a, b) => a - b);
     const acciones = setSel ? accionesLado.filter((a) => Number(a.set_numero) === setSel) : accionesLado;
     const finSets = p.accionesOriginales.filter((a) => a.tipo_accion === 'fin_set');
     const v = victoria(p);
@@ -173,7 +173,7 @@ export function vistaPartido(cont, ctx) {
       <div class="kpis">
         ${kpi('Side-out', fPct(so), `${r.global.so.ganados}/${r.global.so.total}`, { barra: so, destacado: true })}
         ${kpi('Break-point', fPct(bp), `${r.global.bp.ganados}/${r.global.bp.total}`, { barra: bp })}
-        ${kpi('Puntos', `${r.global.puntosFavor}–${r.global.puntosContra}`, `${nombreLado}`)}
+        ${kpi('Puntos', `${r.global.puntosFavor}–${r.global.puntosContra}`, esc(nombreLado))}
         ${kpi('Ataque', T.ataque.total ? `${T.ataque.ptsPct}%` : '–', `${T.ataque.puntos} pts · ${T.ataque.errores} err · ${T.ataque.bloqueados} blq`)}
         ${kpi('Recepción +', T.recepcion.total ? `${T.recepcion.posPct}%` : '–', `Perfecta ${T.recepcion.excPct}% · ${T.recepcion.errores} err`)}
         ${kpi('Saque', `${T.saque.puntos} / ${T.saque.errores}`, `aces / errores en ${T.saque.total}`)}

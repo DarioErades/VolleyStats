@@ -111,8 +111,10 @@ export async function detectWhistles(videoPath, onProgress = () => {}) {
   const cache = cachePath(videoPath);
   const stat = fs.statSync(videoPath);
   if (fs.existsSync(cache)) {
-    const saved = JSON.parse(fs.readFileSync(cache, 'utf8'));
-    if (saved.version === DETECTOR_VERSION && saved.size === stat.size && saved.mtimeMs === stat.mtimeMs) { onProgress(100); return saved.timestamps; }
+    try {
+      const saved = JSON.parse(fs.readFileSync(cache, 'utf8'));
+      if (saved.version === DETECTOR_VERSION && saved.size === stat.size && saved.mtimeMs === stat.mtimeMs) { onProgress(100); return saved.timestamps; }
+    } catch { /* caché corrupta: se recalcula */ }
   }
   const duration = await getDuration(videoPath);
   onProgress(0);

@@ -235,7 +235,6 @@ export function openReport(m, opts = {}) {
   let tab = 'resumen';
   let setN = null;
   let sort = null;
-  let timer = null;
 
   const render = (api) => {
     const st = computeStats(m, setN);
@@ -245,7 +244,7 @@ export function openReport(m, opts = {}) {
       <div class="rep-head" style="padding:0 0 12px">
         <div class="seg"><button data-set="all" class="${setN == null ? 'on' : ''}">Partido</button>${sets.map((s) => `<button data-set="${s}" class="${setN === s ? 'on' : ''}">Set ${s}</button>`).join('')}</div>
         <span class="spacer"></span>
-        <span class="pill good" title="El informe se actualiza solo">● En directo</span>
+        <span class="pill ${m.status === 'live' ? 'good' : ''}">${m.status === 'live' ? '● En directo' : 'Finalizado'}</span>
       </div>
       <div class="tabs" style="padding:0 0 12px">${[['resumen', 'Resumen'], ['jugadores', 'Jugadores'], ['marcador', 'Marcador'], ['rotaciones', 'Rotaciones'], ['historial', 'Historial']].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       ${bodyHtml}`);
@@ -254,7 +253,6 @@ export function openReport(m, opts = {}) {
   const api = openSheet({
     title: `${esc(m.team)} <span class="muted" style="font-weight:600">vs</span> ${esc(m.rival)} <span class="pill" style="margin-left:8px;font-size:14px">${matchResult(m)} sets</span>`,
     full: true,
-    onClose: () => clearInterval(timer),
     onMount: (ov) => {
       ov.querySelector('.sheet-head').insertAdjacentHTML('beforeend', `<button class="btn sm" data-pdf>${icon('file', 18)} PDF</button><button class="btn sm" data-export>${icon('download', 18)} Exportar</button>`);
       ov.addEventListener('click', async (e) => {

@@ -82,7 +82,7 @@ export async function vistaClub(cont, ctx) {
   cont.querySelector('#btn-copiar')?.addEventListener('click', () => { navigator.clipboard?.writeText(info.codigo); toast('Código copiado', 'ok'); });
   cont.querySelector('#btn-nuevo-codigo')?.addEventListener('click', async () => {
     if (!confirm('El código actual dejará de funcionar. ¿Seguir?')) return;
-    await api('PATCH', `/api/clubs/${c.id}`, { nuevoCodigo: true }); recargar();
+    try { await api('PATCH', `/api/clubs/${c.id}`, { nuevoCodigo: true }); recargar(); } catch (e) { toast(e.message, 'bad'); }
   });
   cont.querySelectorAll('[data-fusionar-de]').forEach((sel) => sel.addEventListener('change', async () => {
     if (!sel.value) return;
@@ -105,7 +105,7 @@ export async function vistaClub(cont, ctx) {
   }));
   cont.querySelectorAll('[data-sesion]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('El dispositivo dejará de sincronizar hasta que lo vuelvas a vincular. ¿Seguir?')) return;
-    await api('DELETE', `/api/sesiones/${b.dataset.sesion}`); recargar();
+    try { await api('DELETE', `/api/sesiones/${b.dataset.sesion}`); recargar(); } catch (e) { toast(e.message, 'bad'); }
   }));
   cont.querySelector('#btn-salir-club').addEventListener('click', async () => {
     if (!confirm(`¿Salir de ${info.nombre}?${info.miembros.length === 1 ? ' Eres el único miembro: el club y sus partidos se borrarán.' : ''}`)) return;
@@ -117,6 +117,6 @@ export async function vistaClub(cont, ctx) {
   });
   cont.querySelector('#f-nombre')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await api('PATCH', `/api/clubs/${c.id}`, { nombre: e.target.nombre.value }); await cargarYo(); toast('Guardado', 'ok'); ctx.render();
+    try { await api('PATCH', `/api/clubs/${c.id}`, { nombre: e.target.nombre.value }); await cargarYo(); toast('Guardado', 'ok'); ctx.render(); } catch (err) { toast(err.message, 'bad'); }
   });
 }
