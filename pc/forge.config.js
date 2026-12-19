@@ -19,6 +19,8 @@ function copiarDirectorio(src, dest) {
 module.exports = {
   packagerConfig: {
     asar: false,
+    // En Linux maker-deb y maker-rpm buscan el binario en minúsculas (el "name" de package.json).
+    ...(process.platform === 'linux' ? { executableName: 'volleystats' } : {}),
     icon: process.platform === 'win32'
       ? path.resolve(__dirname, 'src/assets/icon.ico')
       : path.resolve(__dirname, 'src/assets/icon.png'),
