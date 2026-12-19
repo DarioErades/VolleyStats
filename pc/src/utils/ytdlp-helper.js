@@ -52,7 +52,6 @@ export async function descargarYtDlp(outputPath, videoUrl, onProgress) {
 
   const promise = (async () => {
     const ytdlpBins = [
-      '/home/dario/.local/bin/yt-dlp',
       path.join(os.homedir(), '.local', 'bin', 'yt-dlp'),
       path.join(os.homedir(), 'AppData', 'Local', 'Python', 'pythoncore-3.14-64', 'Scripts', 'yt-dlp.exe'),
       path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Python', 'Python311', 'Scripts', 'yt-dlp.exe'),
@@ -117,7 +116,7 @@ export async function descargarYtDlp(outputPath, videoUrl, onProgress) {
 
       // Fallback con python -m yt_dlp
       const pythonBins = [
-        'C:\\Users\\Administrator\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe',
+        path.join(os.homedir(), 'AppData', 'Local', 'Microsoft', 'WindowsApps', 'python.exe'),
         path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Python', 'Python311', 'python.exe'),
         'python'
       ];

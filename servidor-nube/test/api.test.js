@@ -32,7 +32,7 @@ async function api(metodo, ruta, cuerpo, token) {
 
 const tabletPayload = {
   format: 'volleystats-tablet', version: 1,
-  partido: { equipo: 'Niza', rival: 'Rival FC', fecha: '2026-11-20', resultado_sets: '25-20', origen_uid: 'tab1', equipo_uid: 'eq1', terminado: true },
+  partido: { equipo: 'Norte', rival: 'Rival FC', fecha: '2026-11-20', resultado_sets: '25-20', origen_uid: 'tab1', equipo_uid: 'eq1', terminado: true },
   roster: [{ dorsal: 7, nombre: 'Ana', posicion: 'Receptor', es_libero: 0 }],
   acciones: [
     { set_numero: 1, dorsal: 7, tipo_accion: 'saque', resultado: '#', marcador_local: 1, marcador_rival: 0, punto_num: 1 },
@@ -44,7 +44,7 @@ const tabletPayload = {
 test('flujo completo: registro, club, vincular, subir y bajar', async () => {
   const a = await api('POST', '/api/registro', { email: 'A@x.es', password: 'secreta123', nombre: 'Ana', tipo: 'web' });
   await assert.rejects(api('POST', '/api/login', { email: 'a@x.es', password: 'mal' }), /incorrectos/);
-  const club = await api('POST', '/api/clubs', { nombre: 'CV Niza' }, a.token);
+  const club = await api('POST', '/api/clubs', { nombre: 'CV Norte' }, a.token);
   assert.equal(club.rol, 'admin');
   assert.match(club.codigo, /^[A-Z2-9]{8}$/);
 
@@ -58,7 +58,7 @@ test('flujo completo: registro, club, vincular, subir y bajar', async () => {
   await assert.rejects(api('POST', '/api/vincular', { codigo }), /caducado/);
 
   const sub = await api('POST', `/api/clubs/${club.id}/cambios`, {
-    equipos: [{ uid: 'eq1', actualizado: 1000, nombre: 'Niza', jugadores: [{ dorsal: 7, nombre: 'Ana' }] }],
+    equipos: [{ uid: 'eq1', actualizado: 1000, nombre: 'Norte', jugadores: [{ dorsal: 7, nombre: 'Ana' }] }],
     partidos: [{ uid: 'tab1', actualizado: 1000, tablet: tabletPayload }]
   }, tablet.token);
   assert.equal(sub.partidos.length, 1);
@@ -85,7 +85,7 @@ test('flujo completo: registro, club, vincular, subir y bajar', async () => {
 
   const res = await api('GET', `/api/clubs/${club.id}/resumen`, null, a.token);
   assert.equal(res.partidos[0].n_acciones, 2);
-  assert.equal(res.equipos[0].nombre, 'Niza');
+  assert.equal(res.equipos[0].nombre, 'Norte');
 
   await api('DELETE', `/api/clubs/${club.id}/partidos/tab1`, null, a.token);
   const borr = await api('GET', `/api/clubs/${club.id}/cambios?desde=${tras.cursor}`, null, b.token);

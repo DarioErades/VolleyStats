@@ -5,7 +5,7 @@ import { getNube, setNube, allMatches, allTeams, getBorrados, quitarBorrado, pon
 import { exportPayload } from './stats.js';
 import { uid } from './engine.js';
 
-export const SERVIDOR_POR_DEFECTO = 'https://voley.darioerades.es';
+export const SERVIDOR_POR_DEFECTO = '';
 const POS_NOMBRE = { S: 'Colocador', OP: 'Opuesto', MB: 'Central', OH: 'Receptor', L: 'Líbero' };
 const POS_CODIGO = { colocador: 'S', opuesto: 'OP', central: 'MB', receptor: 'OH', 'líbero': 'L', libero: 'L' };
 // Igual que en el servidor: sin tildes, mayúsculas ni signos, para reconocer el mismo equipo.
@@ -54,12 +54,14 @@ function trasVincular(servidor, r) {
 
 export async function vincularConCodigo(servidor, codigo) {
   const s = (servidor || SERVIDOR_POR_DEFECTO).trim();
+  if (!s) throw new Error('Indica la URL de tu servidor de VolleyStats Nube.');
   setNube({ servidor: s });
   trasVincular(s, await peticion('POST', '/api/vincular', { codigo, tipo: 'tablet', dispositivo: dispositivo() }, false));
 }
 
 export async function vincularConCuenta(servidor, email, password) {
   const s = (servidor || SERVIDOR_POR_DEFECTO).trim();
+  if (!s) throw new Error('Indica la URL de tu servidor de VolleyStats Nube.');
   setNube({ servidor: s });
   trasVincular(s, await peticion('POST', '/api/login', { email, password, tipo: 'tablet', dispositivo: dispositivo() }, false));
 }

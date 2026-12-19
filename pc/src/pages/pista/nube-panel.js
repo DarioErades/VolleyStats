@@ -26,7 +26,7 @@ export async function montarNube(container) {
   const pintar = (s) => {
     if (!s.vinculado) {
       cuerpo.innerHTML = `
-        <p class="setting-hint" style="margin-bottom:12px">Vincula este ordenador a tu club: los partidos y equipos se suben solos y se bajan los de las tablets y otros ordenadores. Las estadísticas se ven en <b>${esc(s.servidor.replace(/^https?:\/\//, ''))}</b>.</p>
+        <p class="setting-hint" style="margin-bottom:12px">Vincula este ordenador a tu club: los partidos y equipos se suben solos y se bajan los de las tablets y otros ordenadores.${s.servidor ? ` Las estadísticas se ven en <b>${esc(s.servidor.replace(/^https?:\/\//, ''))}</b>.` : ''}</p>
         <div class="theme-toggle-group" style="display:flex; gap:8px; margin-bottom:12px">
           <button class="btn ${modo === 'codigo' ? 'btn-primary' : 'btn-secondary'}" data-modo="codigo">Con código</button>
           <button class="btn ${modo === 'cuenta' ? 'btn-primary' : 'btn-secondary'}" data-modo="cuenta">Con email y contraseña</button>
@@ -35,7 +35,7 @@ export async function montarNube(container) {
           ${modo === 'codigo'
             ? '<input class="form-input" name="codigo" placeholder="Código de 6 letras (web → Club y dispositivos)" required autocomplete="off" style="text-transform:uppercase; letter-spacing:.15em">'
             : '<input class="form-input" type="email" name="email" placeholder="Email" required><input class="form-input" type="password" name="password" placeholder="Contraseña" required>'}
-          <details><summary class="setting-hint" style="cursor:pointer">Servidor</summary><input class="form-input" name="servidor" value="${esc(s.servidor)}" style="margin-top:8px; width:100%"></details>
+          <input class="form-input" type="url" name="servidor" value="${esc(s.servidor)}" placeholder="URL de tu servidor (ej. https://voley.tudominio.com)" required>
           <div><button class="btn btn-primary" type="submit">Vincular</button></div>
         </form>`;
       cuerpo.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.modo; pintar(s); }));

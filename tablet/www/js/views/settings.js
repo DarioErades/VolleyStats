@@ -25,7 +25,7 @@ function nubeHtml(n) {
       ${modoVinculo === 'codigo'
         ? '<div class="field"><label>Código</label><input class="input" id="nube-codigo" placeholder="6 letras (web → Club y dispositivos)" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.15em"></div>'
         : '<div class="field"><label>Email</label><input class="input" id="nube-email" type="email" autocomplete="email"></div><div class="field" style="margin-top:10px"><label>Contraseña</label><input class="input" id="nube-pass" type="password" autocomplete="current-password"></div>'}
-      <div class="field" style="margin-top:10px"><label>Servidor</label><input class="input" id="nube-servidor" value="${esc(n.servidor)}" autocomplete="off"></div>
+      <div class="field" style="margin-top:10px"><label>Servidor</label><input class="input" id="nube-servidor" value="${esc(n.servidor)}" placeholder="https://voley.tudominio.com" autocomplete="off"></div>
       <div class="row" style="margin-top:14px"><button class="btn primary" data-act="vincular">${icon('upload', 20)} Vincular</button></div>`;
   }
   return `<p><b>${esc(n.usuario?.nombre || '')}</b> <span class="muted">· ${esc(n.usuario?.email || '')} · ${esc(n.servidor.replace(/^https?:\/\//, ''))}</span></p>

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { getDBPista } from './database.js';
 import { crearSincronizador, prepararTablas } from './utils/nube-core.js';
 
-export const SERVIDOR_POR_DEFECTO = 'https://voley.darioerades.es';
+export const SERVIDOR_POR_DEFECTO = '';
 const INTERVALO_MS = 2 * 60 * 1000;
 
 const rutaConfig = () => path.join(app.getPath('userData'), 'nube.json');
@@ -115,10 +115,12 @@ export function iniciarNube() {
   ipcMain.handle('nube:estado', () => estadoPublico());
   ipcMain.handle('nube:login', async (_e, { servidor, email, password }) => {
     const s = (servidor || SERVIDOR_POR_DEFECTO).trim();
+    if (!s) throw new Error('Indica la URL de tu servidor de VolleyStats Nube.');
     return trasVincular(s, await peticion(s, '/api/login', { email, password, tipo: 'escritorio', dispositivo: nombreEquipo() }));
   });
   ipcMain.handle('nube:vincular', async (_e, { servidor, codigo }) => {
     const s = (servidor || SERVIDOR_POR_DEFECTO).trim();
+    if (!s) throw new Error('Indica la URL de tu servidor de VolleyStats Nube.');
     return trasVincular(s, await peticion(s, '/api/vincular', { codigo, tipo: 'escritorio', dispositivo: nombreEquipo() }));
   });
   ipcMain.handle('nube:elegirClub', async (_e, clubId) => {

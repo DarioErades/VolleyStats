@@ -30,9 +30,9 @@ test('reparto de colocación según la calidad de la recepción', () => {
 });
 
 test('reconoce el equipo por id, nombre o plantilla', () => {
-  const pc = [{ id: 1, nombre: 'CV Niza', jugadores: [1, 2, 3, 4, 5].map((d) => ({ dorsal: d, nombre: `Jugador ${d}` })) }];
+  const pc = [{ id: 1, nombre: 'CV Norte', jugadores: [1, 2, 3, 4, 5].map((d) => ({ dorsal: d, nombre: `Jugador ${d}` })) }];
   assert.equal(buscarEquipoCoincidente(pc, new Map([['u', 1]]), { uid: 'u', nombre: 'otro', roster: [] }).metodo, 'id');
-  assert.equal(buscarEquipoCoincidente(pc, new Map(), { nombre: 'cv  niza', roster: [] }).metodo, 'nombre');
+  assert.equal(buscarEquipoCoincidente(pc, new Map(), { nombre: 'cv  norte', roster: [] }).metodo, 'nombre');
   const porPlantilla = buscarEquipoCoincidente(pc, new Map(), { nombre: 'Senior', roster: [1, 2, 3, 4].map((d) => ({ dorsal: d, nombre: `jugador ${d}` })) });
   assert.equal(porPlantilla.metodo, 'plantilla');
   assert.equal(buscarEquipoCoincidente(pc, new Map(), { nombre: 'Distinto', roster: [{ dorsal: 1, nombre: 'Zzz' }] }), null);

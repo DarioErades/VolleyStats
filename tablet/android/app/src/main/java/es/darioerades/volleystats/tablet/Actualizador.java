@@ -60,6 +60,9 @@ final class Actualizador {
     }
 
     private static HttpURLConnection abrirConexion(String ruta, String metodo) throws IOException {
+        if (BuildConfig.OTA_URL == null || BuildConfig.OTA_URL.isEmpty()) {
+            throw new IOException("No hay servidor de actualizaciones configurado en esta compilación.");
+        }
         URL url = new URL(BuildConfig.OTA_URL + ruta);
         HttpURLConnection con = (HttpURLConnection) url.openConnection();
         con.setRequestMethod(metodo);

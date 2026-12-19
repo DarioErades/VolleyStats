@@ -86,12 +86,12 @@ La app comprueba e instala actualizaciones contra su propio servidor (`ota-serve
    El APK se genera en `android/app/build/outputs/apk/release/app-release.apk`.
 3. Sube el APK y la ficha de versión al servidor OTA:
    ```bash
-   curl -X PUT https://vps.darioerades.es/volleystats-tablet/api/app/apk \
+   curl -X PUT https://tu-servidor.com/volleystats-tablet/api/app/apk \
      -H "Authorization: Bearer $OTA_TOKEN" \
      -H "Content-Type: application/vnd.android.package-archive" \
      --data-binary @android/app/build/outputs/apk/release/app-release.apk
 
-   curl -X PUT https://vps.darioerades.es/volleystats-tablet/api/app/version \
+   curl -X PUT https://tu-servidor.com/volleystats-tablet/api/app/version \
      -H "Authorization: Bearer $OTA_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"versionCode": 4, "versionName": "1.3.1", "notas": "Novedades de la versión"}'
