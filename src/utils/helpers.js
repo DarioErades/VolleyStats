@@ -5,17 +5,20 @@ export function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
 
-    const icons = { success: '✓', error: '✗', info: 'ℹ' };
+    const icons = { success: '✓', error: '✗', info: 'ℹ', warning: '!' };
     const icon = document.createElement('span');
     icon.textContent = icons[type] || 'ℹ';
     toast.append(icon, document.createTextNode(` ${message}`));
 
     container.appendChild(toast);
 
-    setTimeout(() => {
+    const cerrar = () => {
         toast.style.animation = 'toastOut 0.3s ease forwards';
         setTimeout(() => toast.remove(), 300);
-    }, 3000);
+    };
+    toast.addEventListener('click', cerrar);
+    // los errores y avisos hay que poder leerlos con calma
+    setTimeout(cerrar, { error: 7000, warning: 5000 }[type] || 3000);
 }
 
 // Para cualquier dato que vaya a interpolarse en una plantilla HTML. Los textos
@@ -68,6 +71,16 @@ export function getYoutubeId(url) {
         if (match) return match[1];
     }
     return null;
+}
+
+// colores de ejes y leyendas de Chart.js según el tema activo
+export function coloresTemaGrafico() {
+    const estilos = getComputedStyle(document.documentElement);
+    return {
+        texto: estilos.getPropertyValue('--text-primary').trim(),
+        ejes: estilos.getPropertyValue('--text-secondary').trim(),
+        rejilla: estilos.getPropertyValue('--border').trim()
+    };
 }
 
 // generar colores para graficos

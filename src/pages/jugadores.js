@@ -29,7 +29,7 @@ function renderPage(container) {
         <div class="jugadores-page">
             <div class="page-header flex items-center justify-between">
                 <div>
-                    <h1 class="page-title">👥 Jugadores</h1>
+                    <h1 class="page-title">Jugadores</h1>
                     <p class="page-subtitle">Gestiona tu base de datos de jugadores</p>
                 </div>
                 <button class="btn btn-primary" id="btn-nuevo-jugador">➕ Nuevo Jugador</button>

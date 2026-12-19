@@ -3,6 +3,7 @@
 import beachImg from '../assets/beach-volleyball.jpg';
 import indoorImg from '../assets/indoor-volleyball.jpg';
 import logoImg from '../assets/logo.png';
+import { version } from '../../package.json';
 
 export function renderModeSelector(container, onModeSelected) {
     container.style.display = 'block';
@@ -22,7 +23,7 @@ export function renderModeSelector(container, onModeSelected) {
 
             <div class="mode-cards-container">
                 <!-- Card Voley Playa -->
-                <div class="mode-card" data-mode="playa" id="mode-card-playa">
+                <div class="mode-card" data-mode="playa" id="mode-card-playa" role="button" tabindex="0" aria-label="Entrar en Voley Playa">
                     <div class="mode-card-image-wrapper">
                         <img src="${beachImg}" alt="Voley Playa" class="mode-card-image" />
                     </div>
@@ -46,7 +47,7 @@ export function renderModeSelector(container, onModeSelected) {
                 </div>
 
                 <!-- Card Voley Pista -->
-                <div class="mode-card" data-mode="pista" id="mode-card-pista">
+                <div class="mode-card" data-mode="pista" id="mode-card-pista" role="button" tabindex="0" aria-label="Entrar en Voley Pista">
                     <div class="mode-card-image-wrapper">
                         <img src="${indoorImg}" alt="Voley Pista" class="mode-card-image" />
                     </div>
@@ -71,26 +72,32 @@ export function renderModeSelector(container, onModeSelected) {
             </div>
 
             <div class="mode-selector-footer">
-                <p>VolleyStats v1.2.1 — Desarrollado por Darío Erades</p>
+                <p>VolleyStats v${version} — Desarrollado por Darío Erades</p>
             </div>
         </div>
     `;
 
-    // eventos de click
+    // eventos de click y teclado
     container.querySelectorAll('.mode-card').forEach(card => {
-        card.addEventListener('click', () => {
+        const elegir = () => {
             const mode = card.dataset.mode;
-            
+
             // animación de salida
             const screen = container.querySelector('.mode-selector-screen');
             screen.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
             screen.style.opacity = '0';
             screen.style.transform = 'scale(1.02)';
-            
+
             setTimeout(() => {
                 container.style.display = 'none';
                 onModeSelected(mode);
             }, 400);
+        };
+        card.addEventListener('click', elegir);
+        card.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            elegir();
         });
     });
 }

@@ -6,6 +6,7 @@
 // o con espacio (mismo equipo). `p` / `*p` da el punto a un equipo sin acción concreta.
 // Si a un código le falta el resultado se deduce del siguiente (o del anterior) del rival:
 // recepción # o + → saque -, recepción - o / → saque +, recepción = → saque #, etc.
+// Sin subtipo se usa el de por defecto de esa acción (ajustes: { saque: 'j', ... }).
 import { SUBTIPOS_PISTA, RESULTADOS_POR_ACCION } from './constants-pista.js';
 import { resolverPunto } from './scoring-pista.js';
 
@@ -63,7 +64,23 @@ export function trocearCodigos(texto) {
   return { piezas, separadorFinal: pendiente };
 }
 
-export function parsearCodigo(texto) {
+// Momento del vídeo de un código: el punto medio entre su primer y su último carácter; si se
+// tardó más de 3 s en escribirlo (o se movió el vídeo hacia atrás), el final menos medio segundo.
+export function tiempoCodigo(inicio, fin) {
+  if (!Number.isFinite(fin)) return inicio;
+  const duracion = fin - inicio;
+  if (duracion >= 0 && duracion <= 3) return (inicio + fin) / 2;
+  return Math.max(0, fin - 0.5);
+}
+
+// Un jugador está fuera si no es de los seis en pista ni líbero. Sin alineación conocida no se comprueba.
+export function fueraDeCampo(dorsal, enCampo, liberos = []) {
+  const lista = (enCampo || []).map(Number).filter(Number.isFinite);
+  if (!lista.length || !Number(dorsal)) return false;
+  return !lista.includes(Number(dorsal)) && !(liberos || []).map(Number).includes(Number(dorsal));
+}
+
+export function parsearCodigo(texto, porDefecto = {}) {
   const punto = RE_PUNTO.exec(texto);
   if (punto) return { texto, valido: true, punto: punto[1] ? 'rival' : 'local', equipo: punto[1] ? 'rival' : 'local' };
   const m = RE_ACCION.exec(texto);
@@ -71,19 +88,21 @@ export function parsearCodigo(texto) {
   const [, asterisco, dorsal, letra, subKey, resultado] = m;
   const tipo = LETRA_TIPO[letra];
   // el subtipo vale en mayúscula o minúscula (24Sj = 24SJ)
-  const sub = subKey ? (subtipoDeTecla(tipo, subKey) || subtipoDeTecla(tipo, subKey.toLowerCase())) : null;
+  const sub = subKey
+    ? (subtipoDeTecla(tipo, subKey) || subtipoDeTecla(tipo, subKey.toLowerCase()))
+    : (porDefecto?.[tipo] && subtipoDeTecla(tipo, porDefecto[tipo])) || null;
   if (subKey && !sub) return { texto, valido: false, error: `«${subKey}» no es un subtipo de ${tipo}`, equipo: asterisco ? 'rival' : 'local' };
   if (resultado && !(RESULTADOS_POR_ACCION[tipo] || []).includes(resultado)) {
     return { texto, valido: false, error: `«${resultado}» no es un resultado válido para ${tipo}`, equipo: asterisco ? 'rival' : 'local' };
   }
   return {
     texto, valido: true, equipo: asterisco ? 'rival' : 'local', dorsal: Number(dorsal), letra, tipo,
-    subKey: sub?.key || '', subtipo: sub?.label || '', resultado: resultado || null
+    subKey: sub?.key || '', subtipo: sub?.label || '', subtipoDefecto: !subKey && !!sub, resultado: resultado || null
   };
 }
 
-export function parsearCodigos(texto) {
-  return trocearCodigos(texto).piezas.map((p) => ({ ...parsearCodigo(p.texto), separador: p.separador }));
+export function parsearCodigos(texto, porDefecto) {
+  return trocearCodigos(texto).piezas.map((p) => ({ ...parsearCodigo(p.texto, porDefecto), separador: p.separador }));
 }
 
 // Rellena los resultados que faltan mirando al código del otro equipo que va al lado.
@@ -119,8 +138,8 @@ export function ganadorCodigo(c) {
 }
 
 // Analiza un punto completo: códigos con resultado, quién lo gana y qué código lo cierra.
-export function analizarPunto(texto) {
-  const codigos = deducirResultados(parsearCodigos(texto));
+export function analizarPunto(texto, porDefecto) {
+  const codigos = deducirResultados(parsearCodigos(texto, porDefecto));
   const avisos = codigos.filter((c) => !c.valido).map((c) => `${c.texto}: ${c.error}`);
   let ganador = null;
   let cierre = -1;

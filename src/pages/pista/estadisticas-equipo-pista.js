@@ -9,7 +9,7 @@ let filtroRival = '';
 
 export function registerEstadisticasEquipoPista() {
     router.register('estadisticas-equipo-pista', async (container, params = {}) => {
-        container.innerHTML = '<p style="padding:24px;color:#94a3b8">Cargando estadísticas…</p>';
+        container.innerHTML = '<p style="padding:24px;color:var(--text-secondary)">Cargando estadísticas…</p>';
         try {
             datos = await window.apiPista.getDatosAnalisisEquipo(params.equipoId);
         } catch (e) {
@@ -31,7 +31,7 @@ const dorsalNombre = (jugadores, d) => {
 
 function barra(valor, color = 'var(--accent-primary)', max = 100) {
     const w = Math.max(0, Math.min(100, ((valor || 0) / max) * 100));
-    return `<div style="background:#0f172a;border-radius:4px;height:8px;min-width:80px;overflow:hidden"><div style="width:${w}%;height:100%;background:${color}"></div></div>`;
+    return `<div class="est-barra"><div style="width:${w}%;height:100%;background:${color}"></div></div>`;
 }
 
 // Cada tarjeta es un módulo que se puede elegir al exportar a PDF (data-pdf-sec).
@@ -40,41 +40,41 @@ const idSeccion = (titulo) => String(titulo).normalize('NFD').replace(/[^\w\s-]/
 function tarjeta(titulo, cuerpo, nota = '', { pdf = true } = {}) {
     return `<section class="card" ${pdf ? `data-pdf-sec="${idSeccion(titulo)}"` : 'data-no-pdf'} style="padding:20px;margin-bottom:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px">
         <h2 style="margin:0 0 ${nota ? '4px' : '14px'};font-size:1.1rem">${titulo}</h2>
-        ${nota ? `<p style="margin:0 0 14px;color:#94a3b8;font-size:0.85rem">${nota}</p>` : ''}
+        ${nota ? `<p style="margin:0 0 14px;color:var(--text-secondary);font-size:0.85rem">${nota}</p>` : ''}
         ${cuerpo}</section>`;
 }
 
 function tabla(cabeceras, filas, opciones = {}) {
     return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.88rem;text-align:${opciones.align || 'center'}">
-        <thead><tr style="border-bottom:2px solid var(--border);color:#94a3b8">${cabeceras.map((h, i) => `<th style="padding:8px 6px;${i === 0 ? 'text-align:left' : ''}">${h}</th>`).join('')}</tr></thead>
-        <tbody>${filas.map(fila => `<tr style="border-bottom:1px solid rgba(255,255,255,0.06)">${fila.map((c, i) => `<td style="padding:7px 6px;${i === 0 ? 'text-align:left;white-space:nowrap' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+        <thead><tr style="border-bottom:2px solid var(--border);color:var(--text-secondary)">${cabeceras.map((h, i) => `<th style="padding:8px 6px;${i === 0 ? 'text-align:left' : ''}">${h}</th>`).join('')}</tr></thead>
+        <tbody>${filas.map(fila => `<tr style="border-bottom:1px solid var(--border)">${fila.map((c, i) => `<td style="padding:7px 6px;${i === 0 ? 'text-align:left;white-space:nowrap' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div>`;
 }
 
 function kpi(etiqueta, valor, sub = '') {
-    return `<div style="background:#1a2332;border:1px solid #1e293b;border-radius:10px;padding:14px">
-        <div style="color:#94a3b8;font-size:0.75rem;text-transform:uppercase;letter-spacing:.05em">${etiqueta}</div>
-        <div style="font-size:1.6rem;font-weight:700;margin:4px 0">${valor}</div>
-        <div style="color:#64748b;font-size:0.78rem">${sub}</div></div>`;
+    return `<div class="est-kpi">
+        <div class="est-kpi-etiqueta">${etiqueta}</div>
+        <div class="est-kpi-valor">${valor}</div>
+        <div class="est-kpi-sub">${sub}</div></div>`;
 }
 
 function listaConteo(dic, color) {
     const total = Object.values(dic).reduce((a, b) => a + b, 0);
     const filas = Object.entries(dic).sort((a, b) => b[1] - a[1]);
-    if (!filas.length) return '<p style="color:#64748b">Sin datos.</p>';
+    if (!filas.length) return '<p style="color:var(--text-muted)">Sin datos.</p>';
     return filas.map(([k, v]) => `<div style="display:grid;grid-template-columns:170px 1fr 70px;gap:10px;align-items:center;margin-bottom:6px;font-size:0.88rem">
         <span>${escapeHtml(k)}</span>${barra(v, color, filas[0][1])}<span style="text-align:right">${v} · ${f0((v / total) * 100)}</span></div>`).join('');
 }
 
 function reparto(grupo, jugadores, titulo, nota) {
-    if (!grupo.total) return tarjeta(titulo, '<p style="color:#64748b">Sin datos suficientes (hace falta registrar recepciones y ataques en el mismo punto).</p>', nota);
+    if (!grupo.total) return tarjeta(titulo, '<p style="color:var(--text-muted)">Sin datos suficientes (hace falta registrar recepciones y ataques en el mismo punto).</p>', nota);
     const filas = grupo.jugadores.map(j => [
         dorsalNombre(jugadores, j.dorsal),
         `<div style="display:flex;align-items:center;gap:8px">${barra(j.reparto, '#38bdf8', Math.max(...grupo.jugadores.map(x => x.reparto)))}<b>${f0(j.reparto)}</b></div>`,
         j.total, j.puntos, j.err + j.bloq, f0(j.puntosPct), f0(j.ef)
     ]);
     return tarjeta(titulo, tabla(['Atacante', 'Reparto', 'Ataques', 'Puntos', 'Err+Blq', '% punto', 'Eficiencia'], filas) +
-        `<p style="color:#64748b;font-size:0.8rem;margin:8px 0 0">${grupo.total} ataques en total.</p>`, nota);
+        `<p style="color:var(--text-muted);font-size:0.8rem;margin:8px 0 0">${grupo.total} ataques en total.</p>`, nota);
 }
 
 function render(container) {
@@ -89,7 +89,7 @@ function render(container) {
     <div class="estadisticas-equipo page-enter" style="padding-bottom:40px">
         <div class="page-header" style="margin-bottom:20px;display:flex;align-items:center;gap:16px">
             <button class="btn btn-secondary btn-icon" id="btn-volver" title="Volver">←</button>
-            <div><h1 class="page-title">📈 ${escapeHtml(datos.equipo.nombre)} — estadísticas conjuntas</h1>
+            <div><h1 class="page-title">${escapeHtml(datos.equipo.nombre)} — estadísticas conjuntas</h1>
             <p class="page-subtitle">${incluidos.length} de ${datos.partidos.length} partidos incluidos</p></div>
             <button class="btn btn-primary" id="btn-pdf-equipo" style="margin-left:auto" ${incluidos.length ? '' : 'disabled'}>📄 Exportar PDF</button>
         </div>
@@ -108,7 +108,7 @@ function render(container) {
                 const x = r.partidos.find(y => y.id === p.id);
                 const info = (x || analizarEquipo([p], datos.jugadores).partidos[0]);
                 const color = info.victoria === true ? '#10b981' : info.victoria === false ? '#ef4444' : '#94a3b8';
-                return `<label style="display:flex;gap:8px;align-items:center;background:#1a2332;border-radius:6px;padding:7px 10px;cursor:pointer;${filtroRival && p.rival_nombre !== filtroRival ? 'opacity:.4' : ''}">
+                return `<label class="est-partido ${filtroRival && p.rival_nombre !== filtroRival ? 'atenuado' : ''}">
                     <input type="checkbox" class="chk-partido" data-id="${p.id}" ${seleccion.has(p.id) ? 'checked' : ''}>
                     <span style="flex:1">${formatDate(p.fecha)} · ${escapeHtml(p.rival_nombre)}</span>
                     <b style="color:${color}">${info.sets}</b></label>`;
@@ -138,16 +138,16 @@ function render(container) {
             ${tabla(['Rot.', 'Puntos', '% ganado', 'Dif.', 'Side-out', 'Break-point', 'Rec. +', 'Rec. error', 'Ataque ef.', 'Más colocada'], r.rotaciones.map(z => [
                 `<b style="${z.rot === r.rotacionPeor ? 'color:#ef4444' : z.rot === r.rotacionMejor ? 'color:#10b981' : ''}">R${z.rot}</b>`,
                 z.puntos, `<div style="display:flex;gap:6px;align-items:center">${barra(z.pct, z.rot === r.rotacionPeor ? '#ef4444' : '#38bdf8')}${f0(z.pct)}</div>`,
-                `${z.dif >= 0 ? '+' : ''}${z.dif}`, `${f0(z.soPct)} <small style="color:#64748b">(${z.so.ganados}/${z.so.total})</small>`,
-                `${f0(z.bpPct)} <small style="color:#64748b">(${z.bp.ganados}/${z.bp.total})</small>`,
+                `${z.dif >= 0 ? '+' : ''}${z.dif}`, `${f0(z.soPct)} <small style="color:var(--text-muted)">(${z.so.ganados}/${z.so.total})</small>`,
+                `${f0(z.bpPct)} <small style="color:var(--text-muted)">(${z.bp.ganados}/${z.bp.total})</small>`,
                 f0(z.recPos), f0(z.recErr), f0(z.ataqueEf),
                 z.colocacion.map(c => `#${c.dorsal} ${f0(c.reparto)}`).join(' · ') || '–'
             ]))}
-            <p style="color:#64748b;font-size:0.8rem;margin:10px 0 0">La rotación es la posición del colocador (R1…R6). «Más colocada» = a quién se la dan tras recepción positiva en esa rotación.</p>`)}
+            <p style="color:var(--text-muted);font-size:0.8rem;margin:10px 0 0">La rotación es la posición del colocador (R1…R6). «Más colocada» = a quién se la dan tras recepción positiva en esa rotación.</p>`)}
 
         ${tarjeta('👥 Jugadores — acumulado', tabla(
             ['Jugador', 'Part.', 'Sets', 'Voto', 'Pts jugados', 'Ganados', '% gan.', 'Anotados', 'Errores', 'Saldo', 'Anot./punto jug.'],
-            J.map(x => [dorsalNombre(datos.jugadores, x.dorsal) + (x.libero ? ' <small style="color:#64748b">(L)</small>' : ''),
+            J.map(x => [dorsalNombre(datos.jugadores, x.dorsal) + (x.libero ? ' <small style="color:var(--text-muted)">(L)</small>' : ''),
                 x.partidos, x.setsJugados || '–', f1(x.voto), x.tiempo.puntosJugados || '–', x.tiempo.puntosJugados ? x.tiempo.ganados : '–',
                 x.tiempo.puntosJugados ? f0(pct(x.tiempo.ganados, x.tiempo.puntosJugados)) : '–',
                 x.anotados, x.errores, `<b style="color:${x.saldo >= 0 ? '#10b981' : '#ef4444'}">${x.saldo >= 0 ? '+' : ''}${x.saldo}</b>`,
@@ -166,7 +166,7 @@ function render(container) {
                 x.recepcion.total || '–', x.recepcion.total ? f0(pct(x.recepcion.total, eq.recepcion.total)) : '–',
                 f0(pct(x.recepcion.perfecta, x.recepcion.total)), f0(pct(x.recepcion.positiva, x.recepcion.total)), f0(pct(x.recepcion.err, x.recepcion.total)),
                 x.saque.total || '–', x.saque.ace, x.saque.err,
-                x.sacando.total ? `${f0(pct(x.sacando.ganados, x.sacando.total))} <small style="color:#64748b">(${x.sacando.ganados}/${x.sacando.total})</small>` : '–'])))}
+                x.sacando.total ? `${f0(pct(x.sacando.ganados, x.sacando.total))} <small style="color:var(--text-muted)">(${x.sacando.ganados}/${x.sacando.total})</small>` : '–'])))}
 
         ${tarjeta('🛡️ Bloqueo y defensa por jugador', tabla(['Jugador', 'Bloqueos punto', 'Errores bloqueo', 'Defensas', '% positiva', 'Errores defensa'],
             J.filter(x => x.bloqueo.total || x.defensa.total).map(x => [dorsalNombre(datos.jugadores, x.dorsal), x.bloqueo.puntos, x.bloqueo.err, x.defensa.total, f0(pct(x.defensa.positiva, x.defensa.total)), x.defensa.err])))}
@@ -209,10 +209,9 @@ function render(container) {
 
 // El PDF se pinta en una ventana aparte sin los estilos de la app: se pasan los colores oscuros a claros.
 const COLORES_PDF = [
-    [/var\(--accent-color\)/g, '#2563eb'], [/var\(--[a-zA-Z-]+\)/g, '#d1d5db'],
-    [/background:\s*#1a2332/g, 'background:#f3f4f6'], [/background:\s*#0f172a/g, 'background:#e5e7eb'],
-    [/background:\s*rgba\(255,\s*255,\s*255,\s*0\.03\)/g, 'background:#fff'],
-    [/#1e293b/g, '#e5e7eb'], [/rgba\(255,\s*255,\s*255,\s*0\.06\)/g, '#e5e7eb']
+    [/var\(--accent-primary\)/g, '#2563eb'], [/var\(--text-secondary\)/g, '#475569'], [/var\(--text-muted\)/g, '#64748b'],
+    [/var\(--[a-zA-Z-]+\)/g, '#d1d5db'],
+    [/background:\s*rgba\(255,\s*255,\s*255,\s*0\.03\)/g, 'background:#fff']
 ];
 
 async function exportarPdf(container) {
@@ -233,6 +232,11 @@ async function exportarPdf(container) {
         section { break-inside: avoid; page-break-inside: avoid; }
         table { font-size: 11px !important; } small { color: #64748b !important; }
         div[style*="overflow-x"] { overflow: visible !important; }
+        .est-kpi { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; }
+        .est-kpi-etiqueta { color: #475569; font-size: 10px; text-transform: uppercase; }
+        .est-kpi-valor { font-size: 18px; font-weight: 700; margin: 2px 0; }
+        .est-kpi-sub { color: #64748b; font-size: 10px; }
+        .est-barra { background: #e5e7eb; border-radius: 4px; height: 8px; min-width: 80px; overflow: hidden; }
     </style></head><body>${html}</body></html>`;
     try {
         const ok = await window.api.generatePDF(documento, raiz.scrollHeight + 100, { landscape: true });

@@ -10,11 +10,17 @@ import './styles/report.css';
 import './styles/mode-selector.css';
 import './styles/scouting-pista.css';
 import './styles/tema-nuevo.css';
+import './styles/componentes.css';
 
 import { router } from './router.js';
 import { renderModeSelector } from './pages/mode-selector.js';
-import { initTheme, setActiveThemeMode } from './utils/theme.js';
+import { initTheme, setActiveThemeMode, getPrefs, savePrefs } from './utils/theme.js';
 import { actionForKey } from './utils/keybindings.js';
+import { showToast } from './utils/helpers.js';
+import { icono } from './utils/iconos.js';
+import { version } from '../package.json';
+
+window.showToast = showToast;
 
 // Los diálogos nativos de Electron en Windows dejan la ventana sin foco de teclado:
 // tras cerrarlos se lo devolvemos para poder seguir escribiendo en los formularios.
@@ -33,6 +39,14 @@ initTheme();
 // estado global del modo actual
 let currentMode = null;
 
+const enlaceNav = (pagina, nombreIcono, etiqueta) => `<li><a href="#" data-page="${pagina}" class="nav-link" title="${etiqueta}"><span class="nav-icon">${icono(nombreIcono, 18)}</span> <span class="nav-label">${etiqueta}</span></a></li>`;
+
+document.getElementById('version-app').textContent = `v${version}`;
+document.getElementById('btn-toggle-sidebar').innerHTML = icono('menu', 18);
+document.getElementById('btn-cambiar-modo').insertAdjacentHTML('afterbegin', icono('volver', 15));
+document.querySelector('#settings-link .nav-icon').innerHTML = icono('ajustes', 18);
+document.getElementById('sidebar').classList.toggle('collapsed', Boolean(getPrefs().sidebarColapsada));
+
 // ---- MODO PLAYA (código actual) ----
 
 async function initPlayaMode() {
@@ -41,11 +55,9 @@ async function initPlayaMode() {
 
     // sidebar de playa
     const sidebarNav = document.getElementById('sidebar-nav-items');
-    sidebarNav.innerHTML = `
-        <li><a href="#" data-page="dashboard" class="nav-link active"><span class="nav-icon">📊</span> <span class="nav-label">Dashboard</span></a></li>
-        <li><a href="#" data-page="nuevo-partido" class="nav-link"><span class="nav-icon">➕</span> <span class="nav-label">Nuevo Partido</span></a></li>
-        <li><a href="#" data-page="jugadores" class="nav-link"><span class="nav-icon">👥</span> <span class="nav-label">Jugadores</span></a></li>
-    `;
+    sidebarNav.innerHTML = enlaceNav('dashboard', 'panel', 'Partidos')
+        + enlaceNav('nuevo-partido', 'mas', 'Nuevo Partido')
+        + enlaceNav('jugadores', 'jugadores', 'Jugadores');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes';
 
@@ -59,7 +71,6 @@ async function initPlayaMode() {
         import('./pages/ajustes.js').then(m => m.registerAjustes())
     ]);
 
-    setupSidebarNavigation();
     router.navigate('dashboard');
 }
 
@@ -71,11 +82,9 @@ async function initPistaMode() {
 
     // sidebar de pista
     const sidebarNav = document.getElementById('sidebar-nav-items');
-    sidebarNav.innerHTML = `
-        <li><a href="#" data-page="dashboard-pista" class="nav-link active"><span class="nav-icon">📊</span> <span class="nav-label">Dashboard</span></a></li>
-        <li><a href="#" data-page="nuevo-partido-pista" class="nav-link"><span class="nav-icon">➕</span> <span class="nav-label">Nuevo Partido</span></a></li>
-        <li><a href="#" data-page="equipos-pista" class="nav-link"><span class="nav-icon">🏐</span> <span class="nav-label">Equipos</span></a></li>
-    `;
+    sidebarNav.innerHTML = enlaceNav('dashboard-pista', 'panel', 'Partidos')
+        + enlaceNav('nuevo-partido-pista', 'mas', 'Nuevo Partido')
+        + enlaceNav('equipos-pista', 'equipos', 'Equipos');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes-pista';
 
@@ -90,21 +99,18 @@ async function initPistaMode() {
         import('./pages/pista/estadisticas-equipo-pista.js').then(m => m.registerEstadisticasEquipoPista())
     ]);
 
-    setupSidebarNavigation();
     router.navigate('dashboard-pista');
 }
 
 // ---- NAVEGACIÓN COMÚN ----
 
-function setupSidebarNavigation() {
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            const page = link.dataset.page;
-            if (page) router.navigate(page);
-        });
-    });
-}
+// delegado en la barra: sobrevive a los cambios de modalidad sin duplicar navegaciones
+document.getElementById('sidebar').addEventListener('click', (e) => {
+    const link = e.target.closest('.nav-link');
+    if (!link) return;
+    e.preventDefault();
+    if (link.dataset.page) router.navigate(link.dataset.page);
+});
 
 // ---- FLUJO DE INICIO ----
 
@@ -138,10 +144,15 @@ document.getElementById('btn-cambiar-modo')?.addEventListener('click', () => {
 
 // toggle menu lateral
 document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
-    document.getElementById('sidebar').classList.toggle('collapsed');
+    savePrefs({ sidebarColapsada: document.getElementById('sidebar').classList.toggle('collapsed') });
 });
 
 document.addEventListener('keydown', (event) => {
+    // Escape equivale a pulsar fuera del diálogo; en scouting cada modal gestiona sus teclas
+    if (event.key === 'Escape' && !router.getCurrentPage()?.startsWith('scouting')) {
+        const abierto = [...document.querySelectorAll('.modal-overlay')].filter(m => m.style.display !== 'none').pop();
+        if (abierto) { abierto.click(); return; }
+    }
     const target = event.target;
     if (!currentMode || (target instanceof Element && (target.matches('input, textarea, select') || target.isContentEditable))) return;
     if (actionForKey(currentMode, event.key)?.action !== 'openSettings') return;

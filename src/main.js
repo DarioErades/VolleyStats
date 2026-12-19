@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { initDatabase, initDatabasePista } from './database.js';
 import './ipc-handlers.js';
 import './ipc-handlers-pista.js';
+import { iniciarNube, sincronizarAlSalir } from './nube.js';
 // pa manejar shortcuts en Windows al instalar/desinstalar
 if (started) {
   app.quit();
@@ -18,6 +19,21 @@ app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 
 // Forzamos un User-Agent de Chrome estándar de Linux para que YouTube no detecte "Electron" y bloquee el reproductor
 app.userAgentFallback = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+
+const PUERTO_APP = 47831;
+
+// una sola instancia: una segunda no encontraría libre el puerto fijo y perdería las preferencias
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
 
 const createWindow = () => {
   const mainWindow = new BrowserWindow({
@@ -76,10 +92,11 @@ const createWindow = () => {
         res.end(data);
       });
     });
-    server.listen(0, '127.0.0.1', () => {
-      const port = server.address().port;
-      mainWindow.loadURL(`http://localhost:${port}/`);
-    });
+    // Puerto fijo: localStorage (preferencias y diseño de ventanas) va ligado al origen con su puerto,
+    // y con uno aleatorio cada arranque empezaba con todo por defecto. Si está ocupado, se usa uno libre.
+    const cargar = () => mainWindow.loadURL(`http://localhost:${server.address().port}/`);
+    server.once('error', () => server.listen(0, '127.0.0.1', cargar));
+    server.listen(PUERTO_APP, '127.0.0.1', cargar);
   }
 
 };
@@ -157,6 +174,7 @@ app.whenReady().then(async () => {
 
   await initDatabase();
   await initDatabasePista();
+  iniciarNube();
   createWindow();
 
   app.on('activate', () => {
@@ -164,6 +182,15 @@ app.whenReady().then(async () => {
       createWindow();
     }
   });
+});
+
+// Antes de salir se suben a la nube los últimos cambios (como mucho unos segundos).
+let subidaFinalHecha = false;
+app.on('before-quit', (e) => {
+  if (subidaFinalHecha) return;
+  subidaFinalHecha = true;
+  e.preventDefault();
+  sincronizarAlSalir().finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

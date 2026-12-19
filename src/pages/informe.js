@@ -1,7 +1,7 @@
 // pagina del informe con graficos
 
 import { router } from '../router.js';
-import { showToast, formatDate, formatTimestamp, escapeHtml, getChartColors, getChartColorsAlpha } from '../utils/helpers.js';
+import { showToast, formatDate, formatTimestamp, escapeHtml, getChartColors, getChartColorsAlpha, coloresTemaGrafico } from '../utils/helpers.js';
 import { calcularStats, detectarPatrones } from '../utils/stats-calculator.js';
 import { generateCustomPdfHtml } from '../utils/pdf-generator.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../utils/pdf-secciones.js';
@@ -79,7 +79,7 @@ export function registerInforme() {
                     <!-- cabecera del informe -->
                     <div class="report-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
                         <div>
-                            <h1 class="report-title">📊 Informe de Scouting</h1>
+                            <h1 class="report-title">Informe de scouting</h1>
                             <div class="report-meta">
                                 <p><strong>${escapeHtml(j1Nombre)}</strong> / <strong>${escapeHtml(j2Nombre)}</strong></p>
                                 <p>${escapeHtml(partido.torneo || 'Sin torneo')} · ${escapeHtml(partido.fase || '-')} · ${formatDate(partido.fecha)}</p>
@@ -416,7 +416,7 @@ export function registerInforme() {
 
                     <div class="report-section" id="section-highlights" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>
                         <h2 class="report-section-title">🎬 Generador de Vídeos</h2>
-                        <div class="report-grid" style="background: #1a2332; padding: 20px; border-radius: 12px; border: 1px solid #1e293b;">
+                        <div class="report-grid marcador-set">
                             <div style="flex: 1; min-width: 200px;">
                                 <label style="display: block; color: #94a3b8; font-size: 13px; margin-bottom: 8px;">Jugador</label>
                                 <select id="hl-jugador" class="form-input">
@@ -778,7 +778,7 @@ function renderProgresionPuntos(acciones) {
         }).join('');
 
         return `
-            <div style="background: #1a2332; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+            <div class="marcador-set">
                 <div style="font-size: 14px; font-weight: 700; color: #f59e0b; margin-bottom: 12px;">Set ${s} — Final: ${nosScore}-${rivScore}</div>
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; overflow-x: auto;">
                     <span style="min-width: 36px; font-size: 11px; font-weight: 600; color: #10b981;">NOS</span>
@@ -1137,7 +1137,7 @@ function renderDoughnutChart(canvasId, golpesData) {
                 legend: {
                     position: 'right',
                     labels: {
-                        color: '#94a3b8',
+                        color: coloresTemaGrafico().ejes,
                         font: { family: "'Inter', sans-serif", size: 11 },
                         padding: 12
                     }
@@ -1181,26 +1181,27 @@ function getAtaquesData(distribucion) {
 }
 
 function getChartOptions(yLabel, maxY = null) {
+    const tema = coloresTemaGrafico();
     const options = {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
             legend: {
                 labels: {
-                    color: '#94a3b8',
+                    color: tema.ejes,
                     font: { family: "'Inter', sans-serif", size: 12 }
                 }
             }
         },
         scales: {
             x: {
-                ticks: { color: '#64748b', font: { family: "'Inter', sans-serif", size: 11 } },
-                grid: { color: 'rgba(255,255,255,0.05)' }
+                ticks: { color: tema.ejes, font: { family: "'Inter', sans-serif", size: 11 } },
+                grid: { color: tema.rejilla }
             },
             y: {
-                ticks: { color: '#64748b', font: { family: "'Inter', sans-serif", size: 11 } },
-                grid: { color: 'rgba(255,255,255,0.05)' },
-                title: { display: true, text: yLabel, color: '#64748b' }
+                ticks: { color: tema.ejes, font: { family: "'Inter', sans-serif", size: 11 } },
+                grid: { color: tema.rejilla },
+                title: { display: true, text: yLabel, color: tema.ejes }
             }
         }
     };

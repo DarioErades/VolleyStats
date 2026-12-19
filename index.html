@@ -23,17 +23,17 @@
                     <img class="logo-icon" src="/src/assets/logo.png" alt="" width="28" height="28">
                     <span class="logo-text">VolleyStats</span>
                 </div>
-                <button id="btn-toggle-sidebar" title="Ocultar/Mostrar menú" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:24px; padding: 0 4px; line-height: 1;">≡</button>
+                <button id="btn-toggle-sidebar" class="btn-toggle-sidebar" title="Ocultar/Mostrar menú" aria-label="Ocultar o mostrar el menú"></button>
             </div>
             <ul class="sidebar-nav" id="sidebar-nav-items">
                 <!-- se rellena dinámicamente según el modo -->
             </ul>
             <div class="sidebar-footer">
-                <button id="btn-cambiar-modo" class="btn-back-to-selector">
-                    <span>←</span> <span class="nav-label">Cambiar Modalidad</span>
+                <button id="btn-cambiar-modo" class="btn-back-to-selector" title="Cambiar modalidad">
+                    <span class="nav-label">Cambiar Modalidad</span>
                 </button>
-                <a href="#" id="settings-link" data-page="ajustes" class="nav-link"><span class="nav-icon">⚙️</span> <span class="nav-label">Ajustes</span></a>
-                <p class="version">v1.2.1</p>
+                <a href="#" id="settings-link" data-page="ajustes" class="nav-link" title="Ajustes"><span class="nav-icon"></span> <span class="nav-label">Ajustes</span></a>
+                <p class="version" id="version-app"></p>
             </div>
         </nav>
         <main id="content" class="content">

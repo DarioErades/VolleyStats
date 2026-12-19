@@ -120,3 +120,15 @@ contextBridge.exposeInMainWorld('apiPista', {
   // csv
   exportAccionesPistaCSV: (partidoId) => ipcRenderer.invoke('pista:acciones:exportCSV', partidoId),
 });
+
+contextBridge.exposeInMainWorld('apiNube', {
+  estado: () => ipcRenderer.invoke('nube:estado'),
+  login: (datos) => ipcRenderer.invoke('nube:login', datos),
+  vincular: (datos) => ipcRenderer.invoke('nube:vincular', datos),
+  elegirClub: (clubId) => ipcRenderer.invoke('nube:elegirClub', clubId),
+  sincronizar: () => ipcRenderer.invoke('nube:sincronizar'),
+  setAuto: (auto) => ipcRenderer.invoke('nube:auto', auto),
+  desvincular: () => ipcRenderer.invoke('nube:desvincular'),
+  onEstado: (cb) => { ipcRenderer.removeAllListeners('nube:estado'); ipcRenderer.on('nube:estado', (_e, s) => cb(s)); },
+  onCambios: (cb) => { ipcRenderer.removeAllListeners('nube:cambios'); ipcRenderer.on('nube:cambios', (_e, r) => cb(r)); }
+});

@@ -1,5 +1,5 @@
 import { router } from '../../router.js';
-import { showToast, formatDate, formatTimestamp, escapeHtml } from '../../utils/helpers.js';
+import { showToast, formatDate, formatTimestamp, escapeHtml, coloresTemaGrafico } from '../../utils/helpers.js';
 import { TIPOS_ACCION_PISTA, RESULTADOS_PISTA } from '../../utils/constants-pista.js';
 import { calcularStatsPista, calcularTiempoJugadoPista, detectarPatronesPista } from '../../utils/stats-calculator-pista.js';
 import { validarDatosPista } from '../../utils/data-validation-pista.js';
@@ -48,9 +48,9 @@ function renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival) {
                 : `<span style="display:inline-block; width:26px; height:26px; margin:1px;"></span>`;
         };
         return `
-            <div style="background: #1a2332; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+            <div class="marcador-set">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 12px;">
-                    <span style="font-size: 14px; font-weight: 700; color: #f59e0b;">Set ${s} — Final: ${ultimo.local}-${ultimo.rival}</span>
+                    <span class="marcador-set-titulo">Set ${s} — Final: ${ultimo.local}-${ultimo.rival}</span>
                     <span class="report-stat-sublabel">Racha máx. ${escapeHtml(nombreLocal)}: <strong>${resumen.rachaLocal}</strong> · ${escapeHtml(nombreRival)}: <strong>${resumen.rachaRival}</strong></span>
                     <span class="report-stat-sublabel">Mayor ventaja: <strong>+${resumen.ventajaLocal}</strong> / <strong>-${resumen.ventajaRival}</strong></span>
                 </div>
@@ -200,14 +200,14 @@ export function registerInformePista() {
             <div class="report-container page-enter">
                 <div class="report-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
                     <div>
-                        <h1 class="report-title">📊 Informe de Partido</h1>
+                        <h1 class="report-title">Informe de partido</h1>
                         <div class="report-meta">
                             <p><strong>${escapeHtml(nombreLocal)}</strong> vs <strong>${escapeHtml(nombreRival)}</strong></p>
                             <p>${escapeHtml(partido.torneo || 'Amistoso')} · ${escapeHtml(partido.fase || '-')} · ${formatDate(partido.fecha)}</p>
                             <p>Resultado: <strong class="text-accent">${resultadoGlobal} ${scoreDetails}</strong></p>
                         </div>
                     </div>
-                    <div style="display: flex; gap: 8px;">
+                    <div class="report-acciones">
                         <button class="btn btn-secondary" id="btn-back">← Volver</button>
                         ${esComplejo ? `<button class="btn btn-secondary" id="btn-cambiar-equipo-informe" title="Ver el informe del otro equipo">🔁 Ver ${escapeHtml(partido.rival_nombre || (verRival ? 'Local' : 'Rival'))}</button>` : ''}
                         <button class="btn btn-secondary" id="btn-export-csv">📥 CSV</button>
@@ -231,7 +231,7 @@ export function registerInformePista() {
                         <div class="report-stat-card"><div class="report-stat-label">Break Point</div><div class="report-stat-value">${advancedStats.breakPoint.ratio}</div><div class="report-stat-sublabel">${advancedStats.breakPoint.puntos}/${advancedStats.breakPoint.saques} puntos</div></div>
                         <div class="report-stat-card" style="border-color:${calidadDatos.isValid ? '#10b981' : '#ef4444'};"><div class="report-stat-label">Calidad del dato</div><div class="report-stat-value" style="color:${calidadDatos.isValid ? '#10b981' : '#ef4444'};">${calidadDatos.isValid ? 'OK' : 'REVISAR'}</div><div class="report-stat-sublabel">${calidadDatos.errors} errores · ${calidadDatos.warnings} avisos</div></div>
                     </div>
-                    ${calidadDatos.issues.length ? `<div data-pdf-sec="calidad" data-pdf-label="Avisos de calidad del dato" style="padding:14px; border-radius:10px; border:1px solid ${calidadDatos.isValid ? '#f59e0b' : '#ef4444'}; background:${calidadDatos.isValid ? 'rgba(245,158,11,.08)' : 'rgba(239,68,68,.08)'}; margin-bottom:18px;"><strong>${calidadDatos.isValid ? 'Avisos de calidad' : 'Datos que requieren revisión'}</strong><ul style="list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px;">${calidadDatos.issues.map(issue => `<li style="display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--text-secondary);"><span>${escapeHtml(issue.text)}</span><button class="btn btn-sm btn-secondary btn-ignorar-calidad" data-key="${issue.key}" title="Ignorar esta incidencia; no volverá a contar en la calidad del dato">🚫 Ignorar</button></li>`).join('')}</ul></div>` : ''}
+                    ${calidadDatos.issues.length ? `<div data-pdf-sec="calidad" data-pdf-label="Avisos de calidad del dato" style="padding:14px; border-radius:10px; border:1px solid ${calidadDatos.isValid ? '#f59e0b' : '#ef4444'}; background:${calidadDatos.isValid ? 'rgba(245,158,11,.08)' : 'rgba(239,68,68,.08)'}; margin-bottom:18px;"><strong>${calidadDatos.isValid ? 'Avisos de calidad' : 'Datos que requieren revisión'}</strong><ul style="list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px;">${calidadDatos.issues.map((issue, i) => `<li class="${i >= 5 ? 'calidad-oculta' : ''}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--text-secondary);"><span>${escapeHtml(issue.text)}</span><button class="btn btn-sm btn-secondary btn-ignorar-calidad" data-key="${issue.key}" title="Ignorar esta incidencia; no volverá a contar en la calidad del dato">🚫 Ignorar</button></li>`).join('')}</ul>${calidadDatos.issues.length > 5 ? `<button class="btn btn-sm btn-secondary calidad-mas" id="btn-calidad-mas">Ver ${calidadDatos.issues.length - 5} más</button>` : ''}</div>` : ''}
                     <div data-pdf-sec="jugadores">
                     <h2 class="report-section-title">Estadísticas de Jugadores</h2>
                     <div style="overflow-x: auto; margin-bottom: 24px;">
@@ -280,7 +280,7 @@ export function registerInformePista() {
                                 ${jugadoresConStats.map((j, i) => `
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); ${i % 2 !== 0 ? 'background: rgba(255,255,255,0.02);' : ''}">
                                         <td style="padding: 6px;"><strong>${j.dorsal}</strong></td>
-                                        <td style="text-align: left;">${j.nombre}</td>
+                                        <td style="text-align: left;">${escapeHtml(j.nombre)}</td>
                                         <td>${Array.isArray(j.stats.setsJugados) ? j.stats.setsJugados.length : getStat(j.stats, 'setsJugados', '-')}</td>
                                         <td><strong>${getStat(j.stats, 'voto', '6.0')}</strong></td>
                                         <td>${getStat(j.stats, 'fasePunto', 0)}</td>
@@ -455,7 +455,8 @@ export function registerInformePista() {
             const ctxPuntos = document.getElementById('chart-puntos-set').getContext('2d');
 
             const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim() || '#f59e0b';
-            
+            const tema = coloresTemaGrafico();
+
             // Datos reales; nunca mostramos valores de ejemplo en un informe.
             const atqStats = stats.totalEquipo?.ataque || { total: 0, puntos: 0, errores: 0, bloqueados: 0 };
             const atqData = {
@@ -473,7 +474,7 @@ export function registerInformePista() {
                         borderWidth: 0
                     }]
                 },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#e5e7eb' } }, title: { display: true, text: 'Distribución de Ataques', color: '#e5e7eb' } } }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: tema.texto } }, title: { display: true, text: 'Distribución de Ataques', color: tema.texto } } }
             }));
 
             // Recep quality
@@ -494,7 +495,7 @@ export function registerInformePista() {
                         borderWidth: 0
                     }]
                 },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#e5e7eb' } }, title: { display: true, text: 'Calidad de Recepción', color: '#e5e7eb' } } }
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: tema.texto } }, title: { display: true, text: 'Calidad de Recepción', color: tema.texto } } }
             }));
 
             // Línea de puntos: cada punto se coloca en orden cronológico y los
@@ -516,11 +517,16 @@ export function registerInformePista() {
                         { label: 'Tiempo muerto', data: timeoutData, borderColor: '#ef4444', backgroundColor: '#ef4444', showLine: false, pointRadius: 7, pointHoverRadius: 9, pointStyle: 'rectRot' }
                     ]
                 },
-                options: { responsive: true, maintainAspectRatio: false, spanGaps: true, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9ca3af', stepSize: 1 } }, x: { grid: { display: false }, ticks: { color: '#9ca3af', maxRotation: 0, autoSkip: true } } }, plugins: { legend: { labels: { color: '#e5e7eb' } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y ?? ''}` } } } }
+                options: { responsive: true, maintainAspectRatio: false, spanGaps: true, scales: { y: { beginAtZero: true, grid: { color: tema.rejilla }, ticks: { color: tema.ejes, stepSize: 1 } }, x: { grid: { display: false }, ticks: { color: tema.ejes, maxRotation: 0, autoSkip: true } } }, plugins: { legend: { labels: { color: tema.texto } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y ?? ''}` } } } }
             }));
         }
 
         // Bind events
+        container.querySelector('#btn-calidad-mas')?.addEventListener('click', (e) => {
+            container.querySelectorAll('.calidad-oculta').forEach(li => li.classList.remove('calidad-oculta'));
+            e.currentTarget.remove();
+        });
+
         container.querySelectorAll('.btn-ignorar-calidad').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const key = btn.dataset.key;

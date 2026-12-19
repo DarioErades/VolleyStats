@@ -44,12 +44,22 @@ export function getFfmpegPath() {
 }
 
 // ffprobe no viene con la app, así que se lee la lista de pistas que imprime ffmpeg.
-export function tieneAudio(videoPath) {
+function leerPistas(videoPath) {
   return new Promise(resolve => {
     const proceso = spawn(getFfmpegPath(), ['-hide_banner', '-i', videoPath]);
     let salida = '';
     proceso.stderr.on('data', chunk => { salida += chunk.toString(); });
-    proceso.on('close', () => resolve(/Stream #\d+:\d+.*: Audio:/.test(salida)));
-    proceso.on('error', () => resolve(false));
+    proceso.on('close', () => resolve(salida));
+    proceso.on('error', () => resolve(''));
   });
+}
+
+export async function tieneAudio(videoPath) {
+  return /Stream #\d+:\d+.*: Audio:/.test(await leerPistas(videoPath));
+}
+
+export async function infoVideo(videoPath) {
+  const salida = await leerPistas(videoPath);
+  const tam = salida.match(/Stream #\d+:\d+.*: Video:.*?\b(\d{2,5})x(\d{2,5})\b/);
+  return { audio: /Stream #\d+:\d+.*: Audio:/.test(salida), alto: tam ? parseInt(tam[2], 10) : null };
 }

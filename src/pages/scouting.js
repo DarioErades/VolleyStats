@@ -1,7 +1,7 @@
 // pantalla de scouting en vivo - la mas importante de la app
 
 import { router } from '../router.js';
-import { showToast, formatTimestamp, getYoutubeId } from '../utils/helpers.js';
+import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../utils/helpers.js';
 import { TIPOS_ACCION, SUBTIPOS, RESULTADOS, COMPLEJOS, SHORTCUTS } from '../utils/constants.js';
 import { calcularStats } from '../utils/stats-calculator.js';
 import { getPrefs } from '../utils/theme.js';
@@ -112,7 +112,7 @@ function renderScoutingUI(container) {
                 <div class="match-info">
                     <div>
                         <div class="match-info-label">Torneo</div>
-                        <div class="match-info-value">${partido.torneo || 'Sin torneo'}</div>
+                        <div class="match-info-value">${escapeHtml(partido.torneo || 'Sin torneo')}</div>
                     </div>
                     <div>
                         <div class="match-info-label">Fase</div>
@@ -165,13 +165,13 @@ function renderScoutingUI(container) {
                     <div class="form-label">Jugador</div>
                     <div class="player-selector">
                         <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador1_nombre ? 'active' : ''}"
-                                data-player="${partido.jugador1_nombre}" id="player-btn-1">
-                            ${partido.jugador1_nombre}
+                                data-player="${escapeHtml(partido.jugador1_nombre)}" id="player-btn-1">
+                            ${escapeHtml(partido.jugador1_nombre)}
                             <span class="player-shortcut">Tecla: 1</span>
                         </button>
                         <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador2_nombre ? 'active' : ''}"
-                                data-player="${partido.jugador2_nombre}" id="player-btn-2">
-                            ${partido.jugador2_nombre}
+                                data-player="${escapeHtml(partido.jugador2_nombre)}" id="player-btn-2">
+                            ${escapeHtml(partido.jugador2_nombre)}
                             <span class="player-shortcut">Tecla: 2</span>
                         </button>
                     </div>
@@ -284,8 +284,8 @@ function renderScoutingUI(container) {
                                 <label class="form-label">Jugador</label>
                                 <select id="vid-jugador" class="form-input">
                                     <option value="">Ambos Jugadores</option>
-                                    <option value="${partido.jugador1_nombre}">${partido.jugador1_nombre}</option>
-                                    <option value="${partido.jugador2_nombre}">${partido.jugador2_nombre}</option>
+                                    <option value="${escapeHtml(partido.jugador1_nombre)}">${escapeHtml(partido.jugador1_nombre)}</option>
+                                    <option value="${escapeHtml(partido.jugador2_nombre)}">${escapeHtml(partido.jugador2_nombre)}</option>
                                 </select>
                             </div>
                             <div style="flex: 1;">
@@ -373,8 +373,8 @@ function renderScoutingUI(container) {
                     <div>
                         <label class="form-label">Jugador</label>
                         <select id="edit-jugador" class="form-input">
-                            <option value="${partido.jugador1_nombre}">${partido.jugador1_nombre}</option>
-                            <option value="${partido.jugador2_nombre}">${partido.jugador2_nombre}</option>
+                            <option value="${escapeHtml(partido.jugador1_nombre)}">${escapeHtml(partido.jugador1_nombre)}</option>
+                            <option value="${escapeHtml(partido.jugador2_nombre)}">${escapeHtml(partido.jugador2_nombre)}</option>
                         </select>
                     </div>
                     <div>
@@ -2023,22 +2023,22 @@ function renderLiveStats() {
     return `
         <div class="live-stat-card">
             <div class="live-stat-value text-accent" style="font-size: 20px;">${j1.sideOutFirstPct}% <span style="font-size: 14px; opacity: 0.7;">(${j1.fbsoPuntos}/${j1.totalK1})</span></div>
-            <div class="live-stat-label">FBSO ${partido.jugador1_nombre}</div>
+            <div class="live-stat-label">FBSO ${escapeHtml(partido.jugador1_nombre)}</div>
             <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos con 1 ataque / recepciones</div>
         </div>
         <div class="live-stat-card">
             <div class="live-stat-value text-accent" style="font-size: 20px;">${j2.sideOutFirstPct}% <span style="font-size: 14px; opacity: 0.7;">(${j2.fbsoPuntos}/${j2.totalK1})</span></div>
-            <div class="live-stat-label">FBSO ${partido.jugador2_nombre}</div>
+            <div class="live-stat-label">FBSO ${escapeHtml(partido.jugador2_nombre)}</div>
             <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos con 1 ataque / recepciones</div>
         </div>
         <div class="live-stat-card">
             <div class="live-stat-value" style="font-size: 20px;">${j1.totalK1 > 0 ? Math.round((j1.puntosK1 / j1.totalK1) * 100) : 0}% <span style="font-size: 14px; opacity: 0.7;">(${j1.puntosK1}/${j1.totalK1})</span></div>
-            <div class="live-stat-label">K1 General ${partido.jugador1_nombre}</div>
+            <div class="live-stat-label">K1 General ${escapeHtml(partido.jugador1_nombre)}</div>
             <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos ganados / recepciones</div>
         </div>
         <div class="live-stat-card">
             <div class="live-stat-value" style="font-size: 20px;">${j2.totalK1 > 0 ? Math.round((j2.puntosK1 / j2.totalK1) * 100) : 0}% <span style="font-size: 14px; opacity: 0.7;">(${j2.puntosK1}/${j2.totalK1})</span></div>
-            <div class="live-stat-label">K1 General ${partido.jugador2_nombre}</div>
+            <div class="live-stat-label">K1 General ${escapeHtml(partido.jugador2_nombre)}</div>
             <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos ganados / recepciones</div>
         </div>
         <div class="live-stat-card">

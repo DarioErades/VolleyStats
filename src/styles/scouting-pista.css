@@ -855,7 +855,7 @@ body.modo-toma #content { padding: 6px !important; }
 body.modo-toma .scouting-layout,
 [data-ui="nuevo"] body.modo-toma .scouting-layout,
 body.modo-toma[data-ui="nuevo"] .scouting-layout {
-    height: calc(100vh - 12px);
+    height: calc(100vh / var(--ui-zoom, 1) - 12px);
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
 }

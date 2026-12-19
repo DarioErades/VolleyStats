@@ -71,7 +71,8 @@ html, body {
 /* layout principal */
 #app {
     display: flex;
-    height: 100vh;
+    zoom: var(--ui-zoom, 1);
+    height: calc(100vh / var(--ui-zoom, 1));
 }
 
 /* sidebar */
@@ -197,7 +198,8 @@ html, body {
 
 /* animación de entrada de página */
 .page-enter {
-    animation: pageEnter 0.3s ease forwards;
+    /* sin forwards: un transform retenido descolocaría los modales fixed de la página */
+    animation: pageEnter 0.3s ease;
 }
 
 @keyframes pageEnter {
@@ -887,8 +889,9 @@ table tr:last-child td {
 .keybinding-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)); border-top:1px solid var(--border); }
 .keybinding-row { padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid var(--border); color:var(--text-secondary); font-size:13px; }
 .key-capture { width:100px; min-width:100px; text-align:center; cursor:pointer; font-weight:700; color:var(--text-primary); }
-[data-font-scale="compact"] { font-size:14px; }
-[data-font-scale="large"] { font-size:18px; }
+/* casi todo está en px: el tamaño de texto escala la interfaz entera */
+[data-font-scale="compact"] { --ui-zoom:.92; }
+[data-font-scale="large"] { --ui-zoom:1.12; }
 [data-reduce-motion="true"] *, [data-reduce-motion="true"] *::before, [data-reduce-motion="true"] *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
 @media (max-width:640px) { .settings-heading-row { flex-direction:column; } .keybinding-list { grid-template-columns:1fr; } }
 

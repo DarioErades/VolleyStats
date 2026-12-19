@@ -1,7 +1,7 @@
 // pagina de nuevo partido
 
 import { router } from '../router.js';
-import { showToast, formatDateInput } from '../utils/helpers.js';
+import { showToast, formatDateInput, escapeHtml } from '../utils/helpers.js';
 import { FASES_TORNEO } from '../utils/constants.js';
 
 export function registerNuevoPartido() {
@@ -10,7 +10,7 @@ export function registerNuevoPartido() {
         container.innerHTML = `
             <div class="nuevo-partido-page">
                 <div class="page-header">
-                    <h1 class="page-title">➕ Nuevo Partido</h1>
+                    <h1 class="page-title">Nuevo Partido</h1>
                     <p class="page-subtitle">Configura el partido antes de empezar el scouting</p>
                 </div>
 
@@ -127,7 +127,7 @@ export function registerNuevoPartido() {
             radio.addEventListener('change', () => {
                 const tipo = document.querySelector('input[name="video-tipo"]:checked').value;
                 document.getElementById('youtube-input-group').style.display = tipo === 'youtube' ? 'block' : 'none';
-                document.getElementById('local-input-group').style.display = tipo === 'local' ? 'flex' : 'none';
+                document.getElementById('local-input-group').style.display = tipo === 'local' ? 'block' : 'none';
             });
         });
 
@@ -232,9 +232,9 @@ function setupAutocomplete(inputId, listId, jugadores) {
         }
         activeIndex = -1;
         list.innerHTML = matches.map((m, i) => `
-            <div class="autocomplete-item" data-index="${i}" data-value="${m.full.replace(/"/g, '&quot;')}">
-                <span class="ac-name">${m.full}</span>
-                ${m.sub ? `<span class="ac-sub">${m.sub}</span>` : ''}
+            <div class="autocomplete-item" data-index="${i}" data-value="${escapeHtml(m.full)}">
+                <span class="ac-name">${escapeHtml(m.full)}</span>
+                ${m.sub ? `<span class="ac-sub">${escapeHtml(m.sub)}</span>` : ''}
             </div>
         `).join('');
         list.style.display = 'block';

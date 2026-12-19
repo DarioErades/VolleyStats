@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { descargarYtDlp } from './utils/ytdlp-helper.js';
-import { getFfmpegPath, tieneAudio } from './utils/ffmpeg-helper.js';
+import { getFfmpegPath, infoVideo } from './utils/ffmpeg-helper.js';
+import { TIPOS_ACCION_PISTA, RESULTADOS_PISTA } from './utils/constants-pista.js';
+import { esMarcadorGrafico, limpiarEquipoMarcador, renderizarMarcadores, posicionOverlay } from './utils/marcador-render.js';
 import { resumirRallies, siguientePunto, vistaLocal, vistaRival } from './utils/rallies-pista.js';
 import { buscarEquipoCoincidente } from './utils/equipos-vinculo-pista.js';
 import { randomUUID } from 'node:crypto';
@@ -726,7 +728,7 @@ const claveRally = (a) => (a.punto_num ? `${a.set_numero}_p${a.punto_num}` : `${
 ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filters) => {
   const db = getDBPista();
   
-  const partido = db.prepare('SELECT video_url, video_tipo FROM partidos_pista WHERE id = ?').get(partidoId);
+  const partido = db.prepare('SELECT video_url, video_tipo, equipo_nombre, rival_nombre FROM partidos_pista WHERE id = ?').get(partidoId);
   if (!partido || !partido.video_url || (partido.video_tipo !== 'local' && partido.video_tipo !== 'youtube')) {
     throw new Error('El partido no tiene un vídeo válido configurado.');
   }
@@ -897,32 +899,31 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
   }
 
   // Marcador de sets antes de cada set, para mostrarlo junto al marcador del punto.
-  const finSets = db.prepare("SELECT set_numero, resultado FROM acciones_pista WHERE partido_id = ? AND tipo_accion = 'fin_set'").all(partidoId);
+  const finSets = db.prepare("SELECT set_numero, resultado, marcador_local, marcador_rival FROM acciones_pista WHERE partido_id = ? AND tipo_accion = 'fin_set' ORDER BY set_numero").all(partidoId);
   const setsAntesDe = (setNumero) => {
     const previos = finSets.filter(f => Number(f.set_numero) < Number(setNumero));
     return `${previos.filter(f => f.resultado === 'local').length}-${previos.filter(f => f.resultado === 'rival').length}`;
   };
 
-  const hasAudio = await tieneAudio(videoPath);
+  const { audio: hasAudio, alto: altoOriginal } = await infoVideo(videoPath);
 
   const filterFilePath = path.join(os.tmpdir(), `bvscouter_pista_filter_${Date.now()}.txt`);
   let filterGraph = '';
   let concatInputs = '';
 
-  const RESULT_ICONS = { '#': '● PUNTO', '=': '✕ ERROR', '/': '✕ BLOQ', '+': '→ B+', '-': '· B-', '!': '· EX' };
-  const buildActionLines = (accs) => {
-      const orden = [...(accs || [])].sort((a, b) => a.video_timestamp - b.video_timestamp);
-      return orden
-        .filter(a => a.tipo_accion !== 'fin_set')
-        .slice(0, 8)
-        .map(a => {
-            const tipo = (a.tipo_accion || '').charAt(0).toUpperCase() + (a.tipo_accion || '').slice(1);
-            const sub = a.subtipo ? ` ${a.subtipo}` : '';
-            const res = RESULT_ICONS[a.resultado] || (a.resultado || '');
-            const jugador = `[${a.dorsal}] · `;
-            return ` ${jugador}${tipo}${sub}  ${res} `;
-        });
-  };
+  // Filas de la tarjeta de jugadas del punto (se dibuja como PNG, igual que el marcador).
+  const filasAcciones = (accs) => [...(accs || [])]
+      .filter(a => !['fin_set', 'tiempo_muerto', 'cambio'].includes(a.tipo_accion))
+      .sort((a, b) => a.video_timestamp - b.video_timestamp)
+      .slice(0, 8)
+      .map(a => ({
+          dorsal: Number(a.dorsal) > 0 ? String(a.dorsal) : '',
+          // 'rival' es el punto del contrario apuntado desde nuestro lado.
+          equipo: a.equipo === 'rival' || a.tipo_accion === 'rival' ? 'rival' : 'local',
+          accion: TIPOS_ACCION_PISTA[a.tipo_accion]?.label || String(a.tipo_accion || ''),
+          detalle: String(a.subtipo || '').slice(0, 30),
+          resultado: RESULTADOS_PISTA[a.resultado] ? a.resultado : ''
+      }));
 
   const mostrarAcciones = !!filters.mostrar_acciones;
   const textFiles = [];
@@ -932,6 +933,45 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
   // La portada exige que todos los clips compartan resolución (lo pide el filtro concat),
   // así que solo se ofrece cuando se ha elegido una resolución explícita.
   const conPortada = !!filters.portada && !!escala;
+
+  // Marcador gráfico: un PNG por clip que se superpone con overlay ('clasico' es el drawtext de siempre).
+  const conMarcador = filters.con_marcador !== false;
+  const estiloMarcador = conMarcador && esMarcadorGrafico(filters.marcador?.estilo) ? filters.marcador.estilo : null;
+  const escalaMarcador = (parseInt(filters.resolucion, 10) || altoOriginal || 1080) / 1080;
+  const datosMarcador = (interval) => {
+      const accs = [...(interval.acciones || [])].filter(a => a.tipo_accion !== 'fin_set').sort((a, b) => a.video_timestamp - b.video_timestamp);
+      const primera = accs[0] || interval.acciones?.[0];
+      const set = Number(primera?.set_numero) || 1;
+      const previos = finSets.filter(f => Number(f.set_numero) < set);
+      const [l, r] = String(interval.score).split('-').map(n => parseInt(n, 10) || 0);
+      return {
+          puntos: [l, r], set,
+          sets: [previos.filter(f => f.resultado === 'local').length, previos.filter(f => f.resultado === 'rival').length],
+          parciales: previos.map(f => [parseInt(f.marcador_local, 10) || 0, parseInt(f.marcador_rival, 10) || 0]),
+          saque: ['local', 'rival'].includes(primera?.equipo_al_saque) ? primera.equipo_al_saque : null
+      };
+  };
+  const equiposMarcador = {
+      local: limpiarEquipoMarcador(filters.marcador?.local, partido.equipo_nombre, 'local'),
+      rival: limpiarEquipoMarcador(filters.marcador?.rival, partido.rival_nombre, 'rival')
+  };
+  const guardarPngs = (imagenes, prefijo) => imagenes.map((png, n) => {
+      const ruta = path.join(os.tmpdir(), `bvscouter_pista_${prefijo}_${sessionId}_${n}.png`);
+      fs.writeFileSync(ruta, png);
+      textFiles.push(ruta);
+      return ruta;
+  });
+  // Cada capa es [PNG por clip, posición del overlay].
+  const capas = [];
+  if (estiloMarcador) {
+      const imagenes = await renderizarMarcadores({ estilo: estiloMarcador, escala: escalaMarcador, ...equiposMarcador }, intervals.map(datosMarcador));
+      capas.push([guardarPngs(imagenes, 'marcador'), posicionOverlay(estiloMarcador, escalaMarcador)]);
+  }
+  if (mostrarAcciones) {
+      const imagenes = await renderizarMarcadores({ estilo: 'acciones', escala: escalaMarcador, ...equiposMarcador }, intervals.map(iv => ({ acciones: filasAcciones(iv.acciones) })));
+      capas.push([guardarPngs(imagenes, 'acciones'), posicionOverlay('acciones', escalaMarcador)]);
+  }
+  const entradasPng = [];
 
   let ffmpegArgs = ['-y'];
   let siguienteIndice = 0;
@@ -961,25 +1001,22 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
 
       const setDelIntervalo = interval.acciones?.[0]?.set_numero;
       const text = setDelIntervalo ? ` ${String(interval.score).replace(/ /g, "")} (${setsAntesDe(setDelIntervalo)}) ` : ` ${interval.score} `;
-      const conMarcador = filters.con_marcador !== false;
       let vFilters = ['setpts=PTS-STARTPTS'];
       if (escala) vFilters.push(escala);
 
-      if (conMarcador) {
+      if (conMarcador && !estiloMarcador) {
           vFilters.push(`drawtext=text='${text}':fontcolor=white:fontsize=48:box=1:boxcolor=black@0.6:boxborderw=15:x=w-tw-30:y=30`);
       }
 
-      if (mostrarAcciones) {
-          const lines = buildActionLines(interval.acciones);
-          if (lines.length > 0) {
-              const txtPath = path.join(os.tmpdir(), `bvscouter_pista_card_${sessionId}_${i}.txt`);
-              fs.writeFileSync(txtPath, lines.join('\n'));
-              textFiles.push(txtPath);
-              vFilters.push(`drawtext=textfile=${txtPath}:expansion=none:fontcolor=white:fontsize=26:line_spacing=10:box=1:boxcolor=black@0.65:boxborderw=14:x=30:y=h-th-40`);
-          }
-      }
-
-      filterGraph += `[${i}:v]${vFilters.join(',')}[v${i}];\n`;
+      // Los PNG van como entradas después de todos los clips.
+      let cadena = `[${i}:v]${vFilters.join(',')}`;
+      capas.forEach(([pngs, posicion], n) => {
+          entradasPng.push(pngs[idx]);
+          const iPng = siguienteIndice + intervals.length + entradasPng.length - 1;
+          filterGraph += `${cadena}[c${i}_${n}];\n`;
+          cadena = `[c${i}_${n}][${iPng}:v]overlay=${posicion}`;
+      });
+      filterGraph += `${cadena}[v${i}];\n`;
 
       if (hasAudio) {
           filterGraph += `[${i}:a]asetpts=PTS-STARTPTS[a${i}];\n`;
@@ -988,6 +1025,8 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
           concatInputs += `[v${i}]`;
       }
   });
+
+  entradasPng.forEach(ruta => ffmpegArgs.push('-i', ruta));
 
   const totalClips = intervals.length + (conPortada ? 1 : 0);
   filterGraph += `${concatInputs}concat=n=${totalClips}:v=1:a=${hasAudio ? 1 : 0}[outv]${hasAudio ? '[outa]' : ''}`;
@@ -1006,9 +1045,11 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
       await new Promise((resolve, reject) => {
           const ffmpeg = spawn(getFfmpegPath(), ffmpegArgs);
           ffmpegPistaActivo = ffmpeg;
+          let colaLog = '';
 
           ffmpeg.stderr.on('data', (data) => {
               const str = data.toString();
+              colaLog = (colaLog + str).slice(-4000);
               const timeMatch = str.match(/time=(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
               if (timeMatch) {
                   const hours = parseInt(timeMatch[1], 10);
@@ -1028,7 +1069,7 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
               ffmpegPistaActivo = null;
               if (code === 0) resolve();
               else if (signal === 'SIGKILL' || signal === 'SIGTERM') reject(new Error('CANCELADO'));
-              else reject(new Error('FFmpeg exited con código ' + code));
+              else reject(Object.assign(new Error('FFmpeg exited con código ' + code), { log: colaLog }));
           });
           ffmpeg.on('error', reject);
       });
@@ -1042,8 +1083,10 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
           try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) {}
           throw new Error('CANCELADO');
       }
-      console.error('Error con FFmpeg (Pista):', err);
-      throw new Error('Fallo al generar el vídeo. FFmpeg no pudo procesarlo.');
+      console.error('Error con FFmpeg (Pista):', err, err.log || '');
+      // La última línea útil del log de ffmpeg dice el motivo real.
+      const motivo = String(err.log || '').split(/[\r\n]+/).map(l => l.trim()).filter(l => l && !l.startsWith('frame=')).pop();
+      throw new Error(`Fallo al generar el vídeo. FFmpeg no pudo procesarlo${motivo ? `: ${motivo.slice(0, 300)}` : '.'}`);
   } finally {
       if (fs.existsSync(filterFilePath)) fs.unlinkSync(filterFilePath);
       textFiles.forEach(f => {

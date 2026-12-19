@@ -1,6 +1,7 @@
 import { router } from '../../router.js';
 import { showToast, escapeHtml } from '../../utils/helpers.js';
 import { POSICIONES_PISTA } from '../../utils/constants-pista.js';
+import { icono } from '../../utils/iconos.js';
 
 let equiposCache = [];
 let selectedEquipoId = null;
@@ -20,51 +21,39 @@ export function registerEquiposPista() {
 
 function renderPage(container) {
     container.innerHTML = `
-        <style>
-            .equipo-card:hover { border-color: var(--accent-primary) !important; }
-            .roster-row:hover { background: rgba(255,255,255,0.05) !important; }
-            .roster-table th { font-weight: 600; color: #bbb; }
-        </style>
-        <div class="equipos-pista-page" style="display: flex; gap: 20px; height: 100%; overflow: hidden;">
-            <div class="equipos-sidebar" style="width: 380px; flex-shrink: 0; display: flex; flex-direction: column; overflow-y: auto;">
-                <div class="page-header flex items-center justify-between" style="margin-bottom: 20px; gap: 12px; flex-wrap: wrap;">
-                    <div>
-                        <h1 class="page-title" style="margin: 0; font-size: 1.5rem;">🏐 Equipos</h1>
-                    </div>
-                    <div style="display:flex; gap:8px; white-space: nowrap;">
-                        <button class="btn btn-secondary" id="btn-importar-equipo" title="Importar plantilla desde VolleyStats Tablet">📥 Importar</button>
-                        <button class="btn btn-primary" id="btn-nuevo-equipo" title="Nuevo Equipo">➕ Nuevo</button>
+        <div class="equipos-pista-page">
+            <div class="equipos-sidebar">
+                <div class="equipos-cabecera">
+                    <h1 class="page-title">Equipos</h1>
+                    <div class="equipos-botones">
+                        <button class="btn btn-sm btn-secondary" id="btn-importar-equipo" title="Importar plantilla desde VolleyStats Tablet">${icono('importar', 14)} Importar</button>
+                        <button class="btn btn-sm btn-primary" id="btn-nuevo-equipo" title="Nuevo equipo">${icono('mas', 14)} Nuevo</button>
                     </div>
                 </div>
-                <div id="equipos-list" class="flex flex-col gap-12" style="display:flex; flex-direction:column; gap:10px;"></div>
+                <div id="equipos-list" class="equipos-lista"></div>
             </div>
 
-            <div class="roster-main" style="flex: 1; overflow-y: auto; padding: 20px; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border);">
-                <div id="roster-content" style="height: 100%;">
-                    <div class="empty-state" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:#888;">
-                        <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
-                        <p>Selecciona un equipo para ver su plantilla</p>
-                    </div>
-                </div>
+            <div class="roster-main">
+                <div id="roster-content"></div>
             </div>
         </div>
 
-        <div id="modal-equipo" class="modal-overlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 1000;">
-            <div class="modal-card" style="background: var(--bg-secondary); padding: 24px; border-radius: 8px; width: 400px; border: 1px solid var(--border);">
-                <h3 id="modal-equipo-title" class="modal-title" style="margin-top:0; margin-bottom: 16px;">Nuevo Equipo</h3>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label">Nombre *</label>
-                    <input type="text" id="eq-nombre" class="form-input" style="width: 100%; box-sizing: border-box;">
+        <div id="modal-equipo" class="modal-overlay" style="display:none;">
+            <div class="modal-card" style="max-width: 420px;">
+                <h3 id="modal-equipo-title" class="modal-title">Nuevo Equipo</h3>
+                <div class="form-group">
+                    <label class="form-label" for="eq-nombre">Nombre *</label>
+                    <input type="text" id="eq-nombre" class="form-input">
                 </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label">Abreviatura</label>
-                    <input type="text" id="eq-abreviatura" class="form-input" maxlength="4" style="width: 100%; box-sizing: border-box;" placeholder="Ej: MAD">
+                <div class="form-group">
+                    <label class="form-label" for="eq-abreviatura">Abreviatura</label>
+                    <input type="text" id="eq-abreviatura" class="form-input" maxlength="4" placeholder="Ej: MAD">
                 </div>
-                <div class="form-group" style="margin-bottom: 16px;">
-                    <label class="form-label">Notas</label>
-                    <textarea id="eq-notas" class="form-textarea" style="width: 100%; box-sizing: border-box;"></textarea>
+                <div class="form-group">
+                    <label class="form-label" for="eq-notas">Notas</label>
+                    <textarea id="eq-notas" class="form-textarea"></textarea>
                 </div>
-                <div class="flex gap-12 justify-end" style="display:flex; gap:10px; justify-content:flex-end;">
+                <div class="modal-actions">
                     <button class="btn btn-secondary" id="btn-cancelar-equipo">Cancelar</button>
                     <button class="btn btn-primary" id="btn-guardar-equipo">Guardar</button>
                 </div>
@@ -73,6 +62,7 @@ function renderPage(container) {
     `;
 
     renderEquipos();
+    renderRosterPanel();
 
     document.getElementById('btn-nuevo-equipo').addEventListener('click', () => openModalEquipo(null));
     document.getElementById('btn-importar-equipo').addEventListener('click', importarEquipo);
@@ -89,41 +79,42 @@ function renderEquipos() {
 
     if (equiposCache.length === 0) {
         list.innerHTML = `
-            <div class="empty-state" style="padding: 20px; text-align: center; color: #888;">
-                <p>No hay equipos creados</p>
+            <div class="estado-vacio">
+                <div class="estado-vacio-titulo">No hay equipos creados</div>
+                <div>Crea uno o importa su plantilla desde la tablet.</div>
             </div>`;
         return;
     }
 
     list.innerHTML = equiposCache.map(eq => {
         const isSelected = selectedEquipoId === eq.id;
-        const borderColor = isSelected ? 'var(--accent-primary)' : 'var(--border)';
         const playerCount = eq.player_count !== undefined ? eq.player_count : 0;
         return `
-        <div class="equipo-card${isSelected ? ' active' : ''}" data-id="${eq.id}" style="flex-direction: column; align-items: stretch; gap: 0; padding: 15px; border-radius: 8px; border: 1px solid ${borderColor}; background: var(--bg-secondary); cursor: pointer; transition: border-color 0.2s;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
-                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
-                    ${eq.abreviatura ? `<span style="background: var(--accent-primary); color: #000; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">${escapeHtml(eq.abreviatura)}</span>` : ''}
-                    <h3 style="margin: 0; font-size: 1.1rem;">${escapeHtml(eq.nombre)}</h3>
-                </div>
-                <div style="display: flex; gap: 4px; flex-shrink: 0;">
-                    <button class="icon-btn btn-export-eq" data-id="${eq.id}" title="Exportar plantilla para la tablet" style="background:none; border:none; cursor:pointer;">📤</button>
-                    <button class="icon-btn btn-edit-eq" data-id="${eq.id}" title="Editar" style="background:none; border:none; cursor:pointer;">✏️</button>
-                    <button class="icon-btn btn-del-eq" data-id="${eq.id}" title="Eliminar" style="background:none; border:none; cursor:pointer;">🗑️</button>
+        <div class="equipo-tarjeta${isSelected ? ' active' : ''}" data-id="${eq.id}" role="button" tabindex="0">
+            <div class="equipo-tarjeta-cabeza">
+                ${eq.abreviatura ? `<span class="equipo-abreviatura">${escapeHtml(eq.abreviatura)}</span>` : ''}
+                <span class="equipo-nombre" title="${escapeHtml(eq.nombre)}">${escapeHtml(eq.nombre)}</span>
+                <div class="equipo-tarjeta-acciones">
+                    <button class="boton-icono btn-export-eq" data-id="${eq.id}" title="Exportar plantilla para la tablet" aria-label="Exportar plantilla para la tablet">${icono('exportar', 15)}</button>
+                    <button class="boton-icono btn-edit-eq" data-id="${eq.id}" title="Editar" aria-label="Editar equipo">${icono('editar', 15)}</button>
+                    <button class="boton-icono peligro btn-del-eq" data-id="${eq.id}" title="Eliminar" aria-label="Eliminar equipo">${icono('eliminar', 15)}</button>
                 </div>
             </div>
-            <div style="font-size: 0.9rem; color: #888; display: flex; justify-content: space-between;">
+            <div class="equipo-tarjeta-pie">
                 <span>${eq.notas ? escapeHtml(eq.notas) : ''}</span>
-                <span>Jugadores: ${playerCount}</span>
+                <span>${playerCount} ${playerCount === 1 ? 'jugador' : 'jugadores'}</span>
             </div>
         </div>
         `;
     }).join('');
 
-    list.querySelectorAll('.equipo-card').forEach(card => {
+    list.querySelectorAll('.equipo-tarjeta').forEach(card => {
         card.addEventListener('click', (e) => {
             if (e.target.closest('.btn-edit-eq') || e.target.closest('.btn-del-eq')) return;
             seleccionarEquipo(parseInt(card.dataset.id, 10));
+        });
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target === card) seleccionarEquipo(parseInt(card.dataset.id, 10));
         });
     });
 
@@ -247,37 +238,39 @@ async function seleccionarEquipo(id) {
 }
 
 function renderRosterPanel() {
-    setTimeout(() => document.getElementById('btn-stats-equipo')?.addEventListener('click', () => router.navigate('estadisticas-equipo-pista', { equipoId: selectedEquipoId })), 0);
     const content = document.getElementById('roster-content');
     if (!content) return;
 
     if (!selectedEquipoId) {
         content.innerHTML = `
-            <div class="empty-state" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:#888;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
-                <p>Selecciona un equipo para ver su plantilla</p>
+            <div class="estado-vacio">
+                ${icono('equipos', 28)}
+                <div class="estado-vacio-titulo">Selecciona un equipo</div>
+                <div>Aquí verás su plantilla y sus estadísticas.</div>
             </div>
         `;
         return;
     }
 
     const eq = equiposCache.find(x => x.id === selectedEquipoId);
-    
+
     let tableHtml = `
-        <div style="margin-bottom: 20px;">
-            <h2 style="margin:0 0 5px 0; font-size:1.5rem;">${escapeHtml(eq.nombre)} - Plantilla</h2>
-            <p style="margin:0; color:#888;">Gestiona los jugadores y sus dorsales.</p>
-            <button class="btn btn-primary" id="btn-stats-equipo" style="margin-top:12px">📈 Estadísticas del equipo</button>
+        <div class="roster-cabecera">
+            <div>
+                <h2>${escapeHtml(eq.nombre)}</h2>
+                <p>Gestiona los jugadores y sus dorsales.</p>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btn-stats-equipo">${icono('grafico', 14)} Estadísticas</button>
         </div>
-        <div style="overflow-x: auto;">
-            <table class="roster-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+        <div>
+            <table class="roster-tabla">
                 <thead>
-                    <tr style="border-bottom: 2px solid var(--border);">
-                        <th style="padding: 10px; width: 80px;">Dorsal</th>
-                        <th style="padding: 10px;">Nombre</th>
-                        <th style="padding: 10px;">Apellidos</th>
-                        <th style="padding: 10px; width: 150px;">Posición</th>
-                        <th style="padding: 10px; width: 100px;">Acciones</th>
+                    <tr>
+                        <th class="col-dorsal">Nº</th>
+                        <th>Nombre</th>
+                        <th>Apellidos</th>
+                        <th class="col-posicion">Posición</th>
+                        <th class="col-acciones"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -285,10 +278,8 @@ function renderRosterPanel() {
 
     if (jugadoresCache.length === 0) {
         tableHtml += `
-            <tr>
-                <td colspan="5" style="padding: 20px; text-align: center; color: #888;">
-                    No hay jugadores en este equipo
-                </td>
+            <tr class="roster-vacio">
+                <td colspan="5">Añade el primer jugador en la fila de abajo</td>
             </tr>
         `;
     } else {
@@ -296,26 +287,26 @@ function renderRosterPanel() {
             if (editingJugadorId === j.id) {
                 // Edit row
                 tableHtml += `
-                    <tr style="border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.05);">
-                        <td style="padding: 10px;">
-                            <input type="number" id="edit-dorsal-${j.id}" class="form-input" style="width: 60px;" min="0" max="99" value="${j.dorsal !== null ? j.dorsal : ''}">
+                    <tr class="editando">
+                        <td>
+                            <input type="number" id="edit-dorsal-${j.id}" class="form-input" min="0" max="99" value="${j.dorsal !== null ? j.dorsal : ''}" aria-label="Dorsal">
                         </td>
-                        <td style="padding: 10px;">
-                            <input type="text" id="edit-nombre-${j.id}" class="form-input" style="width: 100%; box-sizing:border-box;" value="${escapeHtml(j.nombre)}">
+                        <td>
+                            <input type="text" id="edit-nombre-${j.id}" class="form-input" value="${escapeHtml(j.nombre)}" aria-label="Nombre">
                         </td>
-                        <td style="padding: 10px;">
-                            <input type="text" id="edit-apellidos-${j.id}" class="form-input" style="width: 100%; box-sizing:border-box;" value="${escapeHtml(j.apellidos || '')}">
+                        <td>
+                            <input type="text" id="edit-apellidos-${j.id}" class="form-input" value="${escapeHtml(j.apellidos || '')}" aria-label="Apellidos">
                         </td>
-                        <td style="padding: 10px;">
-                            <select id="edit-posicion-${j.id}" class="form-select" style="width: 100%; box-sizing:border-box;">
+                        <td>
+                            <select id="edit-posicion-${j.id}" class="form-select" aria-label="Posición">
                                 <option value="">--</option>
                                 ${POSICIONES_PISTA.map(p => `<option value="${p}" ${p === j.posicion ? 'selected' : ''}>${p}</option>`).join('')}
                             </select>
                         </td>
-                        <td style="padding: 10px;">
-                            <div style="display:flex; gap:5px;">
-                                <button class="btn btn-primary btn-sm btn-save-jug" data-id="${j.id}" style="padding: 4px 8px;" title="Guardar">💾</button>
-                                <button class="btn btn-secondary btn-sm btn-cancel-jug" data-id="${j.id}" style="padding: 4px 8px;" title="Cancelar">❌</button>
+                        <td>
+                            <div class="roster-acciones">
+                                <button class="boton-icono btn-save-jug" data-id="${j.id}" title="Guardar" aria-label="Guardar">✓</button>
+                                <button class="boton-icono btn-cancel-jug" data-id="${j.id}" title="Cancelar" aria-label="Cancelar">✕</button>
                             </div>
                         </td>
                     </tr>
@@ -323,15 +314,15 @@ function renderRosterPanel() {
             } else {
                 // Display row
                 tableHtml += `
-                    <tr class="roster-row" style="border-bottom: 1px solid var(--border); transition: background 0.2s;">
-                        <td style="padding: 10px; font-weight: bold;">${j.dorsal !== null && j.dorsal !== undefined ? j.dorsal : '-'}</td>
-                        <td style="padding: 10px;">${escapeHtml(j.nombre)}</td>
-                        <td style="padding: 10px;">${escapeHtml(j.apellidos || '')}</td>
-                        <td style="padding: 10px;">${j.posicion ? escapeHtml(j.posicion) : '-'}</td>
-                        <td style="padding: 10px;">
-                            <div style="display:flex; gap:5px;">
-                                <button class="icon-btn btn-edit-jug" data-id="${j.id}" style="background:none; border:none; cursor:pointer;" title="Editar">✏️</button>
-                                <button class="icon-btn btn-del-jug" data-id="${j.id}" style="background:none; border:none; cursor:pointer;" title="Eliminar">🗑️</button>
+                    <tr class="roster-row">
+                        <td class="celda-dorsal">${j.dorsal !== null && j.dorsal !== undefined ? j.dorsal : '-'}</td>
+                        <td>${escapeHtml(j.nombre)}</td>
+                        <td>${escapeHtml(j.apellidos || '')}</td>
+                        <td>${j.posicion ? escapeHtml(j.posicion) : '-'}</td>
+                        <td>
+                            <div class="roster-acciones">
+                                <button class="boton-icono btn-edit-jug" data-id="${j.id}" title="Editar" aria-label="Editar jugador">${icono('editar', 15)}</button>
+                                <button class="boton-icono peligro btn-del-jug" data-id="${j.id}" title="Eliminar" aria-label="Eliminar jugador">${icono('eliminar', 15)}</button>
                             </div>
                         </td>
                     </tr>
@@ -344,32 +335,34 @@ function renderRosterPanel() {
     tableHtml += `
                 </tbody>
                 <tfoot>
-                    <tr style="border-top: 2px solid var(--border); background: rgba(255,255,255,0.02);">
-                        <td style="padding: 10px;">
-                            <input type="number" id="new-dorsal" class="form-input" style="width: 60px;" min="0" max="99" placeholder="#">
+                    <tr>
+                        <td>
+                            <input type="number" id="new-dorsal" class="form-input" min="0" max="99" placeholder="#" aria-label="Dorsal">
                         </td>
-                        <td style="padding: 10px;">
-                            <input type="text" id="new-nombre" class="form-input" style="width: 100%; box-sizing:border-box;" placeholder="Nombre *">
+                        <td>
+                            <input type="text" id="new-nombre" class="form-input" placeholder="Nombre *" aria-label="Nombre">
                         </td>
-                        <td style="padding: 10px;">
-                            <input type="text" id="new-apellidos" class="form-input" style="width: 100%; box-sizing:border-box;" placeholder="Apellidos">
+                        <td>
+                            <input type="text" id="new-apellidos" class="form-input" placeholder="Apellidos" aria-label="Apellidos">
                         </td>
-                        <td style="padding: 10px;">
-                            <select id="new-posicion" class="form-select" style="width: 100%; box-sizing:border-box;">
+                        <td>
+                            <select id="new-posicion" class="form-select" aria-label="Posición">
                                 <option value="">Posición</option>
                                 ${POSICIONES_PISTA.map(p => `<option value="${p}">${p}</option>`).join('')}
                             </select>
                         </td>
-                        <td style="padding: 10px;">
-                            <button class="btn btn-primary btn-sm" id="btn-add-jugador" style="padding: 4px 12px; height: 100%;">Añadir</button>
+                        <td>
+                            <button class="btn btn-primary btn-sm" id="btn-add-jugador">Añadir</button>
                         </td>
                     </tr>
                 </tfoot>
             </table>
         </div>
     `;
-    
+
     content.innerHTML = tableHtml;
+
+    document.getElementById('btn-stats-equipo').addEventListener('click', () => router.navigate('estadisticas-equipo-pista', { equipoId: selectedEquipoId }));
 
     // Edit Jugador
     content.querySelectorAll('.btn-edit-jug').forEach(btn => {

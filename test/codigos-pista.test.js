@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista, trocearCodigos } from '../src/utils/codigos-pista.js';
+import { parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista, trocearCodigos, tiempoCodigo, fueraDeCampo } from '../src/utils/codigos-pista.js';
 import { vistaLocal, vistaRival, girosRivalEnSet } from '../src/utils/rallies-pista.js';
 
 test('parsea códigos con equipo, subtipo y resultado', () => {
@@ -101,4 +101,35 @@ test('la otra cara de una jugada ya puntuada no es un marcador incoherente', asy
   const avisos = validarDatosPista(mal, [{ dorsal: 18 }]).issues.filter((i) => i.key.startsWith('marcador'));
   assert.equal(avisos.length, 1);
   assert.match(avisos[0].text, /Set 1 · 5-7 · #18 Ataque = \(18A=\)/);
+});
+
+test('tiempoCodigo: punto medio si se tarda hasta 3 s, si no el final menos medio segundo', () => {
+  assert.equal(tiempoCodigo(100, 102), 101);
+  assert.equal(tiempoCodigo(100, 103), 101.5);
+  assert.equal(tiempoCodigo(100, 100), 100);
+  assert.equal(tiempoCodigo(100, 105), 104.5);
+  assert.equal(tiempoCodigo(100, 90), 89.5); // vídeo movido hacia atrás
+  assert.equal(tiempoCodigo(0.2, 4), 3.5);
+  assert.equal(tiempoCodigo(100, undefined), 100);
+});
+
+test('fueraDeCampo: solo los seis en pista y los líberos pueden tener estadísticas', () => {
+  const enCampo = [1, 4, 7, 9, 12, 15];
+  assert.equal(fueraDeCampo(7, enCampo, [5]), false);
+  assert.equal(fueraDeCampo(5, enCampo, [5]), false); // líbero
+  assert.equal(fueraDeCampo(3, enCampo, [5]), true);
+  assert.equal(fueraDeCampo('3', ['1', '4', '7', '9', '12', '15']), true);
+  assert.equal(fueraDeCampo(3, [], [5]), false); // sin alineación no se comprueba
+  assert.equal(fueraDeCampo(0, enCampo), false); // acciones sin jugador (punto rival)
+});
+
+test('sin subtipo se usa el de por defecto de los ajustes', () => {
+  const defecto = { saque: 'j', ataque: 'd' };
+  const [s, r, a] = analizarPunto('24S.*21R+ *9A#', defecto).codigos;
+  assert.deepEqual([s.subtipo, s.subKey, s.subtipoDefecto], ['Flotante salto', 'j', true]);
+  assert.equal(r.subtipo, ''); // recepción sin subtipo por defecto
+  assert.equal(a.subtipo, 'Diagonal');
+  assert.equal(parsearCodigos('24Sr', defecto)[0].subtipo, 'Potente'); // el escrito manda
+  assert.equal(parsearCodigos('24S', { saque: 'x' })[0].subtipo, ''); // tecla desconocida: sin subtipo
+  assert.equal(parsearCodigos('24S')[0].subtipo, '');
 });

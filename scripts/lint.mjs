@@ -3,7 +3,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const carpetas = ['src', 'test', 'scripts', 'tablet/www/js', 'tablet/ota-server/src'];
+const carpetas = ['src', 'test', 'scripts', 'tablet/www/js', 'tablet/ota-server/src', 'servidor-nube/src', 'servidor-nube/web/js', 'servidor-nube/test'];
 
 function ficheros(dir) {
     return readdirSync(dir).flatMap(nombre => {

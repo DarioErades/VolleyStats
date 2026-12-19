@@ -8,7 +8,8 @@ import { applyScoreDelta } from '../../utils/scoring.js';
 import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, giros, slotEnPosicion } from '../../utils/scoring-pista.js';
 import { siguientePunto, resumirRallies, vistaLocal, vistaRival, girosRivalEnSet, rendimientoPorRotacion, resumenSet } from '../../utils/rallies-pista.js';
 import { MODULOS_PISTA, ANCHO_MIN, normalizarDiseno, disenoPorDefecto, modulosDisponibles, esObligatorio, estaVisible, buscarModulo, moverModulo, anadirModulo, quitarModulo, cambiarModulo, cambiarAncho } from '../../utils/diseno-pista.js';
-import { analizarPunto, estadoEscritura, trocearCodigos, dorsalPorTecla, lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores, codigoDeAccion, TIPO_LETRA, LETRA_TIPO, ROLES_DESDE_COLOCADOR, TECLAS_POSICION } from '../../utils/codigos-pista.js';
+import { analizarPunto, estadoEscritura, trocearCodigos, tiempoCodigo, fueraDeCampo, dorsalPorTecla, lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores, codigoDeAccion, TIPO_LETRA, LETRA_TIPO, ROLES_DESDE_COLOCADOR, TECLAS_POSICION } from '../../utils/codigos-pista.js';
+import { htmlConfigMarcador, montarConfigMarcador } from '../../utils/marcador-video-ui.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../../utils/youtube-player.js';
 
 let scoutingState = null;
@@ -226,6 +227,7 @@ export function registerScoutingPista() {
             rotacionesRival: rotRival,
             rosterRival: leerRosterRival(partido),
             tiemposCodigos: [],
+            textosCodigos: [],
             equipoForzado: null,
             shiftSolo: false
         };
@@ -356,11 +358,11 @@ function renderScoutingUI(container) {
                 <div class="match-info">
                     <div>
                         <div class="match-info-label">Torneo</div>
-                        <div class="match-info-value">${partido.torneo || 'Sin torneo'}</div>
+                        <div class="match-info-value">${escapeHtml(partido.torneo || 'Sin torneo')}</div>
                     </div>
                     <div>
                         <div class="match-info-label">Partido</div>
-                        <div class="match-info-value">${partido.equipo_nombre || 'Local'} vs ${partido.rival_nombre || 'Rival'}</div>
+                        <div class="match-info-value">${escapeHtml(partido.equipo_nombre || 'Local')} vs ${escapeHtml(partido.rival_nombre || 'Rival')}</div>
                     </div>
                     <div>
                         <div class="match-info-label">Rotación</div>
@@ -1161,14 +1163,21 @@ function actualizarCodigos() {
     const input = document.getElementById('codigos-input');
     const chips = document.getElementById('codigos-chips');
     if (!input || !chips) return;
-    // cada código guarda el momento del vídeo en que se empezó a escribir
+    // cada código guarda cuándo se escribió su primer y su último carácter (tiempoCodigo los combina);
+    // los de un punto deshecho llegan fijos con el tiempo que ya tenían
     const { piezas } = trocearCodigos(input.value);
     const tiempos = scoutingState.tiemposCodigos;
-    while (tiempos.length < piezas.length) tiempos.push(getVideoTimestamp());
+    const textos = scoutingState.textosCodigos;
+    const ahora = getVideoTimestamp();
+    piezas.forEach((p, i) => {
+        if (!tiempos[i]) tiempos[i] = { inicio: ahora, fin: ahora };
+        else if (p.texto !== textos[i] && !tiempos[i].fijo) tiempos[i].fin = ahora;
+    });
     tiempos.length = piezas.length;
+    scoutingState.textosCodigos = piezas.map(p => p.texto);
 
     const abierto = input.value !== '' && !/[.\s]$/.test(input.value);
-    const punto = analizarPunto(input.value);
+    const punto = analizarPunto(input.value, getPrefs().subtiposPorDefecto);
     chips.innerHTML = punto.codigos.map((c, i) => renderChipCodigo(c, abierto && i === punto.codigos.length - 1, i === punto.cierre)).join('')
         || '<span class="codigos-vacio">Las acciones del punto aparecerán aquí</span>';
 
@@ -1339,15 +1348,21 @@ async function enviarPuntoComplejo() {
         showToast(`⚠️ Configura las rotaciones del Set ${scoutingState.setActual} de los dos equipos antes de anotar`, 'warning');
         return;
     }
-    const punto = analizarPunto(input.value);
+    const punto = analizarPunto(input.value, getPrefs().subtiposPorDefecto);
     const invalidos = punto.codigos.filter(c => !c.valido);
     if (invalidos.length) {
         showToast(`Corrige los códigos: ${invalidos.map(c => c.texto).join(', ')}`, 'error');
         return;
     }
+    const fuera = punto.codigos.filter(c => c.tipo && jugadorFueraDeCampo(c.equipo, c.dorsal));
+    if (fuera.length) {
+        const quien = fuera.map(c => `${c.equipo === 'rival' ? '*' : '#'}${c.dorsal}`).join(', ');
+        showToast(`No están en el campo: ${quien}. Si han entrado, haz antes el cambio${fuera.some(c => c.equipo === 'rival') ? ' (o corrige la rotación del rival)' : ''}.`, 'error');
+        return;
+    }
     punto.avisos.forEach(a => showToast(a, 'warning'));
     const codigos = punto.codigos.filter(c => c.tipo);
-    const tiempos = [...scoutingState.tiemposCodigos];
+    const tiempos = scoutingState.tiemposCodigos.map(t => (t.fijo ? t.inicio : tiempoCodigo(t.inicio, t.fin)));
     const tiempoDe = (c) => tiempos[punto.codigos.indexOf(c)] ?? getVideoTimestamp();
 
     let ganador = punto.ganador;
@@ -1433,6 +1448,7 @@ async function enviarPuntoComplejo() {
 
         input.value = '';
         scoutingState.tiemposCodigos = [];
+        scoutingState.textosCodigos = [];
         scoutingState.equipoForzado = null;
         scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
         actualizarCodigos();
@@ -1483,7 +1499,8 @@ async function deshacerPuntoComplejo() {
             const sep = i === 0 ? '' : (a.equipo === conCodigo[i - 1].equipo ? ' ' : '.');
             return sep + codigoDeAccion(a);
         }).join('');
-        scoutingState.tiemposCodigos = conCodigo.map(a => Number(a.video_timestamp) || 0);
+        scoutingState.tiemposCodigos = conCodigo.map(a => ({ inicio: Number(a.video_timestamp) || 0, fijo: true }));
+        scoutingState.textosCodigos = [];
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
     }
@@ -1824,6 +1841,12 @@ function getDorsalesEnCampo() {
 
 function getLiberosRoster() {
     return scoutingState.roster.filter(j => isPlayerLibero(j));
+}
+
+// Solo se apuntan estadísticas de los seis que están en pista y de los líberos.
+function jugadorFueraDeCampo(equipo, dorsal) {
+    if (equipo === 'rival') return fueraDeCampo(dorsal, Object.values(lineupRivalActual()), liberosRivalSet());
+    return fueraDeCampo(dorsal, getDorsalesEnCampo(), getLiberosRoster().map(j => j.dorsal));
 }
 
 // Líbero activo (el que usa la tecla 7), y líberos fijados para defensa (saque nuestro)
@@ -2372,6 +2395,7 @@ function renderModals() {
                             <input type="checkbox" id="vid-con-marcador" checked>
                             <span>Mostrar el marcador en el vídeo</span>
                         </label>
+                        ${htmlConfigMarcador()}
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">
                             <input type="checkbox" id="vid-mostrar-acciones">
                             <span>Mostrar la lista de acciones del punto</span>
@@ -3198,6 +3222,10 @@ async function guardarAccion(resultado) {
             return;
         }
     }
+    if (jugadorFueraDeCampo('local', scoutingState.dorsalSeleccionado)) {
+        showToast(`El #${scoutingState.dorsalSeleccionado} no está en el campo. Si ha entrado, haz antes el cambio.`, 'error');
+        return;
+    }
 
     if (!confirmarInicioDePunto()) return;
 
@@ -3223,7 +3251,8 @@ async function guardarAccion(resultado) {
     scoutingState.equipoAlSaque = estado.equipoAlSaque;
     scoutingState.rotacionActual = estado.rotacionActual;
 
-    let subtipo = scoutingState.subtipo || '';
+    const subDefecto = (SUBTIPOS_PISTA[scoutingState.tipoAccion] || []).find(sub => sub.key === getPrefs().subtiposPorDefecto?.[scoutingState.tipoAccion]);
+    let subtipo = scoutingState.subtipo || subDefecto?.label || '';
     const posicionActual = scoutingState.tipoAccion === 'ataque'
         ? getCurrentPositionForDorsal(scoutingState.dorsalSeleccionado, rotacionAccion)
         : null;
@@ -4209,6 +4238,15 @@ function setupModalsEvents() {
         return ['#', '=', '/'].includes(a.resultado);
     };
 
+    const configMarcador = montarConfigMarcador({
+        local: scoutingState.partido?.equipo_nombre,
+        rival: scoutingState.partido?.rival_nombre,
+        onError: (msg) => showToast(msg, 'error')
+    });
+    const chkMarcador = document.getElementById('vid-con-marcador');
+    chkMarcador?.addEventListener('change', () => configMarcador.mostrar(chkMarcador.checked));
+    configMarcador.mostrar(!!chkMarcador?.checked);
+
     let plantillaVideo = 'puntos_jugador';
     const cfgPlantilla = () => PLANTILLAS_VIDEO[plantillaVideo] || PLANTILLAS_VIDEO.personalizado;
     const leerCampo = (id) => document.getElementById(id)?.value || '';
@@ -4340,6 +4378,7 @@ function setupModalsEvents() {
         filters.pre_margin = margen('vid-margin-pre', 4);
         filters.post_margin = margen('vid-margin-post', 4);
         filters.con_marcador = !!document.getElementById('vid-con-marcador')?.checked;
+        if (filters.con_marcador) filters.marcador = configMarcador.leer();
         filters.mostrar_acciones = !!document.getElementById('vid-mostrar-acciones')?.checked;
         filters.calidad = leerCampo('vid-calidad') || 'media';
         filters.resolucion = leerCampo('vid-resolucion') || '';

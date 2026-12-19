@@ -1,5 +1,5 @@
 import { router } from '../../router.js';
-import { showToast, formatDateInput } from '../../utils/helpers.js';
+import { showToast, formatDateInput, escapeHtml } from '../../utils/helpers.js';
 import { FASES_TORNEO_PISTA } from '../../utils/constants-pista.js';
 import { rosterRivalDesdeJugadores } from '../../utils/codigos-pista.js';
 
@@ -15,7 +15,7 @@ export function registerNuevoPartidoPista() {
         container.innerHTML = `
             <div class="nuevo-partido-page">
                 <div class="page-header">
-                    <h1 class="page-title">➕ Nuevo Partido (Pista)</h1>
+                    <h1 class="page-title">Nuevo Partido</h1>
                     <p class="page-subtitle">Configura el partido de voleibol pista antes de empezar el scouting</p>
                 </div>
 
@@ -47,7 +47,7 @@ export function registerNuevoPartidoPista() {
                                 <label class="form-label">Equipo a Analizar *</label>
                                 <select class="form-select" id="select-equipo" required>
                                     <option value="">Selecciona un equipo...</option>
-                                    ${equipos.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('')}
+                                    ${equipos.map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')}
                                     <option value="NEW">➕ Escribir manualmente (Nuevo equipo)</option>
                                 </select>
                                 <input type="text" class="form-input mt-2" id="input-equipo-nombre" placeholder="Nombre del equipo" style="display: none; margin-top: 8px;">
@@ -70,7 +70,7 @@ export function registerNuevoPartidoPista() {
                                 <label class="form-label">Plantilla del rival</label>
                                 <select class="form-select" id="select-rival-equipo">
                                     <option value="">Solo dorsales (se escriben al fijar su rotación)</option>
-                                    ${equipos.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('')}
+                                    ${equipos.map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')}
                                 </select>
                             </div>
                         </div>
@@ -109,9 +109,7 @@ export function registerNuevoPartidoPista() {
                                         <th style="width: 80px;"></th>
                                     </tr>
                                 </thead>
-                                <tbody id="roster-tbody">
-                                    <!-- Rows added dynamically -->
-                                </tbody>
+                                <tbody id="roster-tbody"></tbody>
                             </table>
                         </div>
 
@@ -179,13 +177,13 @@ export function registerNuevoPartidoPista() {
             
             tr.innerHTML = `
                 <td>
-                    <input type="number" class="form-input roster-dorsal" style="width: 100%" value="${jugador.dorsal || ''}" min="0" max="99" required>
+                    <input type="number" class="form-input roster-dorsal" value="${jugador.dorsal ?? ''}" min="0" max="99" required aria-label="Dorsal">
                 </td>
                 <td>
-                    <input type="text" class="form-input roster-nombre" style="width: 100%" value="${jugador.nombre || ''}" ${jugador.id ? 'readonly style="background-color: var(--surface-hover);"' : ''}>
+                    <input type="text" class="form-input roster-nombre ${jugador.id ? 'input-bloqueado' : ''}" value="${escapeHtml(jugador.nombre || '')}" ${jugador.id ? 'readonly' : ''} aria-label="Nombre">
                 </td>
                 <td>
-                    <input type="text" class="form-input roster-apellidos" style="width: 100%" value="${jugador.apellidos || ''}" ${jugador.id ? 'readonly style="background-color: var(--surface-hover);"' : ''}>
+                    <input type="text" class="form-input roster-apellidos ${jugador.id ? 'input-bloqueado' : ''}" value="${escapeHtml(jugador.apellidos || '')}" ${jugador.id ? 'readonly' : ''} aria-label="Apellidos">
                 </td>
                 <td>
                     <select class="form-select roster-posicion" style="width: 100%">
@@ -204,10 +202,18 @@ export function registerNuevoPartidoPista() {
 
             tr.querySelector('.btn-remove-row').addEventListener('click', () => {
                 tr.remove();
+                pintarRosterVacio();
             });
 
             return tr;
         };
+
+        const pintarRosterVacio = () => {
+            if (!rosterTbody.querySelector('.roster-row')) {
+                rosterTbody.innerHTML = '<tr class="roster-vacio"><td colspan="5">Elige un equipo para cargar su plantilla o añade jugadores a mano</td></tr>';
+            }
+        };
+        pintarRosterVacio();
 
         // When team is selected
         selectEquipo.addEventListener('change', async (e) => {
@@ -216,6 +222,7 @@ export function registerNuevoPartidoPista() {
                 inputEquipoNombre.style.display = 'block';
                 inputEquipoNombre.required = true;
                 rosterTbody.innerHTML = '';
+                pintarRosterVacio();
             } else if (val) {
                 inputEquipoNombre.style.display = 'none';
                 inputEquipoNombre.required = false;
@@ -234,10 +241,12 @@ export function registerNuevoPartidoPista() {
                     showToast("Error al cargar jugadores del equipo", "error");
                     rosterTbody.innerHTML = '';
                 }
+                pintarRosterVacio();
             } else {
                 inputEquipoNombre.style.display = 'none';
                 inputEquipoNombre.required = false;
                 rosterTbody.innerHTML = '';
+                pintarRosterVacio();
             }
         });
 
@@ -259,7 +268,10 @@ export function registerNuevoPartidoPista() {
 
         // Add blank row
         btnAddPlayer.addEventListener('click', () => {
-            rosterTbody.appendChild(createRosterRow());
+            rosterTbody.querySelector('.roster-vacio')?.remove();
+            const fila = createRosterRow();
+            rosterTbody.appendChild(fila);
+            fila.querySelector('.roster-dorsal').focus();
         });
 
         // Video type toggle
@@ -267,7 +279,7 @@ export function registerNuevoPartidoPista() {
             radio.addEventListener('change', () => {
                 const tipo = document.querySelector('input[name="video-tipo"]:checked').value;
                 document.getElementById('youtube-input-group').style.display = tipo === 'youtube' ? 'block' : 'none';
-                document.getElementById('local-input-group').style.display = tipo === 'local' ? 'flex' : 'none';
+                document.getElementById('local-input-group').style.display = tipo === 'local' ? 'block' : 'none';
             });
         });
 
@@ -278,7 +290,7 @@ export function registerNuevoPartidoPista() {
                 const result = await window.api.openVideoFile(); // We reuse the main api for file dialog
                 if (result) {
                     videoFilePath = result;
-                    const fileName = result.split('/').pop().split('\\\\').pop();
+                    const fileName = result.split('/').pop().split('\\').pop();
                     document.getElementById('video-file-name').textContent = fileName;
                 }
             }

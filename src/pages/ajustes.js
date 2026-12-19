@@ -17,7 +17,7 @@ function renderPage(container) {
     container.innerHTML = `
         <div class="ajustes-page">
             <div class="page-header">
-                <h1 class="page-title">⚙️ Ajustes</h1>
+                <h1 class="page-title">Ajustes</h1>
                 <p class="page-subtitle">Personaliza el aspecto de la aplicación</p>
             </div>
 

@@ -2,6 +2,9 @@ import { router } from '../../router.js';
 import { showToast } from '../../utils/helpers.js';
 import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme, ACCENT_PRESETS } from '../../utils/theme.js';
 import { renderKeybindings, bindKeybindings } from '../../utils/settings-ui.js';
+import { SUBTIPOS_PISTA, TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
+import { LETRA_TIPO, TIPO_LETRA } from '../../utils/codigos-pista.js';
+import { tarjetaNube, montarNube } from './nube-panel.js';
 
 // The requested imports ask for setPrefs, applyTheme, applyDensity, applyAccentColor,
 // but the underlying theme.js uses savePrefs and applyPrefs. We map them internally
@@ -22,25 +25,11 @@ function renderPage(container) {
                 <div style="display: flex; align-items: center; gap: 16px;">
                     <button class="btn btn-secondary btn-icon" id="btn-back" title="Volver">←</button>
                     <div>
-                        <h1 class="page-title">⚙️ Ajustes (Pista)</h1>
+                        <h1 class="page-title">Ajustes</h1>
                         <p class="page-subtitle">Personaliza el aspecto de la aplicación y gestiona datos</p>
                     </div>
                 </div>
             </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🎬 Reproducción</h3>
-                <div class="setting-row"><div><div class="setting-label">Salto de vídeo</div><div class="setting-hint">Segundos al avanzar o retroceder</div></div><input type="number" id="video-seek-seconds" class="form-input" min="1" max="60" value="${prefs.videoSeekSeconds || 5}" style="width:90px"></div>
-                <div class="setting-row"><div><div class="setting-label">Velocidad inicial</div><div class="setting-hint">Se aplica a los nuevos scoutings</div></div><select id="video-default-speed" class="form-input" style="width:90px">${[0.5,0.75,1,1.25,1.5,2].map(speed => `<option value="${speed}" ${Number(prefs.videoDefaultSpeed || 1) === speed ? 'selected' : ''}>${speed}×</option>`).join('')}</select></div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🏐 Selección de jugador</h3>
-                <div class="setting-row"><div><div class="setting-label">Teclas numéricas</div><div class="setting-hint">Dorsales: escribes el dorsal. Posiciones (según el colocador, que debe ser único en pista; tras él van receptor, central, opuesto, receptor y central en orden de posición): 1 colocador/opuesto zaguero, 2 colocador/opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero, 7 líbero</div></div>
-                    <select id="player-select-mode" class="form-input" style="width:140px"><option value="dorsales" ${prefs.playerSelectMode !== 'posiciones' ? 'selected' : ''}>Dorsales</option><option value="posiciones" ${prefs.playerSelectMode === 'posiciones' ? 'selected' : ''}>Posiciones</option></select></div>
-            </div>
-
-            ${renderKeybindings('pista')}
 
             <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
                 <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">🎨 Apariencia</h3>
@@ -75,9 +64,9 @@ function renderPage(container) {
                     <div class="accent-picker" style="display: flex; gap: 8px;">
                         ${ACCENT_PRESETS.map(c => `
                             <button class="accent-swatch ${prefs.accent.toLowerCase() === c.value.toLowerCase() ? 'active' : ''}"
-                                data-accent="${c.value}" title="${c.name}" style="background:${c.value}; width: 24px; height: 24px; border-radius: 50%; border: ${prefs.accent.toLowerCase() === c.value.toLowerCase() ? '2px solid white' : 'none'}; cursor: pointer;"></button>
+                                data-accent="${c.value}" title="${c.name}" aria-label="Color ${c.name}" style="background:${c.value};"></button>
                         `).join('')}
-                        <label class="accent-swatch accent-custom" title="Color personalizado" style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #333; cursor: pointer;">
+                        <label class="accent-swatch accent-custom" title="Color personalizado">
                             <input type="color" id="accent-custom-input" value="${prefs.accent}" style="opacity: 0; position: absolute; width: 0; height: 0;">
                             <span style="font-size: 12px;">🎨</span>
                         </label>
@@ -103,6 +92,28 @@ function renderPage(container) {
                     <label><input type="checkbox" id="reduce-motion" ${prefs.reduceMotion ? 'checked' : ''}> Activado</label>
                 </div>
             </div>
+
+            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+                <h3 class="settings-section-title">🎬 Reproducción</h3>
+                <div class="setting-row"><div><div class="setting-label">Salto de vídeo</div><div class="setting-hint">Segundos al avanzar o retroceder</div></div><input type="number" id="video-seek-seconds" class="form-input" min="1" max="60" value="${prefs.videoSeekSeconds || 5}" style="width:90px"></div>
+                <div class="setting-row"><div><div class="setting-label">Velocidad inicial</div><div class="setting-hint">Se aplica a los nuevos scoutings</div></div><select id="video-default-speed" class="form-input" style="width:90px">${[0.5,0.75,1,1.25,1.5,2].map(speed => `<option value="${speed}" ${Number(prefs.videoDefaultSpeed || 1) === speed ? 'selected' : ''}>${speed}×</option>`).join('')}</select></div>
+            </div>
+
+            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+                <h3 class="settings-section-title">🏐 Selección de jugador</h3>
+                <div class="setting-row"><div><div class="setting-label">Teclas numéricas</div><div class="setting-hint">Dorsales: escribes el dorsal. Posiciones (según el colocador, que debe ser único en pista; tras él van receptor, central, opuesto, receptor y central en orden de posición): 1 colocador/opuesto zaguero, 2 colocador/opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero, 7 líbero</div></div>
+                    <select id="player-select-mode" class="form-input" style="width:140px"><option value="dorsales" ${prefs.playerSelectMode !== 'posiciones' ? 'selected' : ''}>Dorsales</option><option value="posiciones" ${prefs.playerSelectMode === 'posiciones' ? 'selected' : ''}>Posiciones</option></select></div>
+            </div>
+
+            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+                <h3 class="settings-section-title">🎯 Subtipo por defecto</h3>
+                <p class="setting-hint" style="margin-bottom:12px;">Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.</p>
+                ${Object.values(LETRA_TIPO).filter(tipo => SUBTIPOS_PISTA[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA[tipo]})</div></div><select class="form-input sub-defecto" data-tipo="${tipo}" style="width:180px"><option value="">Ninguno</option>${SUBTIPOS_PISTA[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefecto?.[tipo] === sub.key ? 'selected' : ''}>${sub.label} (${sub.key})</option>`).join('')}</select></div>`).join('')}
+            </div>
+
+            ${renderKeybindings('pista')}
+
+            ${tarjetaNube()}
 
             <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
                 <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">📲 Tablet</h3>
@@ -209,28 +220,26 @@ function bindEvents(container) {
     container.querySelectorAll('.accent-swatch[data-accent]').forEach(btn => {
         btn.addEventListener('click', () => {
             setPrefs({ accent: btn.dataset.accent });
-            container.querySelectorAll('.accent-swatch').forEach(b => {
-                b.classList.remove('active');
-                b.style.border = 'none';
-            });
+            container.querySelectorAll('.accent-swatch').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            btn.style.border = '2px solid white';
         });
     });
 
     const customInput = container.querySelector('#accent-custom-input');
     customInput?.addEventListener('input', (e) => {
         setPrefs({ accent: e.target.value });
-        container.querySelectorAll('.accent-swatch').forEach(b => {
-            b.classList.remove('active');
-            b.style.border = 'none';
-        });
+        container.querySelectorAll('.accent-swatch').forEach(b => b.classList.remove('active'));
     });
 
     container.querySelector('#video-seek-seconds')?.addEventListener('change', e => setPrefs({ videoSeekSeconds: Math.max(1, Math.min(60, Number(e.target.value) || 5)) }));
     container.querySelector('#video-default-speed')?.addEventListener('change', e => setPrefs({ videoDefaultSpeed: Number(e.target.value) }));
     container.querySelector('#player-select-mode')?.addEventListener('change', e => { setPrefs({ playerSelectMode: e.target.value }); showToast('Modo de selección actualizado', 'success'); });
+    container.querySelectorAll('.sub-defecto').forEach(sel => sel.addEventListener('change', () => {
+        setPrefs({ subtiposPorDefecto: { ...(getPrefs().subtiposPorDefecto || {}), [sel.dataset.tipo]: sel.value } });
+        showToast('Subtipo por defecto actualizado', 'success');
+    }));
     bindKeybindings(container, 'pista', () => renderPage(container));
+    montarNube(container);
 
     container.querySelector('#btn-importar-todo-tablet')?.addEventListener('click', async () => {
         const salida = container.querySelector('#resultado-import-tablet');

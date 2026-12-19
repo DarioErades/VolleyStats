@@ -13,7 +13,7 @@
 
     --text-primary: #e4ecf8;
     --text-secondary: #9db0cb;
-    --text-muted: #5d6f8d;
+    --text-muted: #7f92b0;
 
     --border: #1a2640;
     --glass: rgba(255, 255, 255, 0.02);
@@ -52,7 +52,7 @@
     --bg-input: #f4f7fb;
     --text-primary: #0d1830;
     --text-secondary: #43536e;
-    --text-muted: #7d8ca5;
+    --text-muted: #5f6e87;
     --border: #d3dce9;
     --glass-border: #d3dce9;
     --nv-rival: #ca8a04;
@@ -298,7 +298,7 @@
 [data-ui="nuevo"] .scouting-layout {
     grid-template-columns: minmax(340px, 400px) 1fr;
     gap: 10px;
-    height: calc(100vh - 32px);
+    height: calc(100vh / var(--ui-zoom, 1) - 32px);
 }
 [data-ui="nuevo"] .scouting-layout .action-panel { grid-column: 1; }
 [data-ui="nuevo"] .scouting-layout .scouting-left-column { grid-column: 2; }
