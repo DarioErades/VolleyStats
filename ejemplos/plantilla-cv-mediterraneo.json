@@ -1,0 +1,69 @@
+{
+  "format": "volleystats-roster",
+  "version": 1,
+  "exportedAt": "2026-11-02T10:00:00.000Z",
+  "team": "CV Mediterráneo",
+  "teamUid": "ej-cv-mediterraneo",
+  "roster": [
+    {
+      "dorsal": 1,
+      "name": "Lucas Navarro",
+      "pos": "S"
+    },
+    {
+      "dorsal": 4,
+      "name": "Mateo Serrano",
+      "pos": "OH"
+    },
+    {
+      "dorsal": 6,
+      "name": "Hugo Molina",
+      "pos": "MB"
+    },
+    {
+      "dorsal": 8,
+      "name": "Adrián Delgado",
+      "pos": "OP"
+    },
+    {
+      "dorsal": 10,
+      "name": "Pablo Vidal",
+      "pos": "OH"
+    },
+    {
+      "dorsal": 12,
+      "name": "Sergio Castro",
+      "pos": "MB"
+    },
+    {
+      "dorsal": 14,
+      "name": "Daniel Ortiz",
+      "pos": "L"
+    },
+    {
+      "dorsal": 2,
+      "name": "Iván Lozano",
+      "pos": "S"
+    },
+    {
+      "dorsal": 7,
+      "name": "Marcos Prieto",
+      "pos": "OH"
+    },
+    {
+      "dorsal": 9,
+      "name": "Álvaro Méndez",
+      "pos": "OP"
+    },
+    {
+      "dorsal": 15,
+      "name": "Jorge Cano",
+      "pos": "MB"
+    },
+    {
+      "dorsal": 18,
+      "name": "Raúl Blanco",
+      "pos": "L"
+    }
+  ]
+}

@@ -80,6 +80,12 @@ npm run start:nube
 
 ---
 
+## Datos de ejemplo
+
+La carpeta [`ejemplos/`](ejemplos/README.md) incluye archivos JSON listos para importar en **VolleyStats PC** y **VolleyStats Tablet** con datos 100 % ficticios (plantilla de 12 jugadores, un partido completo 3-1 y una temporada de 3 partidos) para probar gráficas, rotaciones, informes PDF y sincronización nube al instante.
+
+---
+
 ## Estructura del repositorio
 
 ```text
@@ -87,10 +93,11 @@ VolleyStats/
 ├── pc/                  # App de escritorio (Electron + Vite)
 ├── tablet/              # App Android (Capacitor) y servidor OTA
 ├── servidor-nube/       # Backend de sincronización y web de estadísticas
+├── ejemplos/            # Plantilla, partido y temporada ficticios para importar
 ├── scripts/
 │   └── lint.mjs         # Comprobación de sintaxis de todo el monorepo
 ├── .github/
-│   ├── workflows/       # CI en push/PR (ci.yml) y releases de Windows (build.yml)
+│   ├── workflows/       # CI en push/PR (ci.yml) y releases multiplataforma (build.yml)
 │   └── ISSUE_TEMPLATE/  # Plantillas de issues y pull requests
 ├── .editorconfig        # Formato consistente en todo el monorepo
 ├── LICENSE              # Licencia MIT
@@ -102,7 +109,7 @@ VolleyStats/
 ## Integración continua y releases
 
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): ejecuta `npm run lint`, `npm run nube:lib` y `npm test` en cada `push` a `main` y en cada Pull Request.
-- [`.github/workflows/build.yml`](.github/workflows/build.yml): al publicar una etiqueta `v*`, compila los instaladores de Windows (`VolleyStats-Setup.exe` y `.zip` portable) y crea la release en GitHub.
+- [`.github/workflows/build.yml`](.github/workflows/build.yml): al publicar una etiqueta `v*`, compila y adjunta en GitHub Releases todos los instaladores: **Windows** (`.exe` y `.zip`), **Linux** (`.deb` y `.rpm`), **macOS** (`.zip`) y **Android Tablet** (`.apk`).
 
 ---
 
