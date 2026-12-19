@@ -1,20 +1,49 @@
 // Informe completo de un partido: marcador punto a punto, estadísticas por jugador y set,
 // rotaciones, cómo se ganaron los puntos, patrones e historial. En modo complejo, también el rival.
-import { calcularStatsPista, detectarPatronesPista } from '../../lib/stats-calculator-pista.js';
-import { analizarEquipo } from '../../lib/estadisticas-equipo-pista.js';
-import { resumirRallies, rendimientoPorRotacion, resumenSet } from '../../lib/rallies-pista.js';
+import { rendimientoPorRotacion, resumenSet } from '../../lib/rallies-pista.js';
 import { estado, victoria, equipos } from '../estado.js';
 import { api } from '../api.js';
 import { esc, pct, fPct, fNum, fFecha, kpi, tabla, calor, vacio, barraCodigos, jugadorHtml, toast } from '../util.js';
 import { grafica, lienzo, color, COLORES } from '../graficas.js';
-import { evolucionMarcador, historial, distribucionCodigos, FUNDAMENTOS } from '../calculos.js';
+import { evolucionMarcador, historial, estadisticasPartido, FUNDAMENTOS } from '../calculos.js';
 import { abrirModalPdf } from '../pdf.js';
+
+const ICONO_OCULTAR = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
 export function vistaPartido(cont, ctx) {
   const p = estado.datos.get(ctx.partido);
   if (!p) { cont.innerHTML = vacio('Partido no encontrado', 'Puede que se haya borrado.'); return; }
   let lado = 'local';
   let setSel = 0;
+  const ocultos = new Set();
+  let menuJugAbierto = false;
+
+  const cerrarMenu = (e) => {
+    if (!cont.isConnected) {
+      document.removeEventListener('click', cerrarMenu);
+      document.removeEventListener('keydown', alTecla);
+      return;
+    }
+    if (menuJugAbierto && !e.target.closest('.filtro-jugadores')) {
+      menuJugAbierto = false;
+      cont.querySelector('.filtro-jugadores')?.classList.remove('abierto');
+      cont.querySelector('#btn-jugadores')?.setAttribute('aria-expanded', 'false');
+    }
+  };
+  const alTecla = (e) => {
+    if (!cont.isConnected) {
+      document.removeEventListener('click', cerrarMenu);
+      document.removeEventListener('keydown', alTecla);
+      return;
+    }
+    if (e.key === 'Escape' && menuJugAbierto) {
+      menuJugAbierto = false;
+      cont.querySelector('.filtro-jugadores')?.classList.remove('abierto');
+      cont.querySelector('#btn-jugadores')?.setAttribute('aria-expanded', 'false');
+    }
+  };
+  document.addEventListener('click', cerrarMenu);
+  document.addEventListener('keydown', alTecla);
 
   const pintar = () => {
     const accionesLado = lado === 'local' ? p.acciones : p.accionesRival;
@@ -26,12 +55,8 @@ export function vistaPartido(cont, ctx) {
     const ganados = finSets.filter((a) => a.resultado === 'local').length;
     const nombreLado = lado === 'local' ? p.equipo_nombre : p.rival_nombre;
 
-    const st = calcularStatsPista(acciones, roster);
-    const r = analizarEquipo([{ ...p, acciones }], []);
-    const rallies = resumirRallies(acciones);
+    const { st, r, rallies, patrones, dist, jugadores, todosJugadores } = estadisticasPartido(p, { acciones, roster, ocultos });
     const porRot = rendimientoPorRotacion(rallies);
-    const patrones = detectarPatronesPista(acciones, roster);
-    const dist = distribucionCodigos([{ acciones }]);
     const evol = evolucionMarcador(accionesLado);
     const hist = historial(acciones);
     const eq = equipos().find((e) => e.partidos.includes(p));
@@ -40,11 +65,17 @@ export function vistaPartido(cont, ctx) {
     const bp = pct(r.global.bp.ganados, r.global.bp.total);
     const T = st.totalEquipo;
 
-    const jugadores = Object.values(st.porJugador).filter((j) => j.saque.total + j.recepcion.total + j.ataque.total + j.bloqueo.total + j.defensa.total > 0);
+    const mapaJug = new Map(todosJugadores.map((j) => [Number(j.dorsal), j.nombre || '']));
+    ocultos.forEach((d) => { if (!mapaJug.has(d)) mapaJug.set(d, roster.find((x) => Number(x.dorsal) === d)?.nombre || ''); });
+    const listaFiltro = [...mapaJug.entries()].sort((a, b) => a[0] - b[0]).map(([dorsal, nombre]) => ({ dorsal, nombre }));
+    const ocultosOrdenados = [...ocultos].sort((a, b) => a - b);
+    const etiquetaJug = (d) => (mapaJug.get(d) ? `#${d} ${mapaJug.get(d)}` : `#${d}`);
+
     const tJug = tabla({
+      id: 'tabla-jugadores-partido',
       grupos: [{ n: 2, t: '' }, { n: 2, t: 'Puntos' }, { n: 4, t: 'Saque' }, { n: 4, t: 'Recepción' }, { n: 5, t: 'Ataque' }, { n: 2, t: 'Bloqueo' }, { n: 2, t: 'Defensa' }],
       columnas: [
-        { k: 'dorsal', t: 'Jugador', clase: 'txt', v: (j) => Number(j.dorsal), f: (j) => eq && lado === 'local' ? `<a href="#/equipo/${encodeURIComponent(eq.clave)}/jugador/${j.dorsal}">${jugadorHtml(j.dorsal, j.nombre)}</a>` : jugadorHtml(j.dorsal, j.nombre) },
+        { k: 'dorsal', t: 'Jugador', clase: 'txt', v: (j) => Number(j.dorsal), f: (j) => `<span class="celda-jugador">${eq && lado === 'local' ? `<a href="#/equipo/${encodeURIComponent(eq.clave)}/jugador/${j.dorsal}">${jugadorHtml(j.dorsal, j.nombre)}</a>` : jugadorHtml(j.dorsal, j.nombre)}<button type="button" class="btn-ocultar" data-ocultar="${j.dorsal}" title="Ocultar jugador de las estadísticas" aria-label="Ocultar jugador ${esc(j.dorsal)}">${ICONO_OCULTAR}</button></span>` },
         { k: 'voto', t: 'Voto', f: (j) => calor(j.voto, 4.5, 7.5, fNum(j.voto, 1)) },
         { k: 'pt', t: 'Tot', clase: 'sep', v: (j) => j.puntos.total - j.puntos.errorAdversario, f: (j) => j.puntos.saque + j.puntos.ataque + j.puntos.bloqueo },
         { k: 'gp', t: 'G−P', v: (j) => j.gananciasPerdidas, f: (j) => `<span class="${j.gananciasPerdidas > 0 ? 'ok' : j.gananciasPerdidas < 0 ? 'bad' : ''}">${j.gananciasPerdidas > 0 ? '+' : ''}${j.gananciasPerdidas}</span>` },
@@ -69,7 +100,7 @@ export function vistaPartido(cont, ctx) {
       filas: jugadores,
       ordenInicial: { i: 0, dir: 'asc' },
       pie: {
-        dorsal: '<b class="txt">Equipo</b>', voto: fNum(T.voto, 1), pt: T.puntos.saque + T.puntos.ataque + T.puntos.bloqueo, gp: T.gananciasPerdidas,
+        dorsal: `<b class="txt">${ocultos.size ? `Equipo (sin ${ocultos.size})` : 'Equipo'}</b>`, voto: fNum(T.voto, 1), pt: T.puntos.saque + T.puntos.ataque + T.puntos.bloqueo, gp: T.gananciasPerdidas,
         st: T.saque.total, sp: T.saque.puntos, se: T.saque.errores, spos: T.saque.positivos,
         rt: T.recepcion.total, re: T.recepcion.errores, rp: T.recepcion.total ? `${T.recepcion.posPct}%` : '–', rx: T.recepcion.total ? `${T.recepcion.excPct}%` : '–',
         at: T.ataque.total, ap: T.ataque.puntos, ae: T.ataque.errores, ab: T.ataque.bloqueados, apc: T.ataque.total ? `${T.ataque.ptsPct}%` : '–',
@@ -77,7 +108,9 @@ export function vistaPartido(cont, ctx) {
       }
     });
 
-    const filasTiempo = tiempo ? Object.entries(tiempo).map(([d, t]) => ({ dorsal: Number(d), nombre: p.roster.find((x) => Number(x.dorsal) === Number(d))?.nombre || '', ...t })) : [];
+    const filasTiempo = tiempo ? Object.entries(tiempo)
+      .map(([d, t]) => ({ dorsal: Number(d), nombre: p.roster.find((x) => Number(x.dorsal) === Number(d))?.nombre || '', ...t }))
+      .filter((j) => !ocultos.has(j.dorsal)) : [];
     const tTiempo = tabla({
       columnas: [
         { k: 'dorsal', t: 'Jugador', clase: 'txt', f: (j) => jugadorHtml(j.dorsal, j.nombre) },
@@ -105,11 +138,37 @@ export function vistaPartido(cont, ctx) {
       <div class="filtros">
         ${p.modo_scouting === 'complejo' ? `<div class="segmentado" id="sel-lado"><button data-lado="local" class="${lado === 'local' ? 'activo' : ''}">${esc(p.equipo_nombre)}</button><button data-lado="rival" class="${lado === 'rival' ? 'activo' : ''}">${esc(p.rival_nombre)}</button></div>` : ''}
         <div class="segmentado" id="sel-set"><button data-set="0" class="${!setSel ? 'activo' : ''}">Partido</button>${sets.map((s) => `<button data-set="${s}" class="${setSel === s ? 'activo' : ''}">Set ${s}</button>`).join('')}</div>
+        ${listaFiltro.length ? `<div class="filtro-jugadores ${menuJugAbierto ? 'abierto' : ''}">
+          <button type="button" class="btn btn-sm ${ocultos.size ? 'btn-activo' : ''}" id="btn-jugadores" aria-haspopup="true" aria-expanded="${menuJugAbierto}">
+            Ocultar jugadores${ocultos.size ? ` (${ocultos.size})` : ''} ▾
+          </button>
+          <div class="menu-jugadores" role="menu">
+            <div class="menu-jugadores-cab">
+              <span>Jugadores en las estadísticas</span>
+              ${ocultos.size ? '<button type="button" class="btn-enlace" data-mostrar-todos>Mostrar todos</button>' : ''}
+            </div>
+            <div class="menu-jugadores-lista">
+              ${listaFiltro.map((j) => {
+                const oculto = ocultos.has(j.dorsal);
+                return `<button type="button" class="jug-opcion ${oculto ? 'oculto' : ''}" data-alternar-jugador="${j.dorsal}">
+                  <span class="check-box">${oculto ? '' : '✓'}</span>
+                  ${jugadorHtml(j.dorsal, j.nombre)}
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>` : ''}
         <span class="espaciador"></span>
         <button type="button" class="btn btn-sm btn-primario" id="btn-pdf">Exportar PDF</button>
         ${p.video_url && /^https?:/.test(p.video_url) ? `<a class="btn btn-sm" href="${esc(p.video_url)}" target="_blank" rel="noopener">Ver vídeo</a>` : ''}
         ${estado.yo.clubs.find((c) => c.id === estado.clubId)?.rol === 'admin' ? '<button class="btn btn-sm btn-peligro" id="btn-borrar">Borrar de la nube</button>' : ''}
       </div>
+
+      ${ocultosOrdenados.length ? `<div class="barra-ocultos">
+        <span class="muted">Estadísticas globales sin contar a:</span>
+        ${ocultosOrdenados.map((d) => `<button type="button" class="chip acc chip-btn" data-mostrar-jugador="${d}" title="Volver a incluir en las estadísticas">${esc(etiquetaJug(d))} ✕</button>`).join('')}
+        <button type="button" class="btn btn-sm" data-mostrar-todos>Mostrar todos</button>
+      </div>` : ''}
 
       <div class="kpis">
         ${kpi('Side-out', fPct(so), `${r.global.so.ganados}/${r.global.so.total}`, { barra: so, destacado: true })}
@@ -176,9 +235,39 @@ export function vistaPartido(cont, ctx) {
     tJug.montar();
     if (filasTiempo.length && lado === 'local') tTiempo.montar();
     cont.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { setSel = Number(b.dataset.set); pintar(); }));
-    cont.querySelectorAll('[data-lado]').forEach((b) => b.addEventListener('click', () => { lado = b.dataset.lado; setSel = 0; pintar(); }));
+    cont.querySelectorAll('[data-lado]').forEach((b) => b.addEventListener('click', () => { lado = b.dataset.lado; setSel = 0; ocultos.clear(); menuJugAbierto = false; pintar(); }));
+    cont.querySelector('#btn-jugadores')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      menuJugAbierto = !menuJugAbierto;
+      const caja = cont.querySelector('.filtro-jugadores');
+      caja?.classList.toggle('abierto', menuJugAbierto);
+      e.currentTarget.setAttribute('aria-expanded', String(menuJugAbierto));
+    });
+    cont.querySelectorAll('[data-alternar-jugador]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const d = Number(b.dataset.alternarJugador);
+      if (ocultos.has(d)) ocultos.delete(d); else ocultos.add(d);
+      pintar();
+    }));
+    cont.querySelectorAll('[data-mostrar-jugador]').forEach((b) => b.addEventListener('click', () => {
+      ocultos.delete(Number(b.dataset.mostrarJugador));
+      pintar();
+    }));
+    cont.querySelectorAll('[data-mostrar-todos]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ocultos.clear();
+      menuJugAbierto = false;
+      pintar();
+    }));
+    cont.querySelector('#tabla-jugadores-partido')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ocultar]');
+      if (!btn) return;
+      e.preventDefault();
+      ocultos.add(Number(btn.dataset.ocultar));
+      pintar();
+    });
     cont.querySelector('#btn-pdf')?.addEventListener('click', () => {
-      abrirModalPdf({ partido: p, rosterRival, ladoInicial: lado, setInicial: setSel });
+      abrirModalPdf({ partido: p, rosterRival, ladoInicial: lado, setInicial: setSel, ocultosInicial: new Set(ocultos) });
     });
     cont.querySelector('#btn-borrar')?.addEventListener('click', async () => {
       if (!confirm('¿Borrar este partido de la nube? Se borrará también en los dispositivos vinculados al sincronizar.')) return;

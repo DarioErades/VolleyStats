@@ -1,11 +1,9 @@
 // Generador de informe PDF para la vista de partido en la web.
 // Abre un diálogo para elegir alcance (partido o set) y secciones, construye un HTML A4 apaisado
 // autocontenido y lanza el diálogo de impresión del navegador ("Guardar como PDF").
-import { calcularStatsPista, detectarPatronesPista } from '../lib/stats-calculator-pista.js';
-import { analizarEquipo } from '../lib/estadisticas-equipo-pista.js';
-import { resumirRallies, rendimientoPorRotacion, resumenSet } from '../lib/rallies-pista.js';
+import { rendimientoPorRotacion, resumenSet } from '../lib/rallies-pista.js';
 import { esc, pct, fPct, fNum, fFecha, COLORES_CODIGO } from './util.js';
-import { evolucionMarcador, historial, distribucionCodigos, FUNDAMENTOS } from './calculos.js';
+import { evolucionMarcador, historial, estadisticasPartido, FUNDAMENTOS } from './calculos.js';
 
 const PDF_KEY = 'vs.web.pdf';
 
@@ -35,7 +33,7 @@ function guardarSecciones(sel) {
 
 function imprimirHtml(nombre, html) {
   const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;width:1123px;height:794px;left:-10000px;top:0;border:0';
+  f.style.cssText = 'position:fixed;width:1047px;height:718px;left:-10000px;top:0;border:0';
   document.body.appendChild(f);
   f.onload = () => {
     const prev = document.title;
@@ -48,10 +46,12 @@ function imprimirHtml(nombre, html) {
   f.srcdoc = html;
 }
 
-export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', setInicial = 0 }) {
+export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', setInicial = 0, ocultosInicial = new Set() }) {
   const sel = leerSecciones();
   let lado = ladoInicial;
   let setSel = setInicial;
+  let aplicarOcultos = ocultosInicial.size > 0;
+  const dorsalesOcultos = [...ocultosInicial].sort((a, b) => a - b);
 
   const ov = document.createElement('div');
   ov.className = 'modal-fondo';
@@ -88,6 +88,14 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
             ${sets.map((s) => `<button type="button" data-pset="${s}" class="${setSel === s ? 'activo' : ''}">Set ${s}</button>`).join('')}
           </div>
         </div>
+        ${lado === ladoInicial && dorsalesOcultos.length ? `
+          <div class="modal-bloque">
+            <div class="modal-etq">Jugadores ocultos</div>
+            <button type="button" class="check-fila ${aplicarOcultos ? 'on' : ''}" data-pocultos>
+              <span class="check-box">${aplicarOcultos ? '✓' : ''}</span>
+              <span>Excluir ${esc(dorsalesOcultos.map((d) => `#${d}`).join(', '))} de las estadísticas</span>
+            </button>
+          </div>` : ''}
         <div class="modal-bloque">
           <div class="modal-etq">Qué incluir</div>
           <div class="modal-checks">
@@ -111,6 +119,7 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
     if (pl) { lado = pl.dataset.plado; setSel = 0; return pintar(); }
     const ps = e.target.closest('[data-pset]');
     if (ps) { setSel = Number(ps.dataset.pset); return pintar(); }
+    if (e.target.closest('[data-pocultos]')) { aplicarOcultos = !aplicarOcultos; return pintar(); }
     const sec = e.target.closest('[data-sec]');
     if (sec) {
       const id = sec.dataset.sec;
@@ -122,7 +131,8 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
       cerrar();
       const alcance = setSel ? `set${setSel}` : 'partido';
       const nombre = `informe_${partido.equipo_nombre}_vs_${partido.rival_nombre}_${partido.fecha || ''}_${alcance}`.replace(/[^\w.-]+/g, '_');
-      imprimirHtml(nombre, htmlPdf({ partido, rosterRival, lado, setSel, sel }));
+      const ocultosPdf = lado === ladoInicial && aplicarOcultos ? ocultosInicial : new Set();
+      imprimirHtml(nombre, htmlPdf({ partido, rosterRival, lado, setSel, sel, ocultos: ocultosPdf }));
     }
   });
 
@@ -157,13 +167,17 @@ function barraCodigosPdf(cuenta, total) {
 function marcadorPdf(evol, resSet, setSel) {
   const lista = setSel ? evol.filter((x) => x.set === setSel) : evol;
   if (!lista.length) return '<div class="card panel"><span class="muted">Sin puntos registrados.</span></div>';
-  const porFila = 34;
+  const anchoUtil = 980;
+  const maxPorLinea = 65;
   return lista.map((s) => {
     const info = resSet.find((x) => x.s === s.set);
+    const porFila = s.puntos.length > maxPorLinea ? Math.ceil(s.puntos.length / 2) : Math.max(1, s.puntos.length);
+    const caja = Math.min(17, Math.max(12, Math.floor(anchoUtil / porFila) - 2));
+    const fs = caja < 15 ? 7.5 : 8.5;
     const bloques = [];
     for (let i = 0; i < s.puntos.length; i += porFila) {
       const trozo = s.puntos.slice(i, i + porFila);
-      bloques.push(`<div class="flow">
+      bloques.push(`<div class="flow" style="--pt:${caja}px;--pt-fs:${fs}px">
         <div class="flow-row">
           <div class="flow-lab">LOC</div>
           ${trozo.map((pt) => pt.gana === 'local' ? `<div class="pt local">${pt.l}</div>` : '<div class="pt"></div>').join('')}
@@ -190,7 +204,7 @@ function marcadorPdf(evol, resSet, setSel) {
   }).join('');
 }
 
-function htmlPdf({ partido: p, rosterRival, lado, setSel, sel }) {
+function htmlPdf({ partido: p, rosterRival, lado, setSel, sel, ocultos = new Set() }) {
   const accionesLado = lado === 'local' ? p.acciones : p.accionesRival;
   const roster = lado === 'local' ? p.roster : rosterRival(p);
   const sets = [...new Set(accionesLado.filter((a) => a.tipo_accion !== 'fin_set').map((a) => Number(a.set_numero)))].sort((a, b) => a - b);
@@ -198,26 +212,23 @@ function htmlPdf({ partido: p, rosterRival, lado, setSel, sel }) {
   const finSets = p.accionesOriginales.filter((a) => a.tipo_accion === 'fin_set');
   const ganados = finSets.filter((a) => a.resultado === 'local').length;
   const nombreLado = lado === 'local' ? p.equipo_nombre : p.rival_nombre;
+  const ocultosOrdenados = [...ocultos].sort((a, b) => a - b);
 
-  const st = calcularStatsPista(acciones, roster);
-  const r = analizarEquipo([{ ...p, acciones }], []);
-  const rallies = resumirRallies(acciones);
+  const { st, r, rallies, patrones, dist, jugadores } = estadisticasPartido(p, { acciones, roster, ocultos });
   const porRot = rendimientoPorRotacion(rallies);
-  const patrones = detectarPatronesPista(acciones, roster);
-  const dist = distribucionCodigos([{ acciones }]);
   const evol = evolucionMarcador(accionesLado);
   const hist = historial(acciones);
   const tiempo = p.tiempo_jugado ? (() => { try { return JSON.parse(p.tiempo_jugado); } catch { return null; } })() : null;
   const filasTiempo = tiempo && lado === 'local'
-    ? Object.entries(tiempo).map(([d, t]) => ({ dorsal: Number(d), nombre: p.roster.find((x) => Number(x.dorsal) === Number(d))?.nombre || '', ...t })).sort((a, b) => b.puntosJugados - a.puntosJugados)
+    ? Object.entries(tiempo)
+      .map(([d, t]) => ({ dorsal: Number(d), nombre: p.roster.find((x) => Number(x.dorsal) === Number(d))?.nombre || '', ...t }))
+      .filter((j) => !ocultos.has(j.dorsal))
+      .sort((a, b) => b.puntosJugados - a.puntosJugados)
     : [];
   const resSet = sets.map((s) => ({ s, ...resumenSet(rallies.filter((x) => x.set === s)) }));
   const so = pct(r.global.so.ganados, r.global.so.total);
   const bp = pct(r.global.bp.ganados, r.global.bp.total);
   const T = st.totalEquipo;
-  const jugadores = Object.values(st.porJugador)
-    .filter((j) => j.saque.total + j.recepcion.total + j.ataque.total + j.bloqueo.total + j.defensa.total > 0)
-    .sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
 
   const bloque = (id, titulo, html) => (sel.has(id) && html ? `<section>${titulo ? `<h2>${titulo}</h2>` : ''}${html}</section>` : '');
 
@@ -274,7 +285,7 @@ function htmlPdf({ partido: p, rosterRival, lado, setSel, sel }) {
     </tbody>
     <tfoot>
       <tr>
-        <td class="l">Equipo</td><td>${fNum(T.voto, 1)}</td><td>${T.puntos.saque + T.puntos.ataque + T.puntos.bloqueo}</td><td>${T.gananciasPerdidas > 0 ? '+' : ''}${T.gananciasPerdidas}</td>
+        <td class="l">${ocultosOrdenados.length ? `Equipo (sin ${ocultosOrdenados.length})` : 'Equipo'}</td><td>${fNum(T.voto, 1)}</td><td>${T.puntos.saque + T.puntos.ataque + T.puntos.bloqueo}</td><td>${T.gananciasPerdidas > 0 ? '+' : ''}${T.gananciasPerdidas}</td>
         <td>${T.saque.total}</td><td>${T.saque.puntos}</td><td>${T.saque.errores}</td><td>${T.saque.positivos}</td>
         <td>${T.recepcion.total}</td><td>${T.recepcion.errores}</td><td>${T.recepcion.total ? `${T.recepcion.posPct}%` : '–'}</td><td>${T.recepcion.total ? `${T.recepcion.excPct}%` : '–'}</td>
         <td>${T.ataque.total}</td><td>${T.ataque.puntos}</td><td>${T.ataque.errores}</td><td>${T.ataque.bloqueados}</td><td>${T.ataque.total ? `${T.ataque.ptsPct}%` : '–'}</td>
@@ -361,7 +372,7 @@ function htmlPdf({ partido: p, rosterRival, lado, setSel, sel }) {
     <header class="cab">
       <div>
         <h1>${esc(p.equipo_nombre)} <span class="muted">vs</span> ${esc(p.rival_nombre)}</h1>
-        <div class="muted">${esc(fFecha(p.fecha))}${p.torneo ? ` · ${esc(p.torneo)}` : ''}${p.fase ? ` · ${esc(p.fase)}` : ''} · ${setSel ? `Set ${setSel}` : 'Partido completo'}${p.modo_scouting === 'complejo' ? ` · ${esc(nombreLado)}` : ''}</div>
+        <div class="muted">${esc(fFecha(p.fecha))}${p.torneo ? ` · ${esc(p.torneo)}` : ''}${p.fase ? ` · ${esc(p.fase)}` : ''} · ${setSel ? `Set ${setSel}` : 'Partido completo'}${p.modo_scouting === 'complejo' ? ` · ${esc(nombreLado)}` : ''}${ocultosOrdenados.length ? ` · Sin ${esc(ocultosOrdenados.map((d) => `#${d}`).join(', '))}` : ''}</div>
       </div>
       <div class="res"><b class="num">${esc(marcadorFinal)}</b><div class="muted num">${esc(parciales)}</div></div>
     </header>
@@ -369,7 +380,7 @@ function htmlPdf({ partido: p, rosterRival, lado, setSel, sel }) {
     <footer class="muted">Generado con VolleyStats Web · ${new Date().toLocaleString('es-ES')}</footer>
     <script>
       document.querySelectorAll('table, .flow').forEach(function (t) {
-        var ancho = t.scrollWidth, max = document.body.clientWidth;
+        var ancho = t.scrollWidth, max = t.clientWidth || document.body.clientWidth;
         if (ancho > max) t.style.zoom = String(max / ancho);
       });
     </script>
@@ -416,12 +427,13 @@ const CSS_PDF = `
   .pill.good { background: #dcfce7; color: #15803d; } .pill.bad { background: #ffe4e6; color: #be123c; }
   .flow-card { break-inside: avoid; }
   .flow-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
-  .flow { margin-bottom: 6px; } .flow-row { display: flex; align-items: center; }
+  .flow { margin-bottom: 6px; } .flow:last-child { margin-bottom: 0; }
+  .flow-row { display: flex; align-items: center; }
   .flow-row + .flow-row { margin-top: 2px; }
-  .flow-lab { min-width: 30px; font-size: 9px; font-weight: 900; color: #475569; }
-  .pt { flex: none; width: 20px; height: 20px; margin: 0 1px; border-radius: 4px; display: grid; place-items: center; font-size: 9px; font-weight: 800; color: #fff; }
+  .flow-lab { flex: none; width: 26px; font-size: 8.5px; font-weight: 900; color: #475569; }
+  .pt { flex: none; width: var(--pt, 17px); height: var(--pt, 17px); margin: 0 1px; border-radius: 3px; display: grid; place-items: center; font-size: var(--pt-fs, 8.5px); font-weight: 800; color: #fff; }
   .pt.local { background: #22c55e; } .pt.rival { background: #f43f5e; }
-  .pt-idx { flex: none; width: 20px; margin: 0 1px; text-align: center; font-size: 8px; color: #94a3b8; }
+  .pt-idx { flex: none; width: var(--pt, 17px); margin: 0 1px; text-align: center; font-size: 7.5px; color: #94a3b8; }
   .patron { display: flex; gap: 6px; padding: 4px 0; border-bottom: 1px solid #f1f5f9; font-size: 10.5px; }
   .patron:last-child { border-bottom: 0; }
   .hist { display: flex; flex-direction: column; }

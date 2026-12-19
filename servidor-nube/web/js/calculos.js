@@ -1,6 +1,7 @@
 // Cálculos extra para la web, sobre los mismos datos y reglas que la app (lib/).
 import { resumirRallies, cierraPunto } from '../lib/rallies-pista.js';
-import { calcularStatsPista } from '../lib/stats-calculator-pista.js';
+import { calcularStatsPista, detectarPatronesPista } from '../lib/stats-calculator-pista.js';
+import { analizarEquipo } from '../lib/estadisticas-equipo-pista.js';
 
 export const FUNDAMENTOS = [
   { k: 'saque', t: 'Saque' }, { k: 'recepcion', t: 'Recepción' }, { k: 'ataque', t: 'Ataque' },
@@ -102,4 +103,105 @@ export function mediaMovil(serie, n = 3) {
     const v = serie.slice(Math.max(0, i - n + 1), i + 1).filter((x) => x != null);
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   });
+}
+
+const TIPOS_JUGADOR = new Set(['saque', 'recepcion', 'colocacion', 'ataque', 'bloqueo', 'defensa', 'freeball']);
+
+function clasificarCierre(accion, ganador) {
+  const t = accion.tipo_accion;
+  if (ganador === 'local') {
+    if (t === 'ataque') return 'Ataque directo';
+    if (t === 'saque') return 'Ace';
+    if (t === 'bloqueo') return 'Bloqueo';
+    if (t === 'rival' || t === 'error_general') return 'Error del rival';
+    return 'Otros';
+  }
+  if (t === 'saque') return 'Error de saque';
+  if (t === 'recepcion') return 'Error de recepción';
+  if (t === 'ataque') return accion.resultado === '/' ? 'Ataque bloqueado' : 'Error de ataque';
+  if (t === 'defensa') return 'Error de defensa';
+  if (t === 'bloqueo') return 'Error de bloqueo';
+  if (t === 'error_general') return 'Error general';
+  if (t === 'rival') return 'Punto directo del rival';
+  return 'Otros';
+}
+
+function ataqueSegunRecepcion(rallies, ocultos) {
+  const celda = () => ({ tot: 0, err: 0, blq: 0, pts: 0 });
+  const sumar = (c, a) => {
+    c.tot++;
+    if (a.resultado === '=') c.err++;
+    if (a.resultado === '/') c.blq++;
+    if (a.resultado === '#') c.pts++;
+  };
+  const pos = celda(); const neg = celda(); const contra = celda();
+  rallies.forEach((r) => {
+    const rec = r.acciones.find((a) => a.tipo_accion === 'recepcion');
+    const ataques = r.acciones.filter((a) => a.tipo_accion === 'ataque');
+    if (rec && ataques.length) {
+      const primero = ataques[0];
+      if (!ocultos.has(Number(primero.dorsal))) {
+        const esPos = rec.resultado === '#' || rec.resultado === '+';
+        sumar(esPos ? pos : neg, primero);
+      }
+    } else if (!rec && ataques.length) {
+      ataques.forEach((a) => {
+        if (!ocultos.has(Number(a.dorsal))) sumar(contra, a);
+      });
+    }
+  });
+  const fmt = (c) => ({ tot: c.tot, err: c.err, blq: c.blq, ptsPct: `${c.tot ? Math.round((c.pts / c.tot) * 100) : 0}%` });
+  return { ataquePos: fmt(pos), ataqueNeg: fmt(neg), contraataque: fmt(contra) };
+}
+
+const tieneActividad = (j) => j.saque.total + j.recepcion.total + j.ataque.total + j.bloqueo.total + j.defensa.total > 0;
+
+// Estadísticas del partido excluyendo las acciones de `ocultos` sin alterar rallies ni marcador.
+export function estadisticasPartido(partido, { acciones, roster, ocultos = new Set() }) {
+  const rallies = resumirRallies(acciones);
+  const stCompleto = calcularStatsPista(acciones, roster);
+  const todosJugadores = Object.values(stCompleto.porJugador)
+    .filter(tieneActividad)
+    .sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
+  const rBase = analizarEquipo([{ ...partido, acciones }], []);
+
+  if (!ocultos.size) {
+    return {
+      st: stCompleto,
+      r: rBase,
+      rallies,
+      patrones: detectarPatronesPista(acciones, roster),
+      dist: distribucionCodigos([{ acciones }]),
+      jugadores: todosJugadores,
+      todosJugadores
+    };
+  }
+
+  const esOculta = (a) => TIPOS_JUGADOR.has(a.tipo_accion) && ocultos.has(Number(a.dorsal));
+  const accionesVisibles = acciones.filter((a) => !esOculta(a));
+  const rosterVisible = roster.filter((j) => !ocultos.has(Number(j.dorsal)));
+  const stBase = calcularStatsPista(accionesVisibles, rosterVisible);
+  const avz = ataqueSegunRecepcion(rallies, ocultos);
+  const st = { ...stBase, avanzadas: { ...stBase.avanzadas, ...avz } };
+
+  const ganamos = {};
+  const perdemos = {};
+  rallies.forEach((rally) => {
+    if (!rally.cerrado || !rally.ganador) return;
+    const cierre = [...rally.acciones].reverse().find(cierraPunto);
+    if (!cierre || esOculta(cierre)) return;
+    const cat = clasificarCierre(cierre, rally.ganador);
+    const destino = rally.ganador === 'local' ? ganamos : perdemos;
+    destino[cat] = (destino[cat] || 0) + 1;
+  });
+
+  return {
+    st,
+    r: { ...rBase, ganamos, perdemos },
+    rallies,
+    patrones: detectarPatronesPista(acciones, rosterVisible),
+    dist: distribucionCodigos([{ acciones: accionesVisibles }]),
+    jugadores: Object.values(st.porJugador).filter(tieneActividad).sort((a, b) => Number(a.dorsal) - Number(b.dorsal)),
+    todosJugadores
+  };
 }

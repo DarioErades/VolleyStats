@@ -86,6 +86,39 @@ label.campo { display: grid; gap: 6px; font-size: 13px; color: var(--text-2); fo
 .chip.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .chip.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 .chip.acc { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.btn-activo { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.btn-enlace { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; font-weight: 600; }
+.btn-enlace:hover { text-decoration: underline; }
+.filtro-jugadores { position: relative; }
+.menu-jugadores {
+  position: absolute; left: 0; top: calc(100% + 6px); min-width: 260px; max-width: 320px; z-index: 35;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 8px; display: none;
+}
+.filtro-jugadores.abierto .menu-jugadores { display: grid; gap: 6px; }
+.menu-jugadores-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 6px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); font-weight: 600; }
+.menu-jugadores-lista { display: grid; gap: 4px; max-height: 280px; overflow-y: auto; }
+.jug-opcion {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
+  padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text);
+}
+.jug-opcion:hover { background: var(--hover); }
+.jug-opcion .check-box { width: 18px; height: 18px; font-size: 11px; background: var(--accent); border-color: var(--accent); }
+.jug-opcion.oculto { opacity: .65; }
+.jug-opcion.oculto .check-box { background: var(--input); border-color: var(--border); }
+.barra-ocultos {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin: -10px 0 20px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: var(--radius); font-size: 13px;
+}
+.chip-btn { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); cursor: pointer; padding: 4px 10px; }
+.chip-btn:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.celda-jugador { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.btn-ocultar {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--muted); cursor: pointer; opacity: .55; flex: none;
+}
+.tabla tbody tr:hover .btn-ocultar, .btn-ocultar:focus-visible { opacity: 1; }
+.btn-ocultar:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 
 /* ---------- tarjetas ---------- */
 .rejilla { display: grid; gap: 16px; }
