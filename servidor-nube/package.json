@@ -1,0 +1,12 @@
+{
+  "name": "volleystats-nube",
+  "private": true,
+  "type": "module",
+  "description": "Servidor de sincronización y web de estadísticas de VolleyStats",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/index.js",
+    "web:lib": "node scripts/copiar-lib.mjs",
+    "test": "node --test test/*.test.js"
+  }
+}

@@ -1,0 +1,26 @@
+services:
+  volleystats-nube:
+    build: .
+    container_name: volleystats-nube
+    restart: unless-stopped
+    # Mismo usuario que el dueño de ./datos en la VPS (lo pasa desplegar.sh)
+    user: "${UID_HOST:-1000}:${GID_HOST:-1000}"
+    environment:
+      - REGISTRO_ABIERTO=1
+    volumes:
+      - ./datos:/datos
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.volleystats-nube-http.entrypoints=http
+      - traefik.http.routers.volleystats-nube-http.rule=Host(`voley.darioerades.es`)
+      - traefik.http.routers.volleystats-nube-http.middlewares=redirect-to-https
+      - traefik.http.routers.volleystats-nube.entrypoints=https
+      - traefik.http.routers.volleystats-nube.rule=Host(`voley.darioerades.es`)
+      - traefik.http.routers.volleystats-nube.tls=true
+      - traefik.http.routers.volleystats-nube.tls.certresolver=letsencrypt
+      - traefik.http.services.volleystats-nube.loadbalancer.server.port=3000
+networks:
+  coolify:
+    external: true
