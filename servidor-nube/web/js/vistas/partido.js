@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { esc, pct, fPct, fNum, fFecha, kpi, tabla, calor, vacio, barraCodigos, jugadorHtml, toast } from '../util.js';
 import { grafica, lienzo, color, COLORES } from '../graficas.js';
 import { evolucionMarcador, historial, distribucionCodigos, FUNDAMENTOS } from '../calculos.js';
+import { abrirModalPdf } from '../pdf.js';
 
 export function vistaPartido(cont, ctx) {
   const p = estado.datos.get(ctx.partido);
@@ -105,6 +106,7 @@ export function vistaPartido(cont, ctx) {
         ${p.modo_scouting === 'complejo' ? `<div class="segmentado" id="sel-lado"><button data-lado="local" class="${lado === 'local' ? 'activo' : ''}">${esc(p.equipo_nombre)}</button><button data-lado="rival" class="${lado === 'rival' ? 'activo' : ''}">${esc(p.rival_nombre)}</button></div>` : ''}
         <div class="segmentado" id="sel-set"><button data-set="0" class="${!setSel ? 'activo' : ''}">Partido</button>${sets.map((s) => `<button data-set="${s}" class="${setSel === s ? 'activo' : ''}">Set ${s}</button>`).join('')}</div>
         <span class="espaciador"></span>
+        <button type="button" class="btn btn-sm btn-primario" id="btn-pdf">Exportar PDF</button>
         ${p.video_url && /^https?:/.test(p.video_url) ? `<a class="btn btn-sm" href="${esc(p.video_url)}" target="_blank" rel="noopener">Ver vídeo</a>` : ''}
         ${estado.yo.clubs.find((c) => c.id === estado.clubId)?.rol === 'admin' ? '<button class="btn btn-sm btn-peligro" id="btn-borrar">Borrar de la nube</button>' : ''}
       </div>
@@ -175,6 +177,9 @@ export function vistaPartido(cont, ctx) {
     if (filasTiempo.length && lado === 'local') tTiempo.montar();
     cont.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { setSel = Number(b.dataset.set); pintar(); }));
     cont.querySelectorAll('[data-lado]').forEach((b) => b.addEventListener('click', () => { lado = b.dataset.lado; setSel = 0; pintar(); }));
+    cont.querySelector('#btn-pdf')?.addEventListener('click', () => {
+      abrirModalPdf({ partido: p, rosterRival, ladoInicial: lado, setInicial: setSel });
+    });
     cont.querySelector('#btn-borrar')?.addEventListener('click', async () => {
       if (!confirm('¿Borrar este partido de la nube? Se borrará también en los dispositivos vinculados al sincronizar.')) return;
       try {
