@@ -65,8 +65,13 @@ function draw() {
             <div class="seg" style="width:100%"><button style="flex:1" data-serve="local" class="${serving === 'local' ? 'on' : ''}">Sacamos nosotros</button><button style="flex:1" data-serve="rival" class="${serving === 'rival' ? 'on' : ''}">Saca el rival</button></div>
           </div>
           <div class="card" style="padding:16px">
-            <div class="section-title" style="margin-top:0">${icon('users', 18)} Plantilla</div>
-            <div class="pick-list">${m.roster.map((p) => `<div class="player-chip ${placed.has(p.id) ? 'used' : ''}"><div class="dot ${p.pos === 'L' ? 'lib' : ''}">${p.dorsal}</div><div><b>${esc(p.name || 'Jugador')}</b><div class="muted" style="font-size:12px">${POS_SHORT[p.pos]}</div></div></div>`).join('')}</div>
+            <div class="row" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+              <div class="section-title" style="margin:0">${icon('users', 18)} Convocados <span class="pill ${placed.size === 6 ? 'good' : ''}">${placed.size}/6</span></div>
+              <span class="spacer"></span>
+              <button class="btn sm" data-act="autofill">Auto</button>
+              ${placed.size ? '<button class="btn sm" data-act="clear-all">Limpiar</button>' : ''}
+            </div>
+            <div class="pick-list">${[...m.roster].sort((a, b) => Number(a.dorsal) - Number(b.dorsal)).map((p) => `<div class="player-chip ${placed.has(p.id) ? 'used' : ''}"><div class="dot ${p.pos === 'L' ? 'lib' : ''}">${p.dorsal}</div><div><b>${esc(p.name || 'Jugador')}</b><div class="muted" style="font-size:12px">${POS_SHORT[p.pos]}</div></div></div>`).join('')}</div>
           </div>
         </div>
       </div>
@@ -147,5 +152,16 @@ register('lineup', (r, nav) => {
     if (a === 'home') return go('home');
     if (a === 'start') return empezar();
     if (a === 'rot-fwd' || a === 'rot-back') return rotar(a === 'rot-fwd' ? -1 : 1);
+    if (a === 'clear-all') { lineup = {}; return draw(); }
+    if (a === 'autofill') {
+      const placed = new Set(Object.values(lineup));
+      const libres = [...m.roster]
+        .filter((p) => !placed.has(p.id) && p.pos !== 'L')
+        .sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
+      for (const s of [1, 2, 3, 4, 5, 6]) {
+        if (!lineup[s] && libres.length) lineup[s] = libres.shift().id;
+      }
+      return draw();
+    }
   };
 });

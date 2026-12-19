@@ -2,11 +2,11 @@
 const KEY = 'volleystats-tema';
 
 export const TEMAS = [
-  { id: 'grafito', nombre: 'Grafito', desc: 'Oscuro neutro', bg: '#121316', surface: '#1b1c20', accent: '#5b8def', court: '#26476b' },
-  { id: 'pizarra', nombre: 'Pizarra', desc: 'Azul noche', bg: '#0f1620', surface: '#172230', accent: '#3aa79f', court: '#1f5370' },
-  { id: 'claro', nombre: 'Claro', desc: 'Blanco luminoso', bg: '#f4f5f7', surface: '#ffffff', accent: '#2459d3', court: '#2d5f93' },
-  { id: 'arena', nombre: 'Arena', desc: 'Claro cálido', bg: '#f3f0e9', surface: '#fbf9f4', accent: '#1f5c48', court: '#b56d3c' },
-  { id: 'neon', nombre: 'Neón', desc: 'El diseño original', bg: '#080c1a', surface: '#161c33', accent: '#7c6cff', court: '#12365f' }
+  { id: 'grafito', nombre: 'Obsidiana', desc: 'Oscuro deportivo pro', bg: '#0a0e17', surface: '#131a29', accent: '#3b82f6', court: '#174378' },
+  { id: 'pizarra', nombre: 'Esmeralda', desc: 'Noche azul y menta', bg: '#091318', surface: '#112029', accent: '#14b8a6', court: '#144d5c' },
+  { id: 'claro', nombre: 'Pabellón', desc: 'Claro de alto contraste', bg: '#eef2f7', surface: '#ffffff', accent: '#2563eb', court: '#1d5ba3' },
+  { id: 'arena', nombre: 'Parqué', desc: 'Claro cálido y madera', bg: '#f4efe6', surface: '#fffdf8', accent: '#157347', court: '#c26a2e' },
+  { id: 'neon', nombre: 'Estadio', desc: 'Neón nocturno', bg: '#070a18', surface: '#121833', accent: '#8b5cf6', court: '#133466' }
 ];
 
 export function temaActual() {

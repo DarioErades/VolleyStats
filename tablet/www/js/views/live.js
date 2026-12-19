@@ -29,26 +29,26 @@ function draw() {
     <header class="topbar">
       <div class="left">
         <button class="icon-btn" data-act="home" aria-label="Inicio">${icon('home')}</button>
-        <div><div style="font-weight:800">${esc(m.team)}</div><div class="muted" style="font-size:12px">vs ${esc(m.rival)}</div></div>
+        <div class="live-match-id"><div class="live-team">${esc(m.team)}</div><div class="muted live-rival">vs ${esc(m.rival)}</div></div>
       </div>
       <div class="board">
-        <div class="team-side local">
-          <div class="tn">${L.serving === 'local' ? `<span class="serve">${icon('ball', 16)}</span>` : ''}${esc(m.team)}</div>
-          <button class="score-btn num" data-score="local">${L.score.l}</button>
+        <div class="team-side local ${L.serving === 'local' ? 'serving' : ''}">
+          <div class="tn">${L.serving === 'local' ? `<span class="serve">${icon('ball', 15)}</span>` : ''}${esc(m.team)}</div>
+          <button class="score-btn num" data-score="local" title="Toca +1 · Mantén pulsado -1">${L.score.l}</button>
         </div>
-        <div class="mid"><span class="setno">Set ${L.set}</span><span class="sets num">${won.local} – ${won.rival}</span><span style="font-size:11px">a ${E.setTarget(m)}</span></div>
-        <div class="team-side rival">
-          <div class="tn">${esc(m.rival)}${L.serving === 'rival' ? `<span class="serve">${icon('ball', 16)}</span>` : ''}</div>
-          <button class="score-btn num" data-score="rival">${L.score.r}</button>
+        <div class="mid"><span class="setno">Set ${L.set}</span><span class="sets num">${won.local} – ${won.rival}</span><span class="target">a ${E.setTarget(m)}</span></div>
+        <div class="team-side rival ${L.serving === 'rival' ? 'serving' : ''}">
+          <div class="tn">${esc(m.rival)}${L.serving === 'rival' ? `<span class="serve">${icon('ball', 15)}</span>` : ''}</div>
+          <button class="score-btn num" data-score="rival" title="Toca +1 · Mantén pulsado -1">${L.score.r}</button>
         </div>
       </div>
       <div class="right">
-        <button class="pill" data-act="menu" title="Toca el menú para cambiarlo" style="cursor:pointer">${m.modo === 'simple' ? 'Simple' : 'Complejo'}</button>
-        <button class="icon-btn" data-act="vista" aria-label="${campo ? 'Ver en filas' : 'Ver en el campo'}" title="${campo ? 'Ver en filas' : 'Ver en el campo'}">${icon(campo ? 'list' : 'court')}</button>
-        <button class="icon-btn" data-act="undo" ${m.undo.length ? '' : 'disabled'} aria-label="Deshacer">${icon('undo')}</button>
-        <button class="icon-btn" data-act="sub" aria-label="Cambio">${icon('swap')}</button>
-        <button class="icon-btn" data-act="report" aria-label="Informe">${icon('chart')}</button>
-        <button class="icon-btn" data-act="menu" aria-label="Menú">${icon('dots')}</button>
+        <button class="pill mode-pill" data-act="menu" title="Toca para cambiar el modo de registro">${m.modo === 'simple' ? 'Simple' : 'Complejo'}</button>
+        <button class="icon-btn ${campo ? 'active' : ''}" data-act="vista" aria-label="${campo ? 'Ver en filas' : 'Ver en el campo'}" title="${campo ? 'Cambiar a vista filas' : 'Cambiar a vista campo'}">${icon(campo ? 'list' : 'court')}</button>
+        <button class="icon-btn" data-act="undo" ${m.undo.length ? '' : 'disabled'} aria-label="Deshacer" title="Deshacer última acción">${icon('undo')}</button>
+        <button class="icon-btn" data-act="sub" aria-label="Cambio" title="Cambio de jugador">${icon('swap')}</button>
+        <button class="icon-btn" data-act="report" aria-label="Informe" title="Ver informe">${icon('chart')}</button>
+        <button class="icon-btn" data-act="menu" aria-label="Menú" title="Más opciones">${icon('dots')}</button>
       </div>
     </header>
 
@@ -146,13 +146,18 @@ function celdaCampo(n, byId) {
 function tarjetaJugador(p, slot, r, skills, libero, sacando = false) {
   const isOpen = open?.pid === p.id;
   const sk = isOpen ? E.SKILLS[open.skill] : null;
+  const nombre = p.name?.trim() || `Jugador ${p.dorsal}`;
   return `<div class="campo-celda card ${p.pos === 'L' ? 'lib' : ''} ${libero ? 'libero' : ''} ${sacando ? 'sacando' : ''}" data-pid="${p.id}">
     <div class="cc-head">
-      <div class="dot ${p.pos === 'L' ? 'lib' : ''}">${p.dorsal}</div>
-      <div style="min-width:0;flex:1"><div class="nm">${esc(p.name || 'Jugador')}</div>
-        <div class="sub">${E.POS_SHORT[p.pos]}${slot ? ` · <b>P${slot}</b>` : ''}${sacando ? ` <span class="serve">${icon('ball', 14)}</span>` : ''}</div></div>
-      <div class="mini"><b class="num">${r.pts}</b> pts<br><span class="e num">${r.err} err</span></div>
-      ${slot && p.pos !== 'L' ? `<button class="icon-btn cc-sub" data-act="sub-slot" data-slot="${slot}" aria-label="Cambiar a ${esc(p.name || p.dorsal)}" title="Cambio">${icon('swap', 20)}</button>` : ''}
+      <div class="cc-top">
+        <div class="dot ${p.pos === 'L' ? 'lib' : ''}">${p.dorsal}</div>
+        <div class="nm" title="${esc(nombre)}">${esc(nombre)}</div>
+        ${slot && p.pos !== 'L' ? `<button class="icon-btn cc-sub" data-act="sub-slot" data-slot="${slot}" aria-label="Cambiar a ${esc(nombre)}" title="Cambio">${icon('swap', 17)}</button>` : ''}
+      </div>
+      <div class="cc-meta">
+        <span class="cc-pos">${E.POS_SHORT[p.pos]}${slot ? ` · <b>P${slot}</b>` : ''}${sacando ? ` <span class="serve" title="Al saque">${icon('ball', 13)}</span>` : ''}</span>
+        <span class="cc-stats num"><b class="p">${r.pts}</b> pts · <span class="e">${r.err}</span> err</span>
+      </div>
     </div>
     ${isOpen
       ? `<div class="cc-results" style="--c:${sk.color}">

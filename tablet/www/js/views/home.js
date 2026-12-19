@@ -8,25 +8,29 @@ import { uid } from '../engine.js';
 
 function card(m) {
   const done = m.status === 'done';
-  const scores = setScores(m).filter((s) => s.done).map((s) => `${s.l}-${s.r}`).join('  ·  ');
+  const sets = setScores(m).filter((s) => s.done);
+  const setPills = sets.length
+    ? `<div class="set-pills">${sets.map((s) => `<span class="set-pill num ${s.l > s.r ? 'won' : 'lost'}">${s.l}–${s.r}</span>`).join('')}</div>`
+    : '<span class="muted" style="font-size:13px">Sin sets cerrados</span>';
   return `<article class="card match-card" data-id="${m.id}">
     <div class="row">
       <span class="pill ${done ? 'good' : 'warn'}">${done ? 'Terminado' : 'En juego'}</span>
-      <span class="muted" style="font-size:13px">${fmtDate(m.date)} · al mejor de ${m.bestOf}</span>
+      <span class="pill">${m.modo === 'simple' ? 'Simple' : 'Complejo'}</span>
+      <span class="muted" style="font-size:12.5px">${fmtDate(m.date)} · Bo${m.bestOf}</span>
       <span class="spacer"></span>
-      <button class="icon-btn" data-act="del" aria-label="Borrar">${icon('trash', 20)}</button>
+      <button class="icon-btn sm" data-act="del" aria-label="Borrar">${icon('trash', 18)}</button>
     </div>
-    <div class="vs">${esc(m.team)} <span class="muted">vs</span> ${esc(m.rival)}</div>
+    <div class="vs">${esc(m.team)} <span class="muted" style="font-weight:600">vs</span> ${esc(m.rival)}</div>
     <div class="row">
       <div class="res num">${matchResult(m)}</div>
-      <div class="muted num" style="font-size:14px;line-height:1.4">${scores || 'Sin sets cerrados'}</div>
+      <div style="flex:1;min-width:0">${setPills}</div>
     </div>
     <div class="row">
       ${done
         ? `<button class="btn primary" data-act="report" style="flex:1">${icon('chart', 20)} Informe</button>`
         : `<button class="btn primary" data-act="resume" style="flex:1">${icon('play', 20)} Continuar</button>
-           <button class="btn" data-act="report">${icon('chart', 20)}</button>`}
-      <button class="btn" data-act="export">${icon('download', 20)}</button>
+           <button class="btn" data-act="report" aria-label="Informe">${icon('chart', 20)}</button>`}
+      <button class="btn" data-act="export" aria-label="Exportar">${icon('download', 20)}</button>
     </div>
   </article>`;
 }
@@ -45,8 +49,8 @@ function mount(root) {
     </div>
     <div class="screen-body">
       ${matches.length
-        ? `<div class="section-title">Partidos</div><div class="match-grid">${matches.map(card).join('')}</div>`
-        : `<div class="empty"><div class="logo">${icon('ball', 44)}</div><h2 style="color:var(--text);margin:0 0 6px">Todavía no hay partidos</h2><p>Crea tu primer partido, elige la alineación y empieza a apuntar. Se guarda en la tablet y, si la vinculas en Ajustes → Nube, también en la nube.</p></div>`}
+        ? `<div class="section-title">Partidos <span class="pill">${matches.length}</span></div><div class="match-grid">${matches.map(card).join('')}</div>`
+        : `<div class="empty"><div class="logo">${icon('ball', 44)}</div><h2 style="color:var(--text);margin:0 0 6px">Todavía no hay partidos</h2><p>Crea tu primer partido, marca convocados, elige la alineación y empieza a apuntar. Se guarda en la tablet y, si la vinculas en Ajustes → Nube, también en la nube.</p></div>`}
     </div>
   </div>`;
 

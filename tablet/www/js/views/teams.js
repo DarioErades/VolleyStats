@@ -28,15 +28,23 @@ function vistaLista(root) {
     </div>
     <div class="screen-body">
       ${teams.length
-        ? `<div class="match-grid">${teams.map((t) => `<article class="card match-card" data-id="${t.id}">
-            <div class="vs">${esc(t.name)}</div>
-            <p class="muted" style="margin:0">${t.roster.length} jugador${t.roster.length === 1 ? '' : 'es'}</p>
-            <div class="row">
-              <button class="btn primary" data-act="editar" style="flex:1">${icon('users', 20)} Editar plantilla</button>
-              <button class="icon-btn" data-act="exportar" aria-label="Exportar">${icon('download', 20)}</button>
-              <button class="icon-btn" data-act="borrar" aria-label="Borrar">${icon('trash', 20)}</button>
-            </div>
-          </article>`).join('')}</div>`
+        ? `<div class="match-grid">${teams.map((t) => {
+            const sorted = [...t.roster].sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
+            const preview = sorted.slice(0, 6).map((p) => `<span class="team-tag num">#${esc(p.dorsal)} ${esc(p.name || '')}</span>`).join('')
+              + (sorted.length > 6 ? `<span class="team-tag">+${sorted.length - 6}</span>` : '');
+            return `<article class="card match-card" data-id="${t.id}">
+              <div class="row">
+                <div class="vs" style="flex:1">${esc(t.name)}</div>
+                <span class="pill">${t.roster.length} jug.</span>
+              </div>
+              <div class="team-preview">${preview || '<span class="muted" style="font-size:13px">Sin jugadores</span>'}</div>
+              <div class="row">
+                <button class="btn primary" data-act="editar" style="flex:1">${icon('users', 20)} Editar plantilla</button>
+                <button class="icon-btn" data-act="exportar" aria-label="Exportar">${icon('download', 20)}</button>
+                <button class="icon-btn" data-act="borrar" aria-label="Borrar">${icon('trash', 20)}</button>
+              </div>
+            </article>`;
+          }).join('')}</div>`
         : `<div class="empty"><div class="logo">${icon('users', 44)}</div><h2 style="color:var(--text);margin:0 0 6px">Todavía no tienes equipos</h2><p>Crea uno con su plantilla y podrás elegirlo directamente al crear cada partido, sin volver a escribirla.</p></div>`}
     </div>
   </div>`;

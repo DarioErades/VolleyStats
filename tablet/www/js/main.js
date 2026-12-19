@@ -14,14 +14,15 @@ try { window.Capacitor?.Plugins?.StatusBar?.hide?.(); } catch (e) { /* solo en n
 // La pantalla no debe apagarse durante un partido.
 try { window.Capacitor?.Plugins?.KeepAwake?.keepAwake?.(); } catch (e) { /* solo en nativo */ }
 
-// Botón "atrás" de Android: vuelve al inicio en vez de cerrar la app a mitad de partido.
+// Botón "atrás" de Android: cierra el diálogo abierto o vuelve al inicio en vez de cerrar la app.
 try {
   window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => {
     const sheet = document.querySelector('.overlay');
-    if (sheet) sheet.remove(); else aplicarTema(temaActual());
-go('home');
+    if (sheet) sheet.remove();
+    else go('home');
   });
 } catch (e) { /* solo en nativo */ }
 
+aplicarTema(temaActual());
 go('home');
 iniciarNube();
