@@ -59,12 +59,13 @@ export function calcularStatsPista(acciones, roster) {
       (a.tipo_accion === 'error_general' && a.resultado === '=')
     );
 
-    // K1 / K2
-    if (hayRecepcionPropia) {
+    // K1 / K2 (en modo simple sin acción de saque/recepción usamos saque_inicio)
+    const saqueRally = rally[0]?.saque_inicio || rally[0]?.equipo_al_saque;
+    if (hayRecepcionPropia || (!haySaquePropio && saqueRally === 'rival')) {
       k1Oportunidades++;
       if (puntoGanado) k1Puntos++;
     }
-    if (haySaquePropio) {
+    if (haySaquePropio || (!hayRecepcionPropia && saqueRally === 'local')) {
       k2Oportunidades++;
       if (puntoGanado) k2Puntos++;
     }
@@ -86,20 +87,22 @@ export function calcularStatsPista(acciones, roster) {
     const ataques = rally.filter(a => a.tipo_accion === 'ataque');
     
     if (hayRecepcionPropia && recepcion && ataques.length > 0) {
-      // Primer ataque (asumimos el primero de la lista)
       const primerAtq = ataques[0];
       const resAtq = primerAtq.resultado;
-      
       const esPositiva = recepcion.resultado === '#' || recepcion.resultado === '+';
       const statsAtqRef = esPositiva ? primerAtaquePos : primerAtaqueNeg;
-      
       statsAtqRef.total++;
       if (resAtq === '=') statsAtqRef.errores++;
       if (resAtq === '/') statsAtqRef.bloqueados++;
       if (resAtq === '#') statsAtqRef.puntos++;
-    }
-
-    if (!hayRecepcionPropia && ataques.length > 0) {
+      ataques.slice(1).forEach(atq => {
+        const r = atq.resultado;
+        contraataque.total++;
+        if (r === '=') contraataque.errores++;
+        if (r === '/') contraataque.bloqueados++;
+        if (r === '#') contraataque.puntos++;
+      });
+    } else if (!hayRecepcionPropia && ataques.length > 0) {
       ataques.forEach(atq => {
         const resAtq = atq.resultado;
         contraataque.total++;
@@ -114,7 +117,7 @@ export function calcularStatsPista(acciones, roster) {
   acciones.forEach(a => {
     // Si no está en el roster, podría ser el equipo rival, etc.
     // Solo procesamos jugadores nuestros o equipo total
-    if (a.dorsal && statsPorJugador[a.dorsal]) {
+    if (a.dorsal !== null && a.dorsal !== undefined && statsPorJugador[a.dorsal]) {
       processActionForStats(a, statsPorJugador[a.dorsal]);
     }
     
@@ -235,7 +238,13 @@ function processActionForStats(a, stats) {
     }
   }
 
-  if (res === '=') stats._erroresTotales++;
+  const esPuntoPropio = (a.tipo_accion === 'saque' || a.tipo_accion === 'ataque' || a.tipo_accion === 'bloqueo') && res === '#';
+  const esFasePunto = (a.saque_inicio || a.equipo_al_saque) === 'local';
+  if (esPuntoPropio && esFasePunto) stats.fasePunto++;
+
+  if ((res === '=' && a.tipo_accion !== 'rival') || (a.tipo_accion === 'ataque' && res === '/')) {
+    stats._erroresTotales++;
+  }
 
   if (ACCIONES_CON_VOTO.includes(a.tipo_accion) && res in PESOS_VOTO) {
     stats._votoSuma += PESOS_VOTO[res];
@@ -252,6 +261,7 @@ function finalizeStats(stats) {
   // Ataque
   if (stats.ataque.total > 0) {
     stats.ataque.ptsPct = Math.round((stats.ataque.puntos / stats.ataque.total) * 100);
+    stats.ataque.eficiencia = Math.round(((stats.ataque.puntos - stats.ataque.errores - stats.ataque.bloqueados) / stats.ataque.total) * 100);
   }
   // Defensa
   if (stats.defensa.total > 0) {
@@ -292,7 +302,7 @@ function finalizeStats(stats) {
   stats.ataques_errores = stats.ataque.errores;
   stats.ataques_bloqueados = stats.ataque.bloqueados;
   stats.ataques_puntos = stats.ataque.puntos;
-  stats.ataques_eficiencia = stats.ataque.ptsPct;
+  stats.ataques_eficiencia = stats.ataque.eficiencia ?? 0;
   stats.attTot = stats.ataque.total;
   stats.attErr = stats.ataque.errores;
   stats.attBlq = stats.ataque.bloqueados;
@@ -327,7 +337,7 @@ function getEmptyJugadorStats(jugador) {
     puntos: { saque: 0, ataque: 0, bloqueo: 0, errorAdversario: 0, total: 0 },
     saque:     { total: 0, errores: 0, puntos: 0, positivos: 0, negativos: 0 },
     recepcion: { total: 0, errores: 0, positivas: 0, excelentes: 0, negativas: 0, posPct: 0, excPct: 0 },
-    ataque:    { total: 0, errores: 0, bloqueados: 0, puntos: 0, ptsPct: 0 },
+    ataque:    { total: 0, errores: 0, bloqueados: 0, puntos: 0, ptsPct: 0, eficiencia: 0 },
     bloqueo:   { total: 0, errores: 0, puntos: 0 },
     defensa:   { total: 0, errores: 0, positivas: 0, posPct: 0 },
   };
@@ -341,7 +351,7 @@ export function detectarPatronesPista(acciones, roster) {
   roster.forEach(j => { porJugador[j.dorsal] = []; });
   
   acciones.forEach(a => {
-    if (a.dorsal && porJugador[a.dorsal]) {
+    if (a.dorsal !== null && a.dorsal !== undefined && porJugador[a.dorsal]) {
       porJugador[a.dorsal].push(a);
     }
   });

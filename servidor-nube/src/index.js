@@ -164,11 +164,19 @@ function guardarEquipo(clubId, e) {
   // así un dispositivo con la plantilla incompleta nunca quita jugadores a los demás.
   const anterior = previo ? db.prepare('SELECT nombre, doc, borrado FROM equipos WHERE club_id = ? AND uid = ?').get(clubId, uid) : null;
   if (doc && anterior && !anterior.borrado) {
-    const bajas = JSON.parse(anterior.doc || '{}').bajas || [];
+    const docAnterior = JSON.parse(anterior.doc || '{}');
+    const bajas = [...(docAnterior.bajas || [])];
+    if (Array.isArray(e.bajas)) {
+      e.bajas.forEach((b) => {
+        const d = Number(b?.dorsal ?? b);
+        if (Number.isFinite(d) && !bajas.some((x) => Number(x.dorsal) === d)) bajas.push({ dorsal: d, nombre: texto(b?.nombre, 120) });
+      });
+    }
     doc.jugadores = sinBajas(doc.jugadores, bajas);
     if (bajas.length) doc.bajas = bajas;
     const llegan = new Set(doc.jugadores.map((j) => Number(j.dorsal)));
-    doc.jugadores = [...doc.jugadores, ...(JSON.parse(anterior.doc || '{}').jugadores || []).filter((j) => !llegan.has(Number(j.dorsal)))].sort((a, b) => a.dorsal - b.dorsal);
+    const previosFiltrados = sinBajas(docAnterior.jugadores || [], bajas).filter((j) => !llegan.has(Number(j.dorsal)));
+    doc.jugadores = [...doc.jugadores, ...previosFiltrados].sort((a, b) => a.dorsal - b.dorsal);
     if (normalizarNombre(doc.nombre) === normalizarNombre(anterior.nombre)) doc.nombre = anterior.nombre;
   }
   db.prepare(`INSERT INTO equipos (club_id, uid, seq, actualizado, borrado, nombre, doc) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -223,7 +231,18 @@ function guardarPartido(clubId, usuarioId, e) {
   }
   const p = doc.partido;
   p.equipo_uid = (p.equipo_uid && canonico(clubId, p.equipo_uid)) || equipoPorNombre(clubId, p.equipo_nombre)?.uid || p.equipo_uid || '';
-  if (tablet) { const t = JSON.parse(tablet); if (p.equipo_uid && t.teamId !== p.equipo_uid) { t.teamId = p.equipo_uid; tablet = JSON.stringify(t); } }
+  if (tablet) {
+    const t = JSON.parse(tablet);
+    let tocado = false;
+    if (p.equipo_uid && t.teamId !== p.equipo_uid) { t.teamId = p.equipo_uid; tocado = true; }
+    if (!e.tablet) {
+      if (p.equipo_nombre && t.team !== p.equipo_nombre) { t.team = p.equipo_nombre; tocado = true; }
+      if (p.rival_nombre && t.rival !== p.rival_nombre) { t.rival = p.rival_nombre; tocado = true; }
+      if (p.fecha && t.date !== p.fecha) { t.date = p.fecha; tocado = true; }
+      if (tocado) tabletAct = actualizado;
+    }
+    if (tocado) tablet = JSON.stringify(t);
+  }
   db.prepare(`INSERT INTO partidos (club_id, uid, seq, actualizado, borrado, origen, fecha, equipo_uid, equipo_nombre, rival, torneo, resultado, parciales, n_acciones, subido_por, doc, tablet, tablet_actualizado)
     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (club_id, uid) DO UPDATE SET seq = excluded.seq, actualizado = excluded.actualizado, borrado = 0, origen = excluded.origen, fecha = excluded.fecha,
@@ -610,6 +629,12 @@ const servidor = http.createServer(async (req, res) => {
 });
 
 servidor.listen(PUERTO, () => console.log(`VolleyStats Nube escuchando en :${PUERTO}`));
-const cerrar = () => { servidor.close(); db.close(); process.exit(0); };
+const cerrar = () => {
+  servidor.close(() => {
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* noop */ }
+    db.close();
+    process.exit(0);
+  });
+};
 process.on('SIGTERM', cerrar);
 process.on('SIGINT', cerrar);

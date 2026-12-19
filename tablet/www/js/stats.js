@@ -1,7 +1,11 @@
 // Estadísticas calculadas siempre a partir de la lista de eventos.
 import { SKILLS, SKILL_KEYS, POS_SHORT, playerById } from './engine.js';
 
-const zero = () => ({ t: 0, win: 0, good: 0, mid: 0, blocked: 0, err: 0 });
+const PESOS_VOTO = { '#': 10, '+': 8, '!': 6, '-': 4, '/': 2, '=': 0 };
+const VOTO_PRIOR = 6;
+const VOTO_PRIOR_PESO = 4;
+
+const zero = () => ({ t: 0, win: 0, good: 0, exc: 0, mid: 0, blocked: 0, err: 0 });
 
 export const pct = (a, b, d = 0) => (b ? `${((a / b) * 100).toFixed(d)}%` : '–');
 export const eff = (a, b) => (b ? `${((a / b) * 100).toFixed(0)}%` : '–');
@@ -11,7 +15,7 @@ export function computeStats(m, setN = null) {
 
   const players = {};
   m.roster.forEach((p) => {
-    players[p.id] = { p };
+    players[p.id] = { p, _votoSuma: 0, _votoAcc: 0 };
     SKILL_KEYS.forEach((k) => { players[p.id][k] = zero(); });
   });
 
@@ -24,8 +28,17 @@ export function computeStats(m, setN = null) {
 
   for (const e of evs) {
     if (e.kind === 'skill') {
-      const s = players[e.playerId]?.[e.skill];
-      if (s) { s.t++; s[e.rk]++; }
+      const jug = players[e.playerId];
+      const s = jug?.[e.skill];
+      if (s) {
+        s.t++;
+        s[e.rk]++;
+        if (e.skill === 'rece' && e.code === '#') s.exc++;
+      }
+      if (jug && e.code in PESOS_VOTO) {
+        jug._votoSuma += PESOS_VOTO[e.code];
+        jug._votoAcc++;
+      }
       if (e.rk === 'win') team.for[e.skill]++;
       if (e.rk === 'err') team.against[e.skill]++;
       if (e.rk === 'blocked') team.against.bloqueado++;
@@ -45,6 +58,9 @@ export function computeStats(m, setN = null) {
     r.err = r.ataque.err + r.ataque.blocked + r.rece.err + r.defensa.err + r.saque.err + r.bloqueo.err;
     r.net = r.pts - r.err;
     r.total = SKILL_KEYS.reduce((a, k) => a + r[k].t, 0);
+    r.voto = r._votoAcc > 0
+      ? Number(((r._votoSuma + VOTO_PRIOR * VOTO_PRIOR_PESO) / (r._votoAcc + VOTO_PRIOR_PESO)).toFixed(1))
+      : 0;
     return r;
   });
 
@@ -154,18 +170,23 @@ function tiempoPorDorsal(m) {
 export function exportPayload(m) {
   // Numeramos los puntos por set: cada evento que resuelve un rally (tiene winner) cierra uno.
   const puntoPorSet = {};
-  const acciones = m.events.filter((e) => e.kind !== 'sub').map((e) => {
+  const acciones = m.events.map((e) => {
     const n = puntoPorSet[e.set] || 1;
     puntoPorSet[e.set] = n + (e.winner ? 1 : 0);
     const base = {
       set_numero: e.set,
-      marcador_pre_local: e.pre?.l ?? 0, marcador_pre_rival: e.pre?.r ?? 0,
+      marcador_pre_local: e.pre?.l ?? e.sc?.l ?? 0, marcador_pre_rival: e.pre?.r ?? e.sc?.r ?? 0,
       marcador_local: e.sc?.l ?? 0, marcador_rival: e.sc?.r ?? 0,
       equipo_al_saque: e.serving || 'local',
       rotacion: e.setter || 1,
       punto_num: n, saque_inicio: e.serving || 'local',
       video_timestamp: 0
     };
+    if (e.kind === 'sub') {
+      const sale = playerById(m, e.outId);
+      const entra = playerById(m, e.inId);
+      return { ...base, dorsal: Number(sale?.dorsal) || 0, tipo_accion: 'cambio', subtipo: `${sale?.dorsal ?? ''}->${entra?.dorsal ?? ''}`, resultado: '+' };
+    }
     if (e.kind === 'skill') {
       const p = playerById(m, e.playerId);
       return { ...base, dorsal: Number(p?.dorsal) || 0, tipo_accion: SKILLS[e.skill].tipo, subtipo: '', resultado: e.code };
@@ -195,7 +216,7 @@ export function exportPayload(m) {
 export function exportTodo(matches, teams) {
   const porNombre = new Map(teams.map((t) => [normalizar(t.name), t]));
   const partidos = matches.map((m) => {
-    const { tabletMatch, ...p } = exportPayload(m);
+    const p = exportPayload(m);
     if (!p.partido.equipo_uid) p.partido.equipo_uid = porNombre.get(normalizar(m.team))?.id || '';
     return p;
   });

@@ -10,5 +10,5 @@ cd "$(dirname "$0")"
 
 node scripts/copiar-lib.mjs
 tar czf - Dockerfile docker-compose.yml .dockerignore package.json src web scripts \
-  | ssh "$VPS" "mkdir -p $DESTINO/datos && tar xzf - -C $DESTINO && cd $DESTINO && UID_HOST=\$(id -u) GID_HOST=\$(id -g) docker compose up -d --build && docker compose ps"
+  | ssh "$VPS" "mkdir -p $DESTINO/datos && tar xzf - -C $DESTINO && cd $DESTINO && (docker compose exec -T nube node scripts/backup.mjs || true) && UID_HOST=\$(id -u) GID_HOST=\$(id -g) docker compose up -d --build && docker compose ps"
 echo "Desplegado correctamente en $VPS ($DESTINO)."

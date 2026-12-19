@@ -81,16 +81,33 @@ function mount(root) {
     try {
       const data = JSON.parse(await file.text());
       if (data.format === 'volleystats-roster' && Array.isArray(data.roster)) {
-        // Plantilla exportada desde la app de escritorio: se guarda como equipo nuevo.
         const nombre = data.team || 'Equipo importado';
         const t = saveTeam({ id: data.teamUid, name: nombre, roster: data.roster });
         setUltimoEquipo(t.id);
-        toast(`Equipo ${nombre} importado`, 'good');
+        toast(`Equipo ${esc(nombre)} importado`, 'good');
         go('setup');
         return;
       }
+      if (data.format === 'volleystats-tablet-bulk') {
+        let nEq = 0; let nPart = 0;
+        (data.equipos || []).forEach((eq) => {
+          saveTeam({ id: eq.uid || uid(), name: eq.nombre || 'Equipo', roster: (eq.roster || []).map((j) => ({ id: uid(), dorsal: String(j.dorsal), name: j.nombre || '', pos: j.pos || 'OH' })) });
+          nEq++;
+        });
+        (data.partidos || []).forEach((p) => {
+          if (p.tabletMatch) {
+            const id = p.tabletMatch.id || p.partido?.origen_uid || uid();
+            saveMatch({ ...p.tabletMatch, id, undo: [] });
+            nPart++;
+          }
+        });
+        toast(`Importados ${nEq} equipo(s) y ${nPart} partido(s)`, 'good');
+        mount(root);
+        return;
+      }
       if (!data.tabletMatch) throw new Error('formato');
-      const m = { ...data.tabletMatch, id: uid(), createdAt: Date.now(), undo: [] };
+      const id = data.tabletMatch.id || uid();
+      const m = { ...data.tabletMatch, id, createdAt: data.tabletMatch.createdAt || Date.now(), undo: [] };
       saveMatch(m);
       toast('Partido importado', 'good');
       mount(root);

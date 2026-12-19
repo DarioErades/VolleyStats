@@ -12,8 +12,11 @@ const POS_CODIGO = { colocador: 'S', opuesto: 'OP', central: 'MB', receptor: 'OH
 const normalizar = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 const oyentes = new Set();
+const oyentesRemotos = new Set();
 export function suscribirNube(f) { oyentes.add(f); f(estadoNube()); return () => oyentes.delete(f); }
+export function alRecibirRemoto(f) { oyentesRemotos.add(f); return () => oyentesRemotos.delete(f); }
 const emitir = () => oyentes.forEach((f) => f(estadoNube()));
+const emitirRemoto = (id) => oyentesRemotos.forEach((f) => { try { f(id); } catch { /* noop */ } });
 
 let sincronizando = false;
 export function estadoNube() {
@@ -21,17 +24,40 @@ export function estadoNube() {
   return { ...n, servidor: n.servidor || SERVIDOR_POR_DEFECTO, vinculado: !!n.token, sincronizando };
 }
 
+async function comprimirGzip(texto) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const cs = new CompressionStream('gzip');
+    const w = cs.writable.getWriter();
+    w.write(new TextEncoder().encode(texto));
+    w.close();
+    return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
 async function peticion(metodo, ruta, cuerpo, conToken = true) {
   const n = estadoNube();
-  const r = await fetch(`${n.servidor.replace(/\/+$/, '')}${ruta}`, {
-    method: metodo,
-    headers: { 'Content-Type': 'application/json', ...(conToken ? { Authorization: `Bearer ${n.token}` } : {}) },
-    body: cuerpo ? JSON.stringify(cuerpo) : undefined
-  });
-  let d = null;
-  try { d = await r.json(); } catch (e) { /* vacío */ }
-  if (!r.ok) { const err = new Error(d?.error || `Error ${r.status}`); err.status = r.status; throw err; }
-  return d;
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const headers = { 'Content-Type': 'application/json', ...(conToken ? { Authorization: `Bearer ${n.token}` } : {}) };
+    let body;
+    if (cuerpo) {
+      const json = JSON.stringify(cuerpo);
+      const gz = json.length > 2048 ? await comprimirGzip(json) : null;
+      if (gz) { body = gz; headers['Content-Encoding'] = 'gzip'; }
+      else body = json;
+    }
+    const r = await fetch(`${n.servidor.replace(/\/+$/, '')}${ruta}`, { method: metodo, headers, body, signal: ctrl.signal });
+    let d = null;
+    try { d = await r.json(); } catch { /* vacío */ }
+    if (!r.ok) { const err = new Error(d?.error || `Error ${r.status}`); err.status = r.status; throw err; }
+    return d;
+  } finally {
+    clearTimeout(tm);
+  }
 }
 
 function dispositivo() {
@@ -151,6 +177,7 @@ async function bajar() {
       if (local && (local.updatedAt || 0) >= act) return;
       ponerRemoto('partido', { ...d.tablet, id: d.uid, undo: [], updatedAt: act });
       subidos.p[d.uid] = act;
+      emitirRemoto(d.uid);
     });
     setNube({ cursor: r.cursor, subidos });
     if (!r.mas) break;
@@ -199,9 +226,15 @@ async function subir() {
     };
     marcar('equipo', 'e', lote.equipos || [], r.equipos);
     marcar('partido', 'p', lote.partidos || [], r.partidos);
-    // Había una versión más nueva en la nube: se queda la de la nube.
-    r.rechazados.equipos.forEach((d) => { if (!d.borrado) { ponerRemoto('equipo', equipoDesdeNube(d, allTeams().find((t) => t.id === d.uid))); subidos.e[d.uid] = d.actualizado; } });
-    r.rechazados.partidos.forEach((d) => { if (d.tablet?.events) { ponerRemoto('partido', { ...d.tablet, id: d.uid, undo: [], updatedAt: d.actualizado }); subidos.p[d.uid] = d.actualizado; } });
+    // Había una versión más nueva en la nube: se queda la de la nube y se limpian borrados rechazados.
+    r.rechazados.equipos.forEach((d) => {
+      quitarBorrado('equipo', d.uid);
+      if (!d.borrado) { ponerRemoto('equipo', equipoDesdeNube(d, allTeams().find((t) => t.id === d.uid))); subidos.e[d.uid] = d.actualizado; }
+    });
+    r.rechazados.partidos.forEach((d) => {
+      quitarBorrado('partido', d.uid);
+      if (d.tablet?.events) { ponerRemoto('partido', { ...d.tablet, id: d.uid, undo: [], updatedAt: d.actualizado }); subidos.p[d.uid] = d.actualizado; emitirRemoto(d.uid); }
+    });
     setNube({ subidos });
   };
   if (equipos.length) await enviar({ equipos });
