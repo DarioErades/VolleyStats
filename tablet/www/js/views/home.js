@@ -46,7 +46,7 @@ function mount(root) {
     <div class="screen-body">
       ${matches.length
         ? `<div class="section-title">Partidos</div><div class="match-grid">${matches.map(card).join('')}</div>`
-        : `<div class="empty"><div class="logo">${icon('ball', 44)}</div><h2 style="color:var(--text);margin:0 0 6px">Todavía no hay partidos</h2><p>Crea tu primer partido, elige la alineación y empieza a apuntar. Todo se guarda solo en la tablet.</p></div>`}
+        : `<div class="empty"><div class="logo">${icon('ball', 44)}</div><h2 style="color:var(--text);margin:0 0 6px">Todavía no hay partidos</h2><p>Crea tu primer partido, elige la alineación y empieza a apuntar. Se guarda en la tablet y, si la vinculas en Ajustes → Nube, también en la nube.</p></div>`}
     </div>
   </div>`;
 
