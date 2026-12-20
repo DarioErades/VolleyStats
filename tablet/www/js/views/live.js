@@ -1,7 +1,8 @@
 import { register, go } from '../nav.js';
 import { getMatch, saveMatch, getVistaLive, setVistaLive } from '../store.js';
 import * as E from '../engine.js';
-import { computeStats, describeEvent, exportPayload, pct, eff } from '../stats.js';
+import { computeStats, describeEvent, exportPayload, resumenTiempoMuerto, pct, eff } from '../stats.js';
+import { alRecibirRemoto } from '../nube.js';
 import { icon, esc, toast, openSheet, confirmDlg, saveFile } from '../ui.js';
 import { openReport } from './report.js';
 
@@ -10,6 +11,7 @@ let open = null;        // { pid, skill } — fila con los resultados desplegado
 let suppress = false;   // ignora el clic que sigue a una pulsación larga
 let lpTimer = null;
 let avisoFinSetClave = '';
+let alcanceStats = 'set'; // 'set' | 'partido'
 
 const COURT_ORDER = [4, 3, 2, 5, 6, 1];
 // Acciones de cada recuadro en la vista de campo. El saque solo lo tiene P1 cuando sacamos.
@@ -21,12 +23,16 @@ function draw() {
   const scrollRows = root.querySelector('.rows')?.scrollTop || 0;
   const scrollSide = root.querySelector('.side')?.scrollTop || 0;
   const L = m.live;
-  const st = computeStats(m);
-  const byId = Object.fromEntries(st.rows.map((r) => [r.p.id, r]));
+  const st = computeStats(m, alcanceStats === 'set' ? L.set : null);
+  const stPartido = alcanceStats === 'set' ? computeStats(m) : st;
+  const byId = Object.fromEntries(stPartido.rows.map((r) => [r.p.id, r]));
   const won = E.setsWon(m);
   const rows = E.liveRows(m);
   const last = m.events.slice(-6).reverse();
   const campo = getVistaLive() === 'campo';
+  const infoLib = E.liberoEnPista(m);
+  const hayLiberos = E.liberosDe(m).length > 0;
+  const tms = E.contarTiemposMuertos(m, L.set);
 
   root.innerHTML = `<div class="live">
     <header class="topbar">
@@ -46,6 +52,7 @@ function draw() {
         </div>
       </div>
       <div class="right">
+        ${hayLiberos ? `<button class="pill lib-pill" data-act="libero" title="Configurar líbero">${etiquetaLibero(infoLib)}</button>` : ''}
         <button class="pill mode-pill" data-act="menu" title="Toca para cambiar el modo de registro">${m.modo === 'simple' ? 'Simple' : 'Complejo'}</button>
         <button class="icon-btn ${campo ? 'active' : ''}" data-act="vista" aria-label="${campo ? 'Ver en filas' : 'Ver en el campo'}" title="${campo ? 'Cambiar a vista filas' : 'Cambiar a vista campo'}">${icon(campo ? 'list' : 'court')}</button>
         <button class="icon-btn" data-act="undo" ${m.undo.length ? '' : 'disabled'} aria-label="Deshacer" title="Deshacer última acción">${icon('undo')}</button>
@@ -56,10 +63,10 @@ function draw() {
     </header>
 
     <main class="livemain">
-      ${campo ? campoHtml(byId) : `<section class="rows">${rows.map(({ p, slot }) => row(p, slot, byId[p.id])).join('')}</section>`}
+      ${campo ? campoHtml(byId, infoLib) : `<section class="rows">${rows.map(({ p, slot }) => row(p, slot, byId[p.id], infoLib)).join('')}</section>`}
       <aside class="side">
         <div class="card">
-          ${campo ? '' : `<div class="mini-court">${COURT_ORDER.map((n) => miniSlot(n)).join('')}</div>`}
+          ${campo ? '' : `<div class="mini-court">${COURT_ORDER.map((n) => miniSlot(n, infoLib)).join('')}</div>`}
           <div class="rot-bar">
             <button class="icon-btn" data-act="rot-back" aria-label="Rotar atrás">${icon('rotL')}</button>
             <div class="lbl">Rotación ${E.rotacionEfectiva(m)}${E.estadoColocador(m).ok ? '' : ` <span title="No se detecta un único colocador en pista: se mantiene la última rotación conocida">⚠️</span>`}<br><span style="font-weight:600">${L.serving === 'local' ? 'Sacamos nosotros' : 'Saca el rival'}</span></div>
@@ -67,7 +74,10 @@ function draw() {
           </div>
         </div>
         <div class="card">
-          <div class="section-title" style="margin:0 0 10px">En directo · partido</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:6px">
+            <div class="section-title" style="margin:0">En directo · ${alcanceStats === 'set' ? `Set ${L.set}` : 'Partido'}</div>
+            <button class="btn sm" data-act="alcance" style="min-height:28px;padding:3px 9px;font-size:11px">${alcanceStats === 'set' ? 'Ver partido' : `Ver set ${L.set}`}</button>
+          </div>
           <div class="grid-2" style="gap:8px">
             ${liveStat(st.pointsFor, 'Puntos', 'var(--good)')}
             ${liveStat(ownErrors(st), 'Errores propios', 'var(--bad-ink)')}
@@ -80,7 +90,7 @@ function draw() {
             <button class="btn danger" data-act="rival-point">Punto rival<small class="muted">ace / ataque</small></button>
             <button class="btn t-good" data-act="rival-error">Error rival<small class="muted">punto para nosotros</small></button>
             <button class="btn wide t-warn" data-act="team-error">${icon('alert', 20)} Error general del equipo</button>
-            <button class="btn wide t-neutral" data-act="timeout">⏱️ Tiempo muerto</button>
+            <button class="btn wide t-neutral" data-act="timeout">⏱️ Tiempo muerto <small class="muted">(${tms.local}/2 · ${tms.rival}/2)</small></button>
           </div>
         </div>
         <div class="card">
@@ -107,16 +117,34 @@ function chipHtml(skill, s) {
   return `<button class="chip" style="--c:${E.SKILLS[skill].color}" data-act="skill" data-skill="${skill}">${E.SKILLS[skill].label}${badge}</button>`;
 }
 
-function row(p, slot, r) {
+function etiquetaLibero(infoLib) {
+  if (!infoLib) return 'Líbero · fuera';
+  const l = E.playerById(m, infoLib.liberoId);
+  const c = E.playerById(m, infoLib.reemplazaId);
+  const fase = infoLib.modo === 'doble' ? (infoLib.fase === 'rece' ? ' · Rece' : ' · Def') : '';
+  return `L #${l?.dorsal ?? '?'} por #${c?.dorsal ?? '?'}${fase}`;
+}
+
+function row(p, slot, r, infoLib) {
   const lib = p.pos === 'L';
+  const esLibActivo = infoLib && infoLib.liberoId === p.id;
+  const esReemplazado = infoLib && infoLib.reemplazaId === p.id;
   const isOpen = open?.pid === p.id;
   const sk = isOpen ? E.SKILLS[open.skill] : null;
   const results = isOpen ? E.resultsFor(m, open.skill) : null;
-  return `<div class="prow card" data-pid="${p.id}">
+  let sub = `${E.POS_SHORT[p.pos]} ${slot ? `<b>P${slot}</b>` : '<span>Banquillo</span>'}`;
+  if (esLibActivo) {
+    const c = E.playerById(m, infoLib.reemplazaId);
+    const fase = infoLib.modo === 'doble' ? (infoLib.fase === 'rece' ? ' · Rece' : ' · Def') : '';
+    sub = `${E.POS_SHORT[p.pos]} <b>P${infoLib.slot}</b> · por #${c?.dorsal ?? '?'}${fase}`;
+  } else if (esReemplazado) {
+    sub = `${E.POS_SHORT[p.pos]} <span>P${slot} (fuera · L)</span>`;
+  }
+  return `<div class="prow card ${esLibActivo ? 'lib-activo' : ''} ${esReemplazado ? 'lib-fuera' : ''}" data-pid="${p.id}">
     <div class="pinfo">
       <div class="dot ${lib ? 'lib' : ''}">${p.dorsal}</div>
       <div style="min-width:0"><div class="nm">${esc(p.name || 'Jugador')}</div>
-        <div class="sub">${E.POS_SHORT[p.pos]} ${slot ? `<b>P${slot}</b>` : '<span>Banquillo</span>'}</div></div>
+        <div class="sub">${sub}</div></div>
       <div class="mini"><b class="num">${r.pts}</b> pts<br><span class="e num">${r.err} err</span></div>
     </div>
     ${isOpen
@@ -125,24 +153,38 @@ function row(p, slot, r) {
           ${results.map((x) => `<button class="res ${x.kind}" data-act="res" data-res="${x.id}">${x.label}</button>`).join('')}
           <button class="res close" data-act="close" aria-label="Cancelar">${icon('x', 20)}</button>
         </div>`
-      : `<div class="chips">${E.SKILL_KEYS.map((k) => chipHtml(k, r[k])).join('')}</div>`}
+      : `<div class="chips">${(lib ? SKILLS_LIBERO : E.SKILL_KEYS).map((k) => chipHtml(k, r[k])).join('')}</div>`}
   </div>`;
 }
 
 // ---------- vista de campo ----------
-function campoHtml(byId) {
-  const onCourt = new Set(Object.values(m.live.lineup));
-  const liberos = m.roster.filter((p) => p.pos === 'L' && !onCourt.has(p.id)).sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
+function campoHtml(byId, infoLib) {
+  const liberos = E.liberosDe(m);
+  const otrosLiberos = liberos.filter((p) => !infoLib || p.id !== infoLib.liberoId);
+  const centralFuera = infoLib ? E.playerById(m, infoLib.reemplazaId) : null;
   return `<section class="campo-live">
-    <div class="campo-pista">${COURT_ORDER.map((n) => celdaCampo(n, byId)).join('')}</div>
+    <div class="campo-pista">${COURT_ORDER.map((n) => celdaCampo(n, byId, infoLib)).join('')}</div>
     <div class="campo-liberos">
-      <div class="section-title" style="margin:0">Líberos</div>
-      ${liberos.length ? liberos.map((p) => tarjetaJugador(p, null, byId[p.id], SKILLS_LIBERO, true)).join('') : '<span class="muted" style="font-size:13px">Sin líberos fuera de pista.</span>'}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+        <div class="section-title" style="margin:0">Líberos</div>
+        ${liberos.length ? '<button class="btn sm" data-act="libero" style="min-height:28px;padding:3px 9px;font-size:11px">Configurar</button>' : ''}
+      </div>
+      ${otrosLiberos.map((p) => tarjetaJugador(p, null, byId[p.id], SKILLS_LIBERO, true)).join('')}
+      ${centralFuera ? `<div class="card" style="padding:10px;opacity:.75;font-size:12px"><b>#${centralFuera.dorsal} ${esc(centralFuera.name || 'Central')}</b><div class="muted">Descansando · reemplazado en P${infoLib.slot}</div></div>` : ''}
+      ${!otrosLiberos.length && !centralFuera ? '<span class="muted" style="font-size:13px">Sin líberos en banquillo.</span>' : ''}
     </div>
   </section>`;
 }
 
-function celdaCampo(n, byId) {
+function celdaCampo(n, byId, infoLib) {
+  if (infoLib && infoLib.slot === n) {
+    const lib = E.playerById(m, infoLib.liberoId);
+    const cent = E.playerById(m, infoLib.reemplazaId);
+    if (lib) {
+      const fase = infoLib.modo === 'doble' ? (infoLib.fase === 'rece' ? ' · Rece' : ' · Def') : '';
+      return tarjetaJugador(lib, n, byId[lib.id], SKILLS_LIBERO, true, false, `por #${cent?.dorsal ?? '?'}${fase}`);
+    }
+  }
   const p = E.playerById(m, m.live.lineup[n]);
   if (!p) return `<div class="campo-celda vacia"><small class="cp">P${n}</small>–</div>`;
   const sacando = n === 1 && m.live.serving === 'local';
@@ -150,7 +192,7 @@ function celdaCampo(n, byId) {
   return tarjetaJugador(p, n, byId[p.id], skills, false, sacando);
 }
 
-function tarjetaJugador(p, slot, r, skills, libero, sacando = false) {
+function tarjetaJugador(p, slot, r, skills, libero, sacando = false, extraMeta = '') {
   const isOpen = open?.pid === p.id;
   const sk = isOpen ? E.SKILLS[open.skill] : null;
   const nombre = p.name?.trim() || `Jugador ${p.dorsal}`;
@@ -162,7 +204,7 @@ function tarjetaJugador(p, slot, r, skills, libero, sacando = false) {
         ${slot && p.pos !== 'L' ? `<button class="icon-btn cc-sub" data-act="sub-slot" data-slot="${slot}" aria-label="Cambiar a ${esc(nombre)}" title="Cambio">${icon('swap', 17)}</button>` : ''}
       </div>
       <div class="cc-meta">
-        <span class="cc-pos">${E.POS_SHORT[p.pos]}${slot ? ` · <b>P${slot}</b>` : ''}${sacando ? ` <span class="serve" title="Al saque">${icon('ball', 13)}</span>` : ''}</span>
+        <span class="cc-pos">${E.POS_SHORT[p.pos]}${slot ? ` · <b>P${slot}</b>` : ''}${extraMeta ? ` · ${esc(extraMeta)}` : ''}${sacando ? ` <span class="serve" title="Al saque">${icon('ball', 13)}</span>` : ''}</span>
         <span class="cc-stats num"><b class="p">${r.pts}</b> pts · <span class="e">${r.err}</span> err</span>
       </div>
     </div>
@@ -176,8 +218,9 @@ function tarjetaJugador(p, slot, r, skills, libero, sacando = false) {
   </div>`;
 }
 
-function miniSlot(n) {
-  const p = E.playerById(m, m.live.lineup[n]);
+function miniSlot(n, infoLib) {
+  const esLib = infoLib && infoLib.slot === n;
+  const p = esLib ? E.playerById(m, infoLib.liberoId) : E.playerById(m, m.live.lineup[n]);
   return `<div class="mc ${p?.pos === 'L' ? 'lib' : ''}"><small>P${n}</small>${n === 1 && m.live.serving === 'local' ? `<span class="ball">${icon('ball', 14)}</span>` : ''}${p ? `<span class="num">${p.dorsal}</span><span class="nn">${esc(p.name)}</span>` : '–'}</div>`;
 }
 
@@ -252,12 +295,13 @@ function teamErrorSheet() {
 }
 
 function timeoutSheet() {
+  const tms = E.contarTiemposMuertos(m, m.live.set);
   openSheet({
-    title: 'Tiempo muerto',
-    html: `<p class="muted" style="margin:0 0 12px">No suma punto ni cambia el saque. ¿De qué equipo es?</p>
+    title: `Tiempo muerto · Set ${m.live.set}`,
+    html: `<p class="muted" style="margin:0 0 12px">No suma punto ni cambia el saque. Al registrarlo se abrirá el resumen del set actual.</p>
       <div class="grid-2">
-        <button class="btn" style="min-height:64px" data-team="local">${esc(m.team)}</button>
-        <button class="btn" style="min-height:64px" data-team="rival">${esc(m.rival)}</button>
+        <button class="btn" style="min-height:68px;flex-direction:column;gap:4px" data-team="local"><b>${esc(m.team)}</b><small class="muted">TM usados: ${tms.local}/2</small></button>
+        <button class="btn" style="min-height:68px;flex-direction:column;gap:4px" data-team="rival"><b>${esc(m.rival)}</b><small class="muted">TM usados: ${tms.rival}/2</small></button>
       </div>`,
     onMount: (ov, api) => {
       ov.addEventListener('click', (e) => {
@@ -265,7 +309,191 @@ function timeoutSheet() {
         if (!team) return;
         api.close();
         E.recordTimeout(m, team);
-        afterChange(`Tiempo muerto · ${team === 'local' ? esc(m.team) : esc(m.rival)}`, 'neutral');
+        saveMatch(m);
+        draw();
+        abrirBriefingTM(team);
+      });
+    }
+  });
+}
+
+function abrirBriefingTM(team) {
+  const setN = m.live.set;
+  const { st, ultimos8, parcial, erroresPropios, topAnotador, masErrores } = resumenTiempoMuerto(m, setN);
+  const rot = E.rotacionEfectiva(m);
+  const rotStats = st.byRot.find((x) => x.rot === rot);
+  const f = st.team.for;
+  const a = st.team.against;
+  const aciertosDetalle = [
+    ['Ataque', f.ataque], ['Saque (aces)', f.saque], ['Bloqueo', f.bloqueo],
+    ['Error rival', f.rivalError], ...(f.manual ? [['Manual', f.manual]] : [])
+  ].filter(([, v]) => v > 0);
+  const erroresDetalle = [
+    ['Error ataque', a.ataque], ['Ataque bloqueado', a.bloqueado], ['Error saque', a.saque],
+    ['Error recepción', a.rece], ['Error defensa', a.defensa], ['Error bloqueo', a.bloqueo],
+    ['Error general', a.general]
+  ].filter(([, v]) => v > 0);
+
+  let restante = 30;
+  let pausado = false;
+  let iv = null;
+
+  openSheet({
+    title: `⏱️ Tiempo muerto · ${esc(team === 'local' ? m.team : m.rival)} (Set ${setN})`,
+    full: true,
+    html: `<div class="tm-brief">
+      <div class="tm-top card">
+        <div class="tm-reloj">
+          <span class="num tm-seg" id="tm-seg">00:30</span>
+          <button class="btn sm" id="tm-pausa">Pausar</button>
+        </div>
+        <div class="tm-score">
+          <div class="muted" style="font-size:12px;text-transform:uppercase;font-weight:700">Marcador Set ${setN}</div>
+          <div class="num" style="font-size:32px;font-weight:900">${m.live.score.l} – ${m.live.score.r}</div>
+          <div class="muted" style="font-size:12px">Rotación R${rot} · ${m.live.serving === 'local' ? 'Sacamos' : 'Recibimos'}</div>
+        </div>
+        <div class="tm-parcial">
+          <div class="muted" style="font-size:12px;text-transform:uppercase;font-weight:700">Últimos ${ultimos8.length} puntos</div>
+          <div class="num" style="font-size:28px;font-weight:900;color:${parcial.l >= parcial.r ? 'var(--good-ink)' : 'var(--bad-ink)'}">${parcial.l} – ${parcial.r}</div>
+        </div>
+      </div>
+
+      <div class="tm-kpis">
+        ${liveStat(st.pointsFor, 'Aciertos / Pts', 'var(--good-ink)')}
+        ${liveStat(erroresPropios, 'Errores propios', 'var(--bad-ink)')}
+        ${liveStat(pct(st.so.won, st.so.total), 'Side-out set', 'var(--accent-2)')}
+        ${liveStat(rotStats ? pct(rotStats.so.won, rotStats.so.total) : '–', `Side-out R${rot}`, 'var(--accent-2)')}
+        ${liveStat(eff(st.tot.ataque.win - st.tot.ataque.err - st.tot.ataque.blocked, st.tot.ataque.t), 'Efic. ataque', 'var(--accent-2)')}
+        ${liveStat(pct(st.tot.rece.good, st.tot.rece.t), 'Recepción +', 'var(--accent-2)')}
+      </div>
+
+      <div class="card" style="padding:14px">
+        <div class="section-title" style="margin:0 0 10px">Últimos ${ultimos8.length} puntos del set</div>
+        ${ultimos8.length
+          ? `<div class="tm-pts">${ultimos8.map((p) => `<div class="tm-pt ${p.winner === 'local' ? 'good' : 'bad'}">
+              <div class="tm-pt-sc num">${p.sc}</div>
+              <div class="tm-pt-who">${esc(p.who)}</div>
+              <div class="tm-pt-what">${esc(p.what)}</div>
+            </div>`).join('')}</div>`
+          : '<span class="muted">Todavía no hay puntos en este set.</span>'}
+      </div>
+
+      <div class="two">
+        <div class="card" style="padding:14px">
+          <div class="section-title" style="margin:0 0 8px">Aciertos en este set (${st.pointsFor})</div>
+          ${aciertosDetalle.length
+            ? aciertosDetalle.map(([l, v]) => `<div class="tm-row"><span>${l}</span><b class="num" style="color:var(--good-ink)">${v}</b></div>`).join('')
+            : '<span class="muted">Sin puntos a favor todavía.</span>'}
+        </div>
+        <div class="card" style="padding:14px">
+          <div class="section-title" style="margin:0 0 8px">Errores propios en este set (${erroresPropios})</div>
+          ${erroresDetalle.length
+            ? erroresDetalle.map(([l, v]) => `<div class="tm-row"><span>${l}</span><b class="num" style="color:var(--bad-ink)">${v}</b></div>`).join('')
+            : '<span class="muted">Sin errores propios todavía.</span>'}
+        </div>
+      </div>
+
+      ${(topAnotador || masErrores) ? `<div class="two">
+        <div class="card" style="padding:12px 14px"><span class="muted" style="font-size:12px">Máximo anotador del set</span><div style="font-weight:800;margin-top:2px">${topAnotador ? `#${topAnotador.p.dorsal} ${esc(topAnotador.p.name || '')} · <span style="color:var(--good-ink)">${topAnotador.pts} pts</span> (${topAnotador.net >= 0 ? '+' : ''}${topAnotador.net})` : '–'}</div></div>
+        <div class="card" style="padding:12px 14px"><span class="muted" style="font-size:12px">Más errores en el set</span><div style="font-weight:800;margin-top:2px">${masErrores ? `#${masErrores.p.dorsal} ${esc(masErrores.p.name || '')} · <span style="color:var(--bad-ink)">${masErrores.err} err</span> (${masErrores.net >= 0 ? '+' : ''}${masErrores.net})` : 'Sin errores'}</div></div>
+      </div>` : ''}
+    </div>`,
+    foot: '<button class="btn primary" data-close>Volver al partido</button>',
+    onClose: () => clearInterval(iv),
+    onMount: (ov) => {
+      const elSeg = ov.querySelector('#tm-seg');
+      const btnPausa = ov.querySelector('#tm-pausa');
+      const pintar = () => {
+        if (!elSeg) return;
+        elSeg.textContent = `00:${String(restante).padStart(2, '0')}`;
+        elSeg.style.color = restante <= 5 ? 'var(--bad-ink)' : 'var(--accent-2)';
+      };
+      iv = setInterval(() => {
+        if (pausado || restante <= 0) return;
+        restante--;
+        pintar();
+      }, 1000);
+      btnPausa?.addEventListener('click', () => {
+        pausado = !pausado;
+        btnPausa.textContent = pausado ? 'Reanudar' : 'Pausar';
+      });
+    }
+  });
+}
+
+function liberoSheet() {
+  const libs = E.liberosDe(m);
+  if (!libs.length) return toast('No hay líberos en la convocatoria', 'bad');
+  const cfg = { ...E.asegurarConfigLibero(m), vinculados: [...(E.asegurarConfigLibero(m).vinculados || [])] };
+  const jugadoresCampo = m.roster.filter((p) => p.pos !== 'L').sort((a, b) => (a.pos === 'MB' ? 0 : 1) - (b.pos === 'MB' ? 0 : 1) || Number(a.dorsal) - Number(b.dorsal));
+
+  const body = () => `
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div><b>Líbero activo en zaguero</b><div class="muted" style="font-size:12px">Entra automáticamente cuando un jugador vinculado pasa a zaguero</div></div>
+        <button class="btn sm ${cfg.enPista ? 'primary' : ''}" data-l-toggle>${cfg.enPista ? 'Activado' : 'Desactivado'}</button>
+      </div>
+
+      ${libs.length >= 2 ? `<div class="card" style="padding:12px 14px">
+        <div class="section-title" style="margin:0 0 8px">Modo de líberos</div>
+        <div class="seg" style="width:100%">
+          <button style="flex:1" class="${cfg.modo === 'uno' ? 'on' : ''}" data-l-modo="uno">1 líbero jugando</button>
+          <button style="flex:1" class="${cfg.modo === 'doble' ? 'on' : ''}" data-l-modo="doble">2 líberos (Rece / Defensa)</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0;font-size:12px">${cfg.modo === 'doble' ? 'El líbero de recepción juega todo el punto cuando recibimos (K1); el de defensa juega todo el punto cuando sacamos (K2).' : 'Un único líbero juega en ambas fases.'}</p>
+      </div>` : ''}
+
+      ${cfg.modo === 'uno' ? `<div class="card" style="padding:12px 14px">
+        <div class="section-title" style="margin:0 0 8px">Líbero que está jugando</div>
+        <div class="pick-list">${libs.map((l) => `<button class="pickable ${cfg.activo === l.id ? 'on' : ''}" data-l-activo="${l.id}"><div class="dot lib">${l.dorsal}</div><div><b>${esc(l.name || 'Líbero')}</b><div class="muted" style="font-size:12px">Líbero</div></div></button>`).join('')}</div>
+      </div>` : `<div class="two">
+        <div class="card" style="padding:12px 14px">
+          <div class="section-title" style="margin:0 0 8px">Líbero de Recepción (K1)</div>
+          <div class="pick-list">${libs.map((l) => `<button class="pickable ${cfg.rece === l.id ? 'on' : ''}" data-l-rece="${l.id}"><div class="dot lib">${l.dorsal}</div><div><b>${esc(l.name || 'Líbero')}</b></div></button>`).join('')}</div>
+        </div>
+        <div class="card" style="padding:12px 14px">
+          <div class="section-title" style="margin:0 0 8px">Líbero de Defensa (K2)</div>
+          <div class="pick-list">${libs.map((l) => `<button class="pickable ${cfg.defensa === l.id ? 'on' : ''}" data-l-def="${l.id}"><div class="dot lib">${l.dorsal}</div><div><b>${esc(l.name || 'Líbero')}</b></div></button>`).join('')}</div>
+        </div>
+      </div>`}
+
+      <div class="card" style="padding:12px 14px">
+        <div class="section-title" style="margin:0 0 8px">Vinculado a (centrales / jugadores)</div>
+        <div class="pick-list">${jugadoresCampo.map((p) => {
+          const on = cfg.vinculados.includes(p.id);
+          return `<button class="pickable ${on ? 'on' : ''}" data-l-vinc="${p.id}"><div class="dot">${p.dorsal}</div><div><b>${esc(p.name || 'Jugador')}</b><div class="muted" style="font-size:12px">${E.POS_SHORT[p.pos]}</div></div></button>`;
+        }).join('')}</div>
+      </div>
+    </div>`;
+
+  openSheet({
+    title: 'Configuración de Líbero',
+    html: body(),
+    foot: '<button class="btn" data-close>Cancelar</button><button class="btn primary" data-l-ok>Guardar</button>',
+    onMount: (ov, api) => {
+      const refrescar = () => api.setBody(body());
+      ov.addEventListener('click', (e) => {
+        if (e.target.closest('[data-l-toggle]')) { cfg.enPista = !cfg.enPista; return refrescar(); }
+        const modo = e.target.closest('[data-l-modo]')?.dataset.lModo;
+        if (modo) { cfg.modo = modo; return refrescar(); }
+        const act = e.target.closest('[data-l-activo]')?.dataset.lActivo;
+        if (act) { cfg.activo = act; return refrescar(); }
+        const rec = e.target.closest('[data-l-rece]')?.dataset.lRece;
+        if (rec) { cfg.rece = rec; return refrescar(); }
+        const def = e.target.closest('[data-l-def]')?.dataset.lDef;
+        if (def) { cfg.defensa = def; return refrescar(); }
+        const vinc = e.target.closest('[data-l-vinc]')?.dataset.lVinc;
+        if (vinc) {
+          cfg.vinculados = cfg.vinculados.includes(vinc) ? cfg.vinculados.filter((x) => x !== vinc) : [...cfg.vinculados, vinc];
+          return refrescar();
+        }
+        if (e.target.closest('[data-l-ok]')) {
+          E.configurarLibero(m, cfg);
+          saveMatch(m);
+          api.close();
+          draw();
+          toast('Configuración de líbero guardada', 'good');
+        }
       });
     }
   });
@@ -361,6 +589,8 @@ async function onClick(e) {
 
   if (act === 'home') return go('home');
   if (act === 'vista') { setVistaLive(getVistaLive() === 'campo' ? 'filas' : 'campo'); open = null; return draw(); }
+  if (act === 'alcance') { alcanceStats = alcanceStats === 'set' ? 'partido' : 'set'; return draw(); }
+  if (act === 'libero') return liberoSheet();
   if (act === 'skill') { open = { pid, skill: t.dataset.skill }; return draw(); }
   if (act === 'close') { open = null; return draw(); }
   if (act === 'res') {
@@ -409,10 +639,18 @@ register('live', (r, nav) => {
   root = r;
   m = getMatch(nav.id);
   open = null;
+  E.asegurarConfigLibero(m);
   draw();
   root.onclick = onClick;
   root.onpointerdown = onDown;
   root.onpointerup = onUp;
   root.onpointercancel = onUp;
   root.onpointerleave = onUp;
+  const quitarRemoto = alRecibirRemoto((id) => {
+    if (id === nav.id) {
+      const nuevo = getMatch(nav.id);
+      if (nuevo) { m = nuevo; draw(); }
+    }
+  });
+  return () => { quitarRemoto(); };
 });

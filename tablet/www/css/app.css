@@ -860,3 +860,23 @@ button.pt:active { transform: scale(0.9); }
   .campo-celda { min-height: 240px; }
   .conv-grid { grid-template-columns: 1fr; }
 }
+
+/* Briefing de Tiempo Muerto y estado de Líbero */
+.lib-pill { background: color-mix(in srgb, var(--lib) 22%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--lib) 55%, transparent); cursor: pointer; }
+.prow.lib-activo { border-color: color-mix(in srgb, var(--lib) 60%, transparent); }
+.prow.lib-fuera { opacity: .62; }
+.tm-brief { display: flex; flex-direction: column; gap: 14px; }
+.tm-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px; align-items: center; text-align: center; }
+.tm-reloj { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tm-seg { font-size: 36px; font-weight: 900; color: var(--accent-2); line-height: 1; }
+.tm-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.tm-pts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tm-pt { padding: 8px 10px; border-radius: var(--r-sm); background: var(--sunken); border-left: 4px solid var(--neutral); display: flex; flex-direction: column; gap: 2px; }
+.tm-pt.good { border-left-color: var(--good); }
+.tm-pt.bad { border-left-color: var(--bad); }
+.tm-pt-sc { font-size: 13px; font-weight: 800; }
+.tm-pt-who { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-pt-what { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tm-row:last-child { border-bottom: none; }
+@media (max-width: 900px) { .tm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
