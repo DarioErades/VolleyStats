@@ -10,7 +10,10 @@ const ORDEN = [4, 3, 2, 5, 6, 1];
 
 function initState() {
   const prev = m.setsPlayed[m.setsPlayed.length - 1];
-  lineup = prev?.startLineup ? { ...prev.startLineup } : {};
+  const sinLiberos = (lu) => Object.fromEntries(
+    Object.entries(lu || {}).filter(([, id]) => m.roster.find((p) => p.id === id)?.pos !== 'L')
+  );
+  lineup = prev?.startLineup ? sinLiberos(prev.startLineup) : {};
   // Saca primero quien no sacó el set anterior; en el set decisivo hay sorteo.
   serving = prev && m.live.set < m.bestOf ? (prev.firstServe === 'local' ? 'rival' : 'local') : null;
 }
@@ -81,13 +84,14 @@ function draw() {
 
 function pick(slot) {
   const placed = new Set(Object.values(lineup));
-  const libres = m.roster.filter((p) => !placed.has(p.id));
+  const libres = m.roster.filter((p) => !placed.has(p.id) && p.pos !== 'L');
+  const hayLiberos = m.roster.some((p) => p.pos === 'L');
   openSheet({
     title: `Posición ${slot}`,
     html: `<div class="pick-list">
       ${lineup[slot] ? `<button class="btn danger" data-clear>${icon('trash', 18)} Dejar vacía</button>` : ''}
-      ${libres.map((p) => `<button class="player-chip" data-pid="${p.id}"><div class="dot ${p.pos === 'L' ? 'lib' : ''}">${p.dorsal}</div><div><b>${esc(p.name || 'Jugador')}</b><div class="muted" style="font-size:12px">${POS_SHORT[p.pos]}</div></div></button>`).join('') || '<p class="muted">No quedan jugadores libres.</p>'}
-    </div>`,
+      ${libres.map((p) => `<button class="player-chip" data-pid="${p.id}"><div class="dot">${p.dorsal}</div><div><b>${esc(p.name || 'Jugador')}</b><div class="muted" style="font-size:12px">${POS_SHORT[p.pos]}</div></div></button>`).join('') || '<p class="muted">No quedan jugadores libres.</p>'}
+    </div>${hayLiberos ? '<p class="muted" style="margin:10px 0 0;font-size:12px">Los líberos no entran en la rotación inicial: se vinculan automáticamente al central en pista.</p>' : ''}`,
     onMount: (ov, api) => {
       ov.addEventListener('click', (e) => {
         const c = e.target.closest('[data-pid],[data-clear]');

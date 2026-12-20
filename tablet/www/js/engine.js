@@ -173,14 +173,79 @@ export function candidatosCambio(m, outPos) {
 // Devuelve { ambiguo, n }: si el cambio deja 0 o más de un colocador en pista no se toca la
 // rotación (se mantiene la que había); si no, se actualiza sola a partir del colocador.
 export function substitute(m, slot, inId) {
-  pushUndo(m);
   const L = m.live;
   const outId = L.lineup[slot];
+  const sale = playerById(m, outId);
+  const entra = playerById(m, inId);
+  if (sale?.pos === 'L' || entra?.pos === 'L') {
+    return { rechazado: true, ambiguo: false, n: colocadoresEnPista(m).length };
+  }
+  pushUndo(m);
   L.lineup[slot] = inId;
   m.events.push({ id: uid(), set: L.set, ts: Date.now(), kind: 'sub', outId, inId, slot, sc: { ...L.score } });
   const detectada = actualizarRotFijada(m);
   const n = colocadoresEnPista(m).length;
   return { ambiguo: detectada == null, n };
+}
+
+// ---------- líberos vinculados al central (1 líbero o 2 líberos Recepción / Defensa) ----------
+export const liberosDe = (m) => m.roster.filter((p) => p.pos === 'L').sort((a, b) => Number(a.dorsal) - Number(b.dorsal));
+
+export function crearConfigLibero(m, previa = null) {
+  const libs = liberosDe(m);
+  const idsValidos = new Set(m.roster.map((p) => p.id));
+  const centrales = m.roster.filter((p) => p.pos === 'MB').map((p) => p.id);
+  const vinculadosPrev = (previa?.vinculados || []).filter((id) => idsValidos.has(id));
+  const vinculados = vinculadosPrev.length ? vinculadosPrev : centrales;
+  const libIds = new Set(libs.map((l) => l.id));
+  const primero = libs[0]?.id || null;
+  const segundo = libs[1]?.id || primero;
+  const modo = previa?.modo === 'doble' && libs.length >= 2 ? 'doble' : 'uno';
+  return {
+    vinculados,
+    modo,
+    activo: previa?.activo && libIds.has(previa.activo) ? previa.activo : primero,
+    rece: previa?.rece && libIds.has(previa.rece) ? previa.rece : primero,
+    defensa: previa?.defensa && libIds.has(previa.defensa) ? previa.defensa : segundo,
+    enPista: previa?.enPista !== undefined ? !!previa.enPista : libs.length > 0
+  };
+}
+
+export function asegurarConfigLibero(m) {
+  if (!m.live.libero) m.live.libero = crearConfigLibero(m);
+  return m.live.libero;
+}
+
+export function configurarLibero(m, cambios) {
+  pushUndo(m);
+  const actual = asegurarConfigLibero(m);
+  m.live.libero = { ...actual, ...cambios };
+  return m.live.libero;
+}
+
+// Devuelve qué líbero juega todo el punto actual y a qué jugador (central) reemplaza en zaguero.
+export function liberoEnPista(m) {
+  const cfg = asegurarConfigLibero(m);
+  const libs = liberosDe(m);
+  if (!cfg.enPista || !libs.length || !cfg.vinculados?.length) return null;
+  const vinc = new Set(cfg.vinculados);
+  const slotsZaguero = m.live.serving === 'rival' ? [5, 6, 1] : [5, 6];
+  const slot = slotsZaguero.find((s) => vinc.has(m.live.lineup[s]));
+  if (!slot) return null;
+  const fase = m.live.serving === 'rival' ? 'rece' : 'defensa';
+  const liberoId = cfg.modo === 'doble'
+    ? (fase === 'rece' ? (cfg.rece || cfg.activo) : (cfg.defensa || cfg.activo))
+    : (cfg.activo || libs[0].id);
+  if (!liberoId || !playerById(m, liberoId)) return null;
+  return { liberoId, reemplazaId: m.live.lineup[slot], slot, fase, modo: cfg.modo };
+}
+
+export function contarTiemposMuertos(m, setN = m.live.set) {
+  const res = { local: 0, rival: 0 };
+  m.events.forEach((e) => {
+    if (e.kind === 'timeout' && e.set === setN && (e.team === 'local' || e.team === 'rival')) res[e.team]++;
+  });
+  return res;
 }
 
 // Cambia el modo de registro a mitad de partido. Las acciones ya guardadas no se tocan: cada
@@ -199,6 +264,8 @@ export function toggleServe(m) {
 // ---------- puntos ----------
 function awardPoint(m, ev, winner) {
   const L = m.live;
+  const infoLib = liberoEnPista(m);
+  if (infoLib) ev.libero = { id: infoLib.liberoId, por: infoLib.reemplazaId, slot: infoLib.slot, fase: infoLib.fase };
   ev.pre = { ...L.score };
   ev.winner = winner;
   ev.serving = L.serving;
@@ -300,6 +367,7 @@ export function startSet(m, lineup, serving, rotacionManual) {
   L.startServing = serving;
   L.rot = 0;
   L.rotFijada = undefined;
+  L.libero = crearConfigLibero(m, m.setsPlayed[m.setsPlayed.length - 1]?.libero || L.libero);
   m.status = 'live';
   const detectada = actualizarRotFijada(m);
   if (detectada == null) L.rotFijada = rotacionManual || 1;
@@ -308,7 +376,7 @@ export function startSet(m, lineup, serving, rotacionManual) {
 export function endSet(m) {
   pushUndo(m);
   const L = m.live;
-  m.setsPlayed.push({ n: L.set, l: L.score.l, r: L.score.r, startLineup: L.startLineup, firstServe: L.startServing });
+  m.setsPlayed.push({ n: L.set, l: L.score.l, r: L.score.r, startLineup: L.startLineup, firstServe: L.startServing, libero: L.libero ? clone(L.libero) : null });
   const w = setsWon(m);
   const need = Math.ceil(m.bestOf / 2);
   if (w.local >= need || w.rival >= need) {

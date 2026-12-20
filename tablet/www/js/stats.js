@@ -114,7 +114,13 @@ export function computeTiempoJugado(m, setN = null) {
         enPista.add(e.inId);
         reg(e.inId).sets.add(set);
       } else if (e.winner) {
-        enPista.forEach((id) => {
+        const jugando = new Set(enPista);
+        if (e.libero?.id && e.libero?.por && jugando.has(e.libero.por)) {
+          jugando.delete(e.libero.por);
+          jugando.add(e.libero.id);
+          reg(e.libero.id).sets.add(set);
+        }
+        jugando.forEach((id) => {
           const r = reg(id);
           r.puntosJugados++;
           if (e.winner === 'local') r.ganados++; else r.perdidos++;
@@ -225,6 +231,30 @@ export function exportTodo(matches, teams) {
     roster: t.roster.map((p) => ({ dorsal: Number(p.dorsal), nombre: p.name, pos: p.pos }))
   }));
   return { format: 'volleystats-tablet-bulk', version: 1, exportedAt: new Date().toISOString(), equipos, partidos };
+}
+
+export function resumenTiempoMuerto(m, setN = m.live.set) {
+  const st = computeStats(m, setN);
+  const puntosSet = m.events.filter((e) => e.set === setN && e.winner);
+  const ultimos8 = puntosSet.slice(-8).map((e) => {
+    const d = describeEvent(m, e);
+    return {
+      winner: e.winner,
+      sc: e.sc ? `${e.sc.l}-${e.sc.r}` : '',
+      who: d.who,
+      what: d.what
+    };
+  });
+  const parcial = ultimos8.reduce((acc, p) => {
+    if (p.winner === 'local') acc.l++; else acc.r++;
+    return acc;
+  }, { l: 0, r: 0 });
+  const a = st.team.against;
+  const erroresPropios = a.ataque + a.bloqueado + a.saque + a.rece + a.defensa + a.bloqueo + a.general;
+  const activos = st.rows.filter((r) => r.total > 0 || r.pts || r.err);
+  const topAnotador = [...activos].sort((x, y) => y.pts - x.pts || y.net - x.net)[0] || null;
+  const masErrores = [...activos].filter((r) => r.err > 0).sort((x, y) => y.err - x.err || x.net - y.net)[0] || null;
+  return { st, ultimos8, parcial, erroresPropios, topAnotador, masErrores };
 }
 
 const normalizar = (s) => String(s || '').trim().toLowerCase();
