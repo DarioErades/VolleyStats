@@ -4,8 +4,9 @@
   "description": "VolleyStats — Plataforma completa de scouting y estadísticas de voleibol (PC, tablet y nube)",
   "scripts": {
     "lint": "node scripts/lint.mjs",
-    "test": "npm run test:pc && npm run test:nube",
+    "test": "npm run test:pc && npm run test:tablet && npm run test:nube",
     "test:pc": "npm --prefix pc test",
+    "test:tablet": "npm --prefix tablet test",
     "test:nube": "npm --prefix servidor-nube test",
     "start:pc": "npm --prefix pc start",
     "serve:tablet": "npm --prefix tablet run serve",
