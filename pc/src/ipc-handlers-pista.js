@@ -314,6 +314,36 @@ function insertarAccionPista(db, data) {
 
 ipcMain.handle('pista:acciones:create', (_event, data) => insertarAccionPista(getDBPista(), data));
 
+ipcMain.handle('pista:acciones:createBatch', (_event, lista) => {
+  const db = getDBPista();
+  const filas = Array.isArray(lista) ? lista : [];
+  if (!filas.length) return [];
+  return db.transaction(() => filas.map((f) => insertarAccionPista(db, f)))();
+});
+
+ipcMain.handle('pista:acciones:updateFavoritoBatch', (_event, ids, valor) => {
+  const db = getDBPista();
+  const lista = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger);
+  if (!lista.length) return true;
+  const v = valor ? 1 : 0;
+  return db.transaction(() => {
+    const stmt = db.prepare('UPDATE acciones_pista SET es_favorito = ? WHERE id = ?');
+    lista.forEach((id) => stmt.run(v, id));
+    return true;
+  })();
+});
+
+ipcMain.handle('pista:acciones:deleteBatch', (_event, ids) => {
+  const db = getDBPista();
+  const lista = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger);
+  if (!lista.length) return true;
+  return db.transaction(() => {
+    const stmt = db.prepare('DELETE FROM acciones_pista WHERE id = ?');
+    lista.forEach((id) => stmt.run(id));
+    return true;
+  })();
+});
+
 ipcMain.handle('pista:acciones:update', (_event, id, data) => {
   const db = getDBPista();
   const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
@@ -972,108 +1002,125 @@ ipcMain.handle('pista:video:generateHighlights', async (_event, partidoId, filte
       const imagenes = await renderizarMarcadores({ estilo: 'acciones', escala: escalaMarcador, ...equiposMarcador }, intervals.map(iv => ({ acciones: filasAcciones(iv.acciones) })));
       capas.push([guardarPngs(imagenes, 'acciones'), posicionOverlay('acciones', escalaMarcador)]);
   }
-  const entradasPng = [];
+  const anchoFinal = filters.resolucion === '1080' ? 1920 : 1280;
+  const altoFinal = filters.resolucion === '1080' ? 1080 : 720;
 
-  let ffmpegArgs = ['-y'];
-  let siguienteIndice = 0;
+  const ejecutarFfmpeg = (args, duracionTotal, offsetPct = 0, spanPct = 100) => new Promise((resolve, reject) => {
+      const ffmpeg = spawn(getFfmpegPath(), args);
+      ffmpegPistaActivo = ffmpeg;
+      let colaLog = '';
 
-  if (conPortada) {
-      const duracionPortada = 2.5;
-      const anchoPortada = filters.resolucion === '1080' ? 1920 : 1280;
-      const altoPortada = filters.resolucion === '1080' ? 1080 : 720;
-      ffmpegArgs.push('-f', 'lavfi', '-t', String(duracionPortada), '-i', `color=c=black:s=${anchoPortada}x${altoPortada}:r=25`);
-      if (hasAudio) ffmpegArgs.push('-f', 'lavfi', '-t', String(duracionPortada), '-i', 'anullsrc=r=44100:cl=stereo');
-      const titulo = String(filters.titulo || 'Resumen del partido').replace(/[':\\]/g, ' ');
-      const iPortada = siguienteIndice;
-      filterGraph += `[${iPortada}:v]drawtext=text='${titulo}':fontcolor=white:fontsize=54:x=(w-tw)/2:y=(h-th)/2[v${iPortada}];\n`;
-      if (hasAudio) {
-          filterGraph += `[${iPortada + 1}:a]anull[a${iPortada}];\n`;
-          concatInputs += `[v${iPortada}][a${iPortada}]`;
-      } else {
-          concatInputs += `[v${iPortada}]`;
-      }
-      siguienteIndice += hasAudio ? 2 : 1;
-  }
-
-  intervals.forEach((interval, idx) => {
-      const i = siguienteIndice + idx;
-      const duration = interval.end - interval.start;
-      ffmpegArgs.push('-ss', interval.start.toFixed(3), '-t', duration.toFixed(3), '-i', videoPath);
-
-      const setDelIntervalo = interval.acciones?.[0]?.set_numero;
-      const text = setDelIntervalo ? ` ${String(interval.score).replace(/ /g, "")} (${setsAntesDe(setDelIntervalo)}) ` : ` ${interval.score} `;
-      let vFilters = ['setpts=PTS-STARTPTS'];
-      if (escala) vFilters.push(escala);
-
-      if (conMarcador && !estiloMarcador) {
-          vFilters.push(`drawtext=text='${text}':fontcolor=white:fontsize=48:box=1:boxcolor=black@0.6:boxborderw=15:x=w-tw-30:y=30`);
-      }
-
-      // Los PNG van como entradas después de todos los clips.
-      let cadena = `[${i}:v]${vFilters.join(',')}`;
-      capas.forEach(([pngs, posicion], n) => {
-          entradasPng.push(pngs[idx]);
-          const iPng = siguienteIndice + intervals.length + entradasPng.length - 1;
-          filterGraph += `${cadena}[c${i}_${n}];\n`;
-          cadena = `[c${i}_${n}][${iPng}:v]overlay=${posicion}`;
+      ffmpeg.stderr.on('data', (data) => {
+          const str = data.toString();
+          colaLog = (colaLog + str).slice(-4000);
+          const timeMatch = str.match(/time=(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
+          if (timeMatch && duracionTotal > 0) {
+              const currentTime = parseInt(timeMatch[1], 10) * 3600 + parseInt(timeMatch[2], 10) * 60 + parseFloat(timeMatch[3]);
+              const pct = Math.min(100, Math.round(offsetPct + Math.min(1, currentTime / duracionTotal) * spanPct));
+              _event.sender.send('pista:video:progress', pct);
+          }
       });
-      filterGraph += `${cadena}[v${i}];\n`;
 
-      if (hasAudio) {
-          filterGraph += `[${i}:a]asetpts=PTS-STARTPTS[a${i}];\n`;
-          concatInputs += `[v${i}][a${i}]`;
-      } else {
-          concatInputs += `[v${i}]`;
-      }
+      ffmpeg.on('close', (code, signal) => {
+          ffmpegPistaActivo = null;
+          if (code === 0) resolve();
+          else if (signal === 'SIGKILL' || signal === 'SIGTERM') reject(new Error('CANCELADO'));
+          else reject(Object.assign(new Error('FFmpeg exited con código ' + code), { log: colaLog }));
+      });
+      ffmpeg.on('error', reject);
   });
 
-  entradasPng.forEach(ruta => ffmpegArgs.push('-i', ruta));
+  const renderizarLote = async (loteIntervals, offsetIdx, incluirPortada, salidaPath, offsetPct, spanPct) => {
+      const argsLote = ['-y'];
+      let fg = '';
+      let cInputs = '';
+      let sigIdx = 0;
+      const pngsLote = [];
 
-  const totalClips = intervals.length + (conPortada ? 1 : 0);
-  filterGraph += `${concatInputs}concat=n=${totalClips}:v=1:a=${hasAudio ? 1 : 0}[outv]${hasAudio ? '[outa]' : ''}`;
+      if (incluirPortada) {
+          const durPortada = 2.5;
+          argsLote.push('-f', 'lavfi', '-t', String(durPortada), '-i', `color=c=black:s=${anchoFinal}x${altoFinal}:r=30`);
+          if (hasAudio) argsLote.push('-f', 'lavfi', '-t', String(durPortada), '-i', 'anullsrc=r=44100:cl=stereo');
+          const titulo = String(filters.titulo || 'Resumen del partido').replace(/[':\\]/g, ' ');
+          fg += `[${sigIdx}:v]drawtext=text='${titulo}':fontcolor=white:fontsize=54:x=(w-tw)/2:y=(h-th)/2[v${sigIdx}];\n`;
+          if (hasAudio) {
+              fg += `[${sigIdx + 1}:a]anull[a${sigIdx}];\n`;
+              cInputs += `[v${sigIdx}][a${sigIdx}]`;
+          } else {
+              cInputs += `[v${sigIdx}]`;
+          }
+          sigIdx += hasAudio ? 2 : 1;
+      }
 
-  fs.writeFileSync(filterFilePath, filterGraph);
+      loteIntervals.forEach((interval, idxLocal) => {
+          const idxGlobal = offsetIdx + idxLocal;
+          const i = sigIdx + idxLocal;
+          const duration = interval.end - interval.start;
+          argsLote.push('-ss', interval.start.toFixed(3), '-t', duration.toFixed(3), '-i', videoPath);
+
+          const setDelIntervalo = interval.acciones?.[0]?.set_numero;
+          const text = setDelIntervalo ? ` ${String(interval.score).replace(/ /g, '')} (${setsAntesDe(setDelIntervalo)}) ` : ` ${interval.score} `;
+          const vFilters = ['setpts=PTS-STARTPTS'];
+          if (escala) vFilters.push(escala);
+          if (conMarcador && !estiloMarcador) {
+              vFilters.push(`drawtext=text='${text}':fontcolor=white:fontsize=48:box=1:boxcolor=black@0.6:boxborderw=15:x=w-tw-30:y=30`);
+          }
+
+          let cadena = `[${i}:v]${vFilters.join(',')}`;
+          capas.forEach(([pngs, posicion], n) => {
+              pngsLote.push(pngs[idxGlobal]);
+              const iPng = sigIdx + loteIntervals.length + pngsLote.length - 1;
+              fg += `${cadena}[c${i}_${n}];\n`;
+              cadena = `[c${i}_${n}][${iPng}:v]overlay=${posicion}`;
+          });
+          fg += `${cadena}[v${i}];\n`;
+
+          if (hasAudio) {
+              fg += `[${i}:a]asetpts=PTS-STARTPTS[a${i}];\n`;
+              cInputs += `[v${i}][a${i}]`;
+          } else {
+              cInputs += `[v${i}]`;
+          }
+      });
+
+      pngsLote.forEach(ruta => argsLote.push('-i', ruta));
+      const totalClips = loteIntervals.length + (incluirPortada ? 1 : 0);
+      fg += `${cInputs}concat=n=${totalClips}:v=1:a=${hasAudio ? 1 : 0}[outv]${hasAudio ? '[outa]' : ''}`;
+
+      const rutaFiltro = path.join(os.tmpdir(), `volleystats_pista_filter_${sessionId}_${offsetIdx}.txt`);
+      fs.writeFileSync(rutaFiltro, fg);
+      textFiles.push(rutaFiltro);
+
+      argsLote.push('-filter_complex_script', rutaFiltro, '-map', '[outv]');
+      if (hasAudio) argsLote.push('-map', '[outa]');
+      argsLote.push('-preset', 'superfast', '-crf', String(crf), salidaPath);
+
+      const durLote = loteIntervals.reduce((acc, curr) => acc + (curr.end - curr.start), 0) + (incluirPortada ? 2.5 : 0);
+      await ejecutarFfmpeg(argsLote, durLote, offsetPct, spanPct);
+  };
 
   try {
-      ffmpegArgs.push('-filter_complex_script', filterFilePath, '-map', '[outv]');
-      if (hasAudio) {
-          ffmpegArgs.push('-map', '[outa]');
+      const TAM_LOTE = 25;
+      if (intervals.length <= TAM_LOTE) {
+          await renderizarLote(intervals, 0, conPortada, filePath, 0, 100);
+      } else {
+          const segmentos = [];
+          const numLotes = Math.ceil(intervals.length / TAM_LOTE);
+          for (let b = 0; b < numLotes; b++) {
+              const ini = b * TAM_LOTE;
+              const segPath = path.join(os.tmpdir(), `volleystats_pista_seg_${sessionId}_${b}.mp4`);
+              textFiles.push(segPath);
+              segmentos.push(segPath);
+              await renderizarLote(
+                  intervals.slice(ini, ini + TAM_LOTE), ini, b === 0 && conPortada, segPath,
+                  Math.round((b / numLotes) * 95), Math.round(95 / numLotes)
+              );
+          }
+          const listaConcat = path.join(os.tmpdir(), `volleystats_pista_concat_${sessionId}.txt`);
+          fs.writeFileSync(listaConcat, segmentos.map(s => `file '${s.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+          textFiles.push(listaConcat);
+          await ejecutarFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', listaConcat, '-c', 'copy', filePath], 1, 95, 5);
       }
-      ffmpegArgs.push('-preset', 'superfast', '-crf', String(crf), filePath);
-
-      const totalDuration = intervals.reduce((acc, curr) => acc + (curr.end - curr.start), 0) + (conPortada ? 2.5 : 0);
-
-      await new Promise((resolve, reject) => {
-          const ffmpeg = spawn(getFfmpegPath(), ffmpegArgs);
-          ffmpegPistaActivo = ffmpeg;
-          let colaLog = '';
-
-          ffmpeg.stderr.on('data', (data) => {
-              const str = data.toString();
-              colaLog = (colaLog + str).slice(-4000);
-              const timeMatch = str.match(/time=(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
-              if (timeMatch) {
-                  const hours = parseInt(timeMatch[1], 10);
-                  const minutes = parseInt(timeMatch[2], 10);
-                  const seconds = parseFloat(timeMatch[3]);
-                  const currentTime = (hours * 3600) + (minutes * 60) + seconds;
-
-                  if (totalDuration > 0) {
-                      let pct = Math.round((currentTime / totalDuration) * 100);
-                      if (pct > 100) pct = 100;
-                      _event.sender.send('pista:video:progress', pct);
-                  }
-              }
-          });
-
-          ffmpeg.on('close', (code, signal) => {
-              ffmpegPistaActivo = null;
-              if (code === 0) resolve();
-              else if (signal === 'SIGKILL' || signal === 'SIGTERM') reject(new Error('CANCELADO'));
-              else reject(Object.assign(new Error('FFmpeg exited con código ' + code), { log: colaLog }));
-          });
-          ffmpeg.on('error', reject);
-      });
 
       _event.sender.send('pista:video:progress', 100);
       shell.openPath(filePath);

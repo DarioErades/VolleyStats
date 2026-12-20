@@ -94,8 +94,11 @@ contextBridge.exposeInMainWorld('apiPista', {
   // acciones pista
   getAccionesPista: (partidoId) => ipcRenderer.invoke('pista:acciones:getByPartido', partidoId),
   createAccionPista: (data) => ipcRenderer.invoke('pista:acciones:create', data),
+  createAccionesBatch: (lista) => ipcRenderer.invoke('pista:acciones:createBatch', lista),
   updateAccionPista: (id, data) => ipcRenderer.invoke('pista:acciones:update', id, data),
+  updateFavoritoBatch: (ids, valor) => ipcRenderer.invoke('pista:acciones:updateFavoritoBatch', ids, valor),
   deleteAccionPista: (id) => ipcRenderer.invoke('pista:acciones:delete', id),
+  deleteAccionesBatch: (ids) => ipcRenderer.invoke('pista:acciones:deleteBatch', ids),
   undoLastAccionPista: (partidoId) => ipcRenderer.invoke('pista:acciones:deleteLastByPartido', partidoId),
   // stats
   getStatsPista: (partidoId) => ipcRenderer.invoke('pista:stats:getByPartido', partidoId),

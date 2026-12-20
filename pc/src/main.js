@@ -3,7 +3,7 @@ import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import http from 'node:http';
 import fs from 'node:fs';
-import { initDatabase, initDatabasePista } from './database.js';
+import { initDatabase, initDatabasePista, flushAllDatabases } from './database.js';
 import './ipc-handlers.js';
 import './ipc-handlers-pista.js';
 import { iniciarNube, sincronizarAlSalir } from './nube.js';
@@ -198,7 +198,11 @@ app.on('before-quit', (e) => {
   if (subidaFinalHecha) return;
   subidaFinalHecha = true;
   e.preventDefault();
-  sincronizarAlSalir().finally(() => app.quit());
+  flushAllDatabases();
+  sincronizarAlSalir().finally(() => {
+    flushAllDatabases();
+    app.quit();
+  });
 });
 
 app.on('window-all-closed', () => {

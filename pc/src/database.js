@@ -47,29 +47,34 @@ class StatementWrapper {
 
   all(...params) {
     const stmt = this._bindAndExecute(params);
-    const results = [];
-    while (stmt.step()) {
-      results.push(stmt.getAsObject());
+    try {
+      const results = [];
+      while (stmt.step()) {
+        results.push(stmt.getAsObject());
+      }
+      return results;
+    } finally {
+      stmt.free();
     }
-    stmt.free();
-    return results;
   }
 
   get(...params) {
     const stmt = this._bindAndExecute(params);
-    let result = undefined;
-    if (stmt.step()) {
-      result = stmt.getAsObject();
+    try {
+      return stmt.step() ? stmt.getAsObject() : undefined;
+    } finally {
+      stmt.free();
     }
-    stmt.free();
-    return result;
   }
 
   run(...params) {
     const rawDb = this.dbWrapper.rawDb;
     const stmt = this._bindAndExecute(params);
-    stmt.step();
-    stmt.free();
+    try {
+      stmt.step();
+    } finally {
+      stmt.free();
+    }
 
     const changesRes = rawDb.exec('SELECT changes() AS changes, last_insert_rowid() AS id');
     let changes = 0;
@@ -89,18 +94,32 @@ class DatabaseWasm {
     this.name = dbPath;
     this.rawDb = rawDb;
     this._inTransaction = false;
+    this._saveTimer = null;
+    this._dirty = false;
   }
 
   save() {
     if (this._inTransaction) return;
-    if (this.name && this.name !== ':memory:') {
-      const data = this.rawDb.export();
-      // Evita dejar una base de datos truncada si el proceso se interrumpe en
-      // mitad de una escritura (por ejemplo, al cerrar el portátil).
-      const tempPath = `${this.name}.tmp`;
-      fs.writeFileSync(tempPath, Buffer.from(data));
-      fs.renameSync(tempPath, this.name);
+    if (!this.name || this.name === ':memory:') return;
+    this._dirty = true;
+    if (this._saveTimer) return;
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null;
+      this.flush();
+    }, 300);
+  }
+
+  flush() {
+    if (this._saveTimer) {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = null;
     }
+    if (!this._dirty || !this.name || this.name === ':memory:') return;
+    this._dirty = false;
+    const data = this.rawDb.export();
+    const tempPath = `${this.name}.tmp`;
+    fs.writeFileSync(tempPath, Buffer.from(data));
+    fs.renameSync(tempPath, this.name);
   }
 
   exec(sql) {
@@ -546,4 +565,9 @@ export async function initDatabasePista() {
 
 export function getDBPista() {
   return dbPista;
+}
+
+export function flushAllDatabases() {
+  try { db?.flush?.(); } catch { /* noop */ }
+  try { dbPista?.flush?.(); } catch { /* noop */ }
 }
