@@ -19,8 +19,8 @@ android {
         applicationId "es.darioerades.volleystats.tablet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11
-        versionName "2.1.0"
+        versionCode 12
+        versionName "2.2.0"
         buildConfigField "String", "OTA_URL", "\"${otaUrl}\""
         buildConfigField "String", "OTA_TOKEN", "\"${otaToken}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
