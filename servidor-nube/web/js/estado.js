@@ -1,6 +1,7 @@
 // Estado de la web: club elegido, datos descargados, equipos y filtros.
 import { api } from './api.js';
 import { vistaLocal, vistaRival } from '../lib/rallies-pista.js';
+import { analizarEquipo } from '../lib/estadisticas-equipo-pista.js';
 
 const pref = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem(`vs.${k}`)) ?? d; } catch { return d; } },
@@ -33,7 +34,7 @@ export async function cargarYo() {
 const normalizar = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 // Partido en la forma que esperan los módulos de estadísticas de la app (id, acciones, roster...).
-function prepararPartido(d) {
+export function prepararPartido(d) {
   const p = d.partido || {};
   const originales = (d.acciones || []).map((a, i) => ({ ...a, id: i + 1 }));
   return {
@@ -62,7 +63,18 @@ export async function cargarClub(forzar = false) {
   estado.resumen = resumen;
   estado.datos = new Map(datos.map((d) => [d.uid, prepararPartido(d)]));
   estado.cargadoClub = estado.clubId;
+  cacheAnalisis.clear();
   return estado;
+}
+
+const cacheAnalisis = new Map();
+export function analizarEquipoCache(clave, partidos, jugadores) {
+  const firma = `${clave}|${partidos.map((p) => `${p.uid}:${p.actualizado}`).join(',')}`;
+  if (!cacheAnalisis.has(firma)) {
+    if (cacheAnalisis.size > 20) cacheAnalisis.clear();
+    cacheAnalisis.set(firma, analizarEquipo(partidos, jugadores));
+  }
+  return cacheAnalisis.get(firma);
 }
 
 // Equipos del club: los subidos como equipo y, si hay partidos de un equipo que no se subió, por nombre.

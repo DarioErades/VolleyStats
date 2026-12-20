@@ -303,3 +303,17 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
   .marcador-grande .sets { font-size: 30px; }
   .fila-dist { grid-template-columns: 84px 1fr 44px; }
 }
+
+/* Responsive móvil: primera columna sticky en tablas anchas y segmentado flexible */
+.segmentado { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .tabla-env table th:first-child,
+  .tabla-env table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--card);
+    z-index: 2;
+    box-shadow: 2px 0 6px rgba(0, 0, 0, .18);
+  }
+  .tabla-env table thead th:first-child { z-index: 3; background: var(--bg2); }
+}

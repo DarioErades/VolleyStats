@@ -456,7 +456,7 @@ ruta('POST', '/api/clubs/:id/miembros/:uid', async (req, { id, uid }) => {
   const c = await leerCuerpo(req);
   if (Number(uid) === u.id) fallo(400, 'No puedes cambiar tu propio rol');
   if (c.quitar) db.prepare('DELETE FROM miembros WHERE club_id = ? AND usuario_id = ?').run(m.id, Number(uid));
-  else if (['admin', 'miembro'].includes(c.rol)) db.prepare('UPDATE miembros SET rol = ? WHERE club_id = ? AND usuario_id = ?').run(c.rol, m.id, Number(uid));
+  else if (['admin', 'entrenador', 'scout', 'jugador', 'miembro'].includes(c.rol)) db.prepare('UPDATE miembros SET rol = ? WHERE club_id = ? AND usuario_id = ?').run(c.rol, m.id, Number(uid));
   return { ok: true };
 });
 
@@ -534,14 +534,100 @@ ruta('GET', '/api/clubs/:id/resumen', (req, { id }) => {
 });
 
 // Todos los partidos completos (con acciones) para el análisis en la web. Filtro opcional por equipo.
-ruta('GET', '/api/clubs/:id/datos', (req, { id }, url) => {
+ruta('GET', '/api/clubs/:id/datos', (req, { id }, url, res) => {
   const u = usuarioDe(req);
   const m = miembro(u, id);
   const uids = (url.searchParams.get('partidos') || '').split(',').filter(Boolean);
+  if (!uids.length) {
+    const metaClub = db.prepare('SELECT COALESCE(MAX(seq), 0) AS s, COUNT(*) AS n FROM partidos WHERE club_id = ?').get(m.id);
+    const etag = `"c${m.id}-s${metaClub.s}-n${metaClub.n}"`;
+    res._extra = { ...res._extra, ETag: etag, 'Cache-Control': 'no-cache' };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, res._extra); res.end(); return null; }
+  }
   const filas = uids.length
     ? db.prepare(`SELECT * FROM partidos WHERE club_id = ? AND borrado = 0 AND uid IN (${uids.map(() => '?').join(',')})`).all(m.id, ...uids)
     : db.prepare('SELECT * FROM partidos WHERE club_id = ? AND borrado = 0').all(m.id);
   return filas.map((r) => ({ ...filaPartido(r, false), ...resumenPartido(r) }));
+});
+
+// ---------- enlaces compartibles de solo lectura y marcador en directo (OBS / En la Red) ----------
+function marcadorEnDirecto(r) {
+  if (!r) return null;
+  const doc = JSON.parse(r.doc || '{}');
+  const p = doc.partido || {};
+  const acc = doc.acciones || [];
+  const finSets = acc.filter((a) => a.tipo_accion === 'fin_set');
+  const setsLocal = finSets.filter((a) => a.resultado === 'local').length;
+  const setsRival = finSets.length - setsLocal;
+  const ultima = [...acc].reverse().find((a) => a.tipo_accion !== 'fin_set');
+  const tabletLive = r.tablet ? (() => { try { return JSON.parse(r.tablet)?.live; } catch { return null; } })() : null;
+  return {
+    uid: r.uid,
+    equipo: p.equipo_nombre || r.equipo_nombre || '',
+    rival: p.rival_nombre || r.rival || '',
+    set: tabletLive?.set ?? (ultima ? Number(ultima.set_numero) : finSets.length + 1),
+    setsLocal,
+    setsRival,
+    puntosLocal: tabletLive?.score?.l ?? (ultima ? Number(ultima.marcador_local) || 0 : 0),
+    puntosRival: tabletLive?.score?.r ?? (ultima ? Number(ultima.marcador_rival) || 0 : 0),
+    saque: tabletLive?.serving ?? ultima?.equipo_al_saque ?? 'local',
+    rotacion: tabletLive?.rotFijada ?? (ultima ? Number(ultima.rotacion) || 1 : 1),
+    enVivo: !p.finalizado,
+    actualizado: r.actualizado
+  };
+}
+
+ruta('GET', '/api/clubs/:id/en-directo', (req, { id }, url) => {
+  const u = usuarioDe(req);
+  const m = miembro(u, id);
+  const uid = url.searchParams.get('partido');
+  const fila = uid
+    ? db.prepare('SELECT * FROM partidos WHERE club_id = ? AND uid = ? AND borrado = 0').get(m.id, uid)
+    : db.prepare('SELECT * FROM partidos WHERE club_id = ? AND borrado = 0 ORDER BY actualizado DESC LIMIT 1').get(m.id);
+  return marcadorEnDirecto(fila) || { enVivo: false };
+});
+
+ruta('GET', '/api/clubs/:id/enlaces', (req, { id }) => {
+  const u = usuarioDe(req);
+  const m = miembro(u, id);
+  return db.prepare('SELECT token, tipo, objetivo, creado FROM enlaces_compartidos WHERE club_id = ? ORDER BY creado DESC').all(m.id);
+});
+
+ruta('POST', '/api/clubs/:id/enlaces', async (req, { id }) => {
+  const u = usuarioDe(req);
+  const m = miembro(u, id);
+  const c = await leerCuerpo(req);
+  const tipo = ['partido'].includes(c.tipo) ? c.tipo : 'partido';
+  const objetivo = texto(c.objetivo, 80);
+  if (!objetivo) fallo(400, 'Falta indicar qué compartir');
+  const existente = db.prepare('SELECT token, tipo, objetivo, creado FROM enlaces_compartidos WHERE club_id = ? AND tipo = ? AND objetivo = ?').get(m.id, tipo, objetivo);
+  if (existente) return existente;
+  const token = `${nuevoCodigoClub()}${nuevoCodigoClub()}`.toLowerCase();
+  const creado = ahora();
+  db.prepare('INSERT INTO enlaces_compartidos (token, club_id, tipo, objetivo, creado_por, creado) VALUES (?, ?, ?, ?, ?, ?)').run(token, m.id, tipo, objetivo, u.id, creado);
+  return { token, tipo, objetivo, creado };
+});
+
+ruta('DELETE', '/api/clubs/:id/enlaces/:token', (req, { id, token }) => {
+  const u = usuarioDe(req);
+  const m = miembro(u, id);
+  db.prepare('DELETE FROM enlaces_compartidos WHERE club_id = ? AND token = ?').run(m.id, texto(token, 60));
+  return { ok: true };
+});
+
+ruta('GET', '/api/compartir/:token', (_req, { token }) => {
+  const e = db.prepare('SELECT e.*, c.nombre AS club_nombre FROM enlaces_compartidos e JOIN clubs c ON c.id = e.club_id WHERE e.token = ?').get(texto(token, 60));
+  if (!e) fallo(404, 'Enlace no válido o revocado');
+  const fila = db.prepare('SELECT * FROM partidos WHERE club_id = ? AND uid = ? AND borrado = 0').get(e.club_id, e.objetivo);
+  if (!fila) fallo(404, 'Partido no encontrado');
+  return { tipo: e.tipo, club: e.club_nombre, partido: { ...filaPartido(fila, false), ...resumenPartido(fila) } };
+});
+
+ruta('GET', '/api/compartir/:token/en-directo', (_req, { token }) => {
+  const e = db.prepare('SELECT * FROM enlaces_compartidos WHERE token = ?').get(texto(token, 60));
+  if (!e) fallo(404, 'Enlace no válido o revocado');
+  const fila = db.prepare('SELECT * FROM partidos WHERE club_id = ? AND uid = ? AND borrado = 0').get(e.club_id, e.objetivo);
+  return marcadorEnDirecto(fila) || { enVivo: false };
 });
 
 ruta('GET', '/api/clubs/:id/equipos/:uid/duplicados', (req, { id, uid }) => {
@@ -618,7 +704,8 @@ const servidor = http.createServer(async (req, res) => {
       if (r.metodo !== req.method) continue;
       const m = r.re.exec(url.pathname);
       if (!m) continue;
-      const out = await r.fn(req, m.groups || {}, url);
+      const out = await r.fn(req, m.groups || {}, url, res);
+      if (res.headersSent) return;
       return enviar(req, res, 200, out);
     }
     fallo(404, 'Ruta no encontrada');

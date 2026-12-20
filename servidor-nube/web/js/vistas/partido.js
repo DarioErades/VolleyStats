@@ -3,7 +3,7 @@
 import { rendimientoPorRotacion, resumenSet } from '../../lib/rallies-pista.js';
 import { estado, victoria, equipos } from '../estado.js';
 import { api } from '../api.js';
-import { esc, pct, fPct, fNum, fFecha, kpi, tabla, calor, vacio, barraCodigos, jugadorHtml, toast } from '../util.js';
+import { esc, pct, fPct, fNum, fFecha, kpi, tabla, calor, vacio, barraCodigos, jugadorHtml, toast, descargarCsv, formatoTiempo, urlVideoEnSegundo } from '../util.js';
 import { grafica, lienzo, color, COLORES } from '../graficas.js';
 import { evolucionMarcador, historial, estadisticasPartido, FUNDAMENTOS } from '../calculos.js';
 import { abrirModalPdf } from '../pdf.js';
@@ -11,10 +11,12 @@ import { abrirModalPdf } from '../pdf.js';
 const ICONO_OCULTAR = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
 export function vistaPartido(cont, ctx) {
-  const p = estado.datos.get(ctx.partido);
+  const soloLectura = !!ctx.soloLectura;
+  const p = ctx.partidoExterno || estado.datos?.get(ctx.partido);
   if (!p) { cont.innerHTML = vacio('Partido no encontrado', 'Puede que se haya borrado.'); return; }
   let lado = 'local';
   let setSel = 0;
+  let soloFavoritos = false;
   const ocultos = new Set();
   let menuJugAbierto = false;
 
@@ -59,7 +61,8 @@ export function vistaPartido(cont, ctx) {
     const porRot = rendimientoPorRotacion(rallies);
     const evol = evolucionMarcador(accionesLado);
     const hist = historial(acciones);
-    const eq = equipos().find((e) => e.partidos.includes(p));
+    const histFiltrado = soloFavoritos ? hist.filter((h) => h.esFavorito) : hist;
+    const eq = soloLectura ? null : equipos().find((e) => e.partidos.includes(p));
     const tiempo = p.tiempo_jugado ? (() => { try { return JSON.parse(p.tiempo_jugado); } catch { return null; } })() : null;
     const so = pct(r.global.so.ganados, r.global.so.total);
     const bp = pct(r.global.bp.ganados, r.global.bp.total);
@@ -160,8 +163,10 @@ export function vistaPartido(cont, ctx) {
         </div>` : ''}
         <span class="espaciador"></span>
         <button type="button" class="btn btn-sm btn-primario" id="btn-pdf">Exportar PDF</button>
+        <button type="button" class="btn btn-sm" id="btn-csv">CSV</button>
+        ${!soloLectura ? '<button type="button" class="btn btn-sm" id="btn-compartir">Compartir enlace</button>' : ''}
         ${p.video_url && /^https?:/.test(p.video_url) ? `<a class="btn btn-sm" href="${esc(p.video_url)}" target="_blank" rel="noopener">Ver vídeo</a>` : ''}
-        ${estado.yo.clubs.find((c) => c.id === estado.clubId)?.rol === 'admin' ? '<button class="btn btn-sm btn-peligro" id="btn-borrar">Borrar de la nube</button>' : ''}
+        ${!soloLectura && estado.yo?.clubs.find((c) => c.id === estado.clubId)?.rol === 'admin' ? '<button class="btn btn-sm btn-peligro" id="btn-borrar">Borrar de la nube</button>' : ''}
       </div>
 
       ${ocultosOrdenados.length ? `<div class="barra-ocultos">
@@ -222,12 +227,22 @@ export function vistaPartido(cont, ctx) {
 
       <div class="rejilla r2 seccion">
         <div class="tarjeta"><h3>Lo más destacado</h3>${patrones.length ? patrones.map((x) => `<div class="patron"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('') : '<p class="muted">Nada fuera de lo normal.</p>'}</div>
-        <div class="tarjeta"><div class="tarjeta-cab"><h3>Historial de puntos</h3><span class="muted">${hist.filter((h) => h.cerrado).length} puntos</span></div>
-          <div class="historial">${hist.map((h) => `<div class="rally ${h.ganador === 'local' ? 'gana' : h.ganador === 'rival' ? 'pierde' : ''}">
-            <span class="marc">${h.marcador ? `${h.marcador.local}–${h.marcador.rival}` : '…'}</span>
-            <span class="acc">${h.texto.map((t) => `<span>${esc(t)}</span>`).join('')}</span>
-            <span class="muted mono" style="font-size:12px">S${h.set}${h.rotacion ? ` · R${h.rotacion}` : ''} · ${h.saqueInicio === 'local' ? 'saca' : 'recibe'}</span>
-          </div>`).join('') || '<p class="muted" style="padding:12px">Sin puntos.</p>'}</div>
+        <div class="tarjeta"><div class="tarjeta-cab"><h3>Historial de puntos</h3>
+          <div style="display:flex;align-items:center;gap:8px">
+            ${hist.some((h) => h.esFavorito) ? `<button type="button" class="btn btn-sm ${soloFavoritos ? 'btn-activo' : ''}" id="btn-favoritos">★ Solo favoritos</button>` : ''}
+            <span class="muted">${histFiltrado.filter((h) => h.cerrado).length} puntos</span>
+          </div></div>
+          <div class="historial">${histFiltrado.map((h) => {
+            const enlaceVid = h.videoTimestamp && p.video_url ? urlVideoEnSegundo(p.video_url, h.videoTimestamp) : '';
+            return `<div class="rally ${h.ganador === 'local' ? 'gana' : h.ganador === 'rival' ? 'pierde' : ''}">
+              <span class="marc">${h.marcador ? `${h.marcador.local}–${h.marcador.rival}` : '…'}</span>
+              <span class="acc">${h.esFavorito ? '<span title="Favorito">★</span>' : ''}${h.texto.map((t) => `<span>${esc(t)}</span>`).join('')}</span>
+              <span class="muted mono" style="font-size:12px;display:flex;align-items:center;gap:6px">
+                ${enlaceVid ? `<a href="${esc(enlaceVid)}" target="_blank" rel="noopener" class="chip acc" title="Abrir vídeo en este punto">▶ ${formatoTiempo(h.videoTimestamp)}</a>` : ''}
+                S${h.set}${h.rotacion ? ` · R${h.rotacion}` : ''} · ${h.saqueInicio === 'local' ? 'saca' : 'recibe'}
+              </span>
+            </div>`;
+          }).join('') || '<p class="muted" style="padding:12px">Sin puntos.</p>'}</div>
         </div>
       </div>
       ${p.notas ? `<div class="tarjeta seccion"><h3>Notas</h3><p style="white-space:pre-wrap;margin:0">${esc(p.notas)}</p></div>` : ''}`;
@@ -268,6 +283,23 @@ export function vistaPartido(cont, ctx) {
     });
     cont.querySelector('#btn-pdf')?.addEventListener('click', () => {
       abrirModalPdf({ partido: p, rosterRival, ladoInicial: lado, setInicial: setSel, ocultosInicial: new Set(ocultos) });
+    });
+    cont.querySelector('#btn-favoritos')?.addEventListener('click', () => { soloFavoritos = !soloFavoritos; pintar(); });
+    cont.querySelector('#btn-csv')?.addEventListener('click', () => {
+      descargarCsv(
+        `partido_${(p.equipo_nombre || 'equipo').replace(/\s+/g, '_')}_vs_${(p.rival_nombre || 'rival').replace(/\s+/g, '_')}.csv`,
+        ['Dorsal', 'Jugador', 'Voto', 'Pts', 'Err', '+/-', 'Saque Tot', 'Ace', 'Saque Err', 'Rec Tot', 'Rec Pos%', 'Rec Perf%', 'Rec Err', 'At Tot', 'At Pts', 'At Err', 'At Blq', 'At Pts%', 'Blq Pts', 'Def Tot', 'Def Pos%'],
+        jugadores.map((j) => [j.dorsal, `${j.nombre || ''} ${j.apellidos || ''}`.trim(), j.voto, j.puntos.total, j.errores, j.gananciasPerdidas, j.saque.total, j.saque.puntos, j.saque.errores, j.recepcion.total, j.recepcion.posPct, j.recepcion.excPct, j.recepcion.errores, j.ataque.total, j.ataque.puntos, j.ataque.errores, j.ataque.bloqueados, j.ataque.ptsPct, j.bloqueo.puntos, j.defensa.total, j.defensa.posPct])
+      );
+      toast('CSV descargado', 'ok');
+    });
+    cont.querySelector('#btn-compartir')?.addEventListener('click', async () => {
+      try {
+        const res = await api('POST', `/api/clubs/${estado.clubId}/enlaces`, { tipo: 'partido', objetivo: p.uid });
+        const url = `${location.origin}/#/compartir/${res.token}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        toast(`Enlace copiado: ${url}`, 'ok');
+      } catch (e) { toast(e.message, 'bad'); }
     });
     cont.querySelector('#btn-borrar')?.addEventListener('click', async () => {
       if (!confirm('¿Borrar este partido de la nube? Se borrará también en los dispositivos vinculados al sincronizar.')) return;
