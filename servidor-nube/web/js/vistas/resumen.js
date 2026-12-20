@@ -1,9 +1,8 @@
 // Resumen del equipo: indicadores, evolución, cómo se ganan y pierden los puntos, fundamentos y líderes.
-import { analizarEquipo } from '../../lib/estadisticas-equipo-pista.js';
 import { esc, pct, fPct, fNum, fSigno, fFecha, kpi, vacio, barraCodigos, jugadorHtml } from '../util.js';
 import { grafica, lienzo, linea, COLORES, color } from '../graficas.js';
 import { distribucionCodigos, FUNDAMENTOS, mediaMovil } from '../calculos.js';
-import { victoria } from '../estado.js';
+import { victoria, analizarEquipoCache } from '../estado.js';
 import { barraFiltros } from './filtros.js';
 
 export function vistaResumen(cont, ctx) {
@@ -20,7 +19,7 @@ export function vistaResumen(cont, ctx) {
     return;
   }
 
-  const r = analizarEquipo(partidos, eq.jugadores);
+  const r = analizarEquipoCache(`res:${eq.clave}`, partidos, eq.jugadores);
   const e = r.equipo;
   const setsJugados = r.sets.ganados + r.sets.perdidos;
   const so = pct(r.global.so.ganados, r.global.so.total);

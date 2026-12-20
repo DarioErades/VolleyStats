@@ -1430,8 +1430,8 @@ async function enviarPuntoComplejo() {
     try {
         for (const fila of filas) {
             if (fila.equipo === 'local' && fila.dorsal && fila.tipo_accion !== 'rival') await createOrGetPlayerByDorsal(fila.dorsal);
-            await window.apiPista.createAccionPista(fila);
         }
+        await window.apiPista.createAccionesBatch(filas);
         // los dorsales nuevos del rival pasan a su plantilla (para su informe)
         const nuevos = [...new Set(filas.filter(f => f.equipo === 'rival').map(f => f.dorsal))]
             .filter(d => !scoutingState.rosterRival.some(j => Number(j.dorsal) === Number(d)));
@@ -1474,9 +1474,10 @@ async function deshacerPuntoComplejo() {
     const grupo = sueltas.includes(ultima.tipo_accion) || !ultima.punto_num
         ? [ultima]
         : acciones.filter(a => Number(a.set_numero) === Number(ultima.set_numero) && Number(a.punto_num) === Number(ultima.punto_num) && !sueltas.includes(a.tipo_accion));
-    for (const a of grupo) await window.apiPista.deleteAccionPista(a.id);
-    const ids = new Set(grupo.map(a => a.id));
-    scoutingState.acciones = acciones.filter(a => !ids.has(a.id));
+    const ids = grupo.map(a => a.id);
+    await window.apiPista.deleteAccionesBatch(ids);
+    const idSet = new Set(ids);
+    scoutingState.acciones = acciones.filter(a => !idSet.has(a.id));
 
     const primera = grupo[0];
     scoutingState.setActual = Number(primera.set_numero) || scoutingState.setActual;
@@ -3583,10 +3584,8 @@ function refreshTimelineAndStats() {
             const acciones = scoutingState.acciones.filter(a => ids.includes(a.id));
             if (acciones.length === 0) return;
             const nuevoValor = acciones.every(a => a.es_favorito) ? 0 : 1;
-            for (const a of acciones) {
-                a.es_favorito = nuevoValor;
-                await window.apiPista.updateAccionPista(a.id, { es_favorito: nuevoValor });
-            }
+            acciones.forEach(a => { a.es_favorito = nuevoValor; });
+            await window.apiPista.updateFavoritoBatch(ids, nuevoValor);
             showToast(nuevoValor ? 'Punto añadido a favoritos ★' : 'Punto quitado de favoritos', nuevoValor ? 'success' : 'info');
             refreshTimelineAndStats();
         });
@@ -3622,9 +3621,7 @@ function refreshTimelineAndStats() {
             if (!idsStr) return;
             const ids = idsStr.split(',').map(n => parseInt(n, 10));
             if (!confirm('¿Seguro que quieres eliminar todas las acciones de este punto?')) return;
-            for (const id of ids) {
-                await window.apiPista.deleteAccionPista(id);
-            }
+            await window.apiPista.deleteAccionesBatch(ids);
             scoutingState.acciones = scoutingState.acciones.filter(a => !ids.includes(a.id));
             refreshTimelineAndStats();
         });
