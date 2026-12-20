@@ -5,6 +5,7 @@
   "description": "VolleyStats Tablet — estadísticas de voleibol en tiempo real para tablets Android",
   "type": "module",
   "scripts": {
+    "test": "node --test test/*.test.js",
     "serve": "npx --yes serve www -l 5180",
     "android:add": "cap add android && node scripts/patch-android.mjs && cap sync android",
     "android:sync": "cap sync android",
