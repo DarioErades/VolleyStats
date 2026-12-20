@@ -89,6 +89,16 @@ export function abrirDB(dir) {
 
     CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor INTEGER NOT NULL);
     INSERT OR IGNORE INTO meta (clave, valor) VALUES ('seq', 0);
+
+    CREATE TABLE IF NOT EXISTS enlaces_compartidos (
+      token TEXT PRIMARY KEY,
+      club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+      tipo TEXT NOT NULL,
+      objetivo TEXT NOT NULL,
+      creado_por INTEGER,
+      creado INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_enlaces_club ON enlaces_compartidos(club_id, tipo, objetivo);
   `);
   // Equipo fusionado en otro (mismo equipo creado en varios dispositivos): sus partidos pasan al otro.
   if (!db.prepare('PRAGMA table_info(equipos)').all().some((c) => c.name === 'fusionado_en')) {

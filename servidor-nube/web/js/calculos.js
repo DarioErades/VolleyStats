@@ -75,16 +75,39 @@ export function evolucionMarcador(acciones) {
 // Lista de rallies con su descripción para el historial.
 const ABR = { saque: 'S', recepcion: 'R', colocacion: 'C', ataque: 'A', bloqueo: 'B', defensa: 'D', freeball: 'F' };
 export function historial(acciones) {
-  return resumirRallies(acciones).map((r) => ({
-    ...r,
-    texto: r.acciones.filter((a) => a.tipo_accion !== 'tiempo_muerto' && a.tipo_accion !== 'cambio').map((a) => {
-      if (ABR[a.tipo_accion]) return `${a.dorsal}${ABR[a.tipo_accion]}${a.resultado}`;
-      if (a.tipo_accion === 'rival') return a.subtipo === 'Error Rival' ? 'Error rival' : 'Punto rival';
-      if (a.tipo_accion === 'error_general') return `Error ${a.subtipo || 'general'}`.trim();
-      return a.tipo_accion;
-    }),
-    cierre: [...r.acciones].reverse().find(cierraPunto) || null
-  }));
+  return resumirRallies(acciones).map((r) => {
+    const ts = r.acciones.map((a) => Number(a.video_timestamp) || 0).find((t) => t > 0) || 0;
+    const esFavorito = r.acciones.some((a) => a.es_favorito);
+    return {
+      ...r,
+      videoTimestamp: ts,
+      esFavorito,
+      texto: r.acciones.filter((a) => a.tipo_accion !== 'tiempo_muerto' && a.tipo_accion !== 'cambio').map((a) => {
+        if (ABR[a.tipo_accion]) return `${a.dorsal}${ABR[a.tipo_accion]}${a.resultado}`;
+        if (a.tipo_accion === 'rival') return a.subtipo === 'Error Rival' ? 'Error rival' : 'Punto rival';
+        if (a.tipo_accion === 'error_general') return `Error ${a.subtipo || 'general'}`.trim();
+        return a.tipo_accion;
+      }),
+      cierre: [...r.acciones].reverse().find(cierraPunto) || null
+    };
+  });
+}
+
+// Scouting agregado de rivales a partir de partidos en modo complejo (con acciones del rival).
+export function scoutingRivalesComplejo(partidos) {
+  const porRival = new Map();
+  partidos.filter((p) => p.modo_scouting === 'complejo' && p.accionesRival?.length).forEach((p) => {
+    const nombre = p.rival_nombre || 'Rival';
+    if (!porRival.has(nombre)) porRival.set(nombre, []);
+    porRival.get(nombre).push({ ...p, acciones: p.accionesRival });
+  });
+  return [...porRival.entries()].map(([rival, lista]) => {
+    const analisis = analizarEquipo(lista, []);
+    const atacantes = [...analisis.jugadores].filter((j) => j.ataque.total > 0).sort((a, b) => b.ataque.total - a.ataque.total).slice(0, 4);
+    const peorRot = [...analisis.rotaciones].filter((z) => z.so.total > 0).sort((a, b) => (a.soPct ?? 100) - (b.soPct ?? 100))[0] || null;
+    const peorRec = [...analisis.jugadores].filter((j) => j.recepcion.total >= 3).sort((a, b) => (a.recepcion.posPct ?? 100) - (b.recepcion.posPct ?? 100))[0] || null;
+    return { rival, partidos: lista.length, analisis, atacantes, peorRot, peorRec };
+  }).sort((a, b) => b.partidos - a.partidos || a.rival.localeCompare(b.rival, 'es'));
 }
 
 // Medias del equipo por jugador "tipo" para comparar (percentiles 0-100 frente al resto).

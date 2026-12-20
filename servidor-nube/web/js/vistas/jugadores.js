@@ -1,6 +1,6 @@
 // Tabla completa de los jugadores del equipo en los partidos filtrados.
-import { analizarEquipo } from '../../lib/estadisticas-equipo-pista.js';
-import { pct, fPct, fNum, tabla, calor, jugadorHtml, vacio } from '../util.js';
+import { analizarEquipoCache } from '../estado.js';
+import { pct, fPct, fNum, tabla, calor, jugadorHtml, vacio, descargarCsv, toast } from '../util.js';
 import { barraFiltros } from './filtros.js';
 import { grafica, lienzo, COLORES } from '../graficas.js';
 import { panelDuplicados, montarDuplicados } from './duplicados.js';
@@ -8,7 +8,7 @@ import { panelDuplicados, montarDuplicados } from './duplicados.js';
 export function vistaJugadores(cont, ctx) {
   const { eq } = ctx;
   const filtros = barraFiltros(eq);
-  const r = analizarEquipo(filtros.partidos, eq.jugadores);
+  const r = analizarEquipoCache(`jug:${eq.clave}`, filtros.partidos, eq.jugadores);
   const jugadores = r.jugadores.filter((j) => j.partidos > 0);
   let modo = sessionStorage.getItem('vs.jug.modo') || 'totales';
 
@@ -53,7 +53,10 @@ export function vistaJugadores(cont, ctx) {
       clicFila: null
     });
     cont.innerHTML = `<div class="titulo-vista"><div><h1>Jugadores</h1><p>${jugadores.length} jugadores en ${filtros.partidos.length} partidos</p></div>
-        <div class="segmentado" id="sel-modo"><button data-modo="totales" class="${modo === 'totales' ? 'activo' : ''}">Totales</button><button data-modo="porSet" class="${modo === 'porSet' ? 'activo' : ''}">Por set</button></div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="btn btn-sm" id="btn-csv-jug">Exportar CSV</button>
+          <div class="segmentado" id="sel-modo"><button data-modo="totales" class="${modo === 'totales' ? 'activo' : ''}">Totales</button><button data-modo="porSet" class="${modo === 'porSet' ? 'activo' : ''}">Por set</button></div>
+        </div></div>
       ${panelDuplicados()}
       ${filtros.html}
       ${jugadores.length ? `${t.html}
@@ -65,6 +68,14 @@ export function vistaJugadores(cont, ctx) {
     montarDuplicados(eq, () => ctx.render());
     filtros.montar(() => vistaJugadores(cont, ctx));
     cont.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.modo; try { sessionStorage.setItem('vs.jug.modo', modo); } catch { /* nada */ } pintar(); }));
+    cont.querySelector('#btn-csv-jug')?.addEventListener('click', () => {
+      descargarCsv(
+        `jugadores_${(eq.nombre || 'equipo').replace(/\s+/g, '_')}.csv`,
+        ['Dorsal', 'Jugador', 'PJ', 'Sets', 'Voto', 'Anotados', 'Errores', 'Saldo', 'Saque Tot', 'Ace', 'Saque Err', 'Rec Tot', 'Rec Pos%', 'Rec Perf%', 'At Tot', 'At Pts', 'At Err', 'At Blq', 'At Efic%', 'Blq Pts', 'Def Tot'],
+        jugadores.map((j) => [j.dorsal, j.nombre || '', j.partidos, j.setsJugados, j.voto, j.anotados, j.errores, j.saldo, j.saque.total, j.saque.ace, j.saque.err, j.recepcion.total, pct(j.recepcion.positiva, j.recepcion.total) ?? '', pct(j.recepcion.perfecta, j.recepcion.total) ?? '', j.ataque.total, j.ataque.puntos, j.ataque.err, j.ataque.bloq, j.ataqueEf ?? '', j.bloqueo.puntos, j.defensa.total])
+      );
+      toast('CSV descargado', 'ok');
+    });
     if (!jugadores.length) return;
     const c = COLORES();
     const orden = [...jugadores].sort((a, b) => b.anotados - a.anotados).filter((j) => j.anotados > 0);

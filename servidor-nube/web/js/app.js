@@ -13,6 +13,7 @@ import { vistaJugador } from './vistas/jugador.js';
 import { vistaJuego } from './vistas/juego.js';
 import { vistaComparar } from './vistas/comparar.js';
 import { vistaClub } from './vistas/club.js';
+import { vistaCompartir } from './vistas/compartir.js';
 
 const app = document.getElementById('app');
 
@@ -93,6 +94,8 @@ export async function render() {
   const id = ++renderId;
   destruirTodas();
   const ruta = location.hash.replace(/^#/, '') || '/';
+  const mComp = /^\/compartir\/([^/]+)$/.exec(ruta);
+  if (mComp) return vistaCompartir(app, decodeURIComponent(mComp[1]));
   if (!sesion.get()?.token) {
     if (ruta !== '/acceso') { location.hash = '#/acceso'; return; }
     return vistaAcceso(app, render);

@@ -36,9 +36,9 @@ export async function vistaClub(cont, ctx) {
     <div class="rejilla r2 seccion">
       <div class="tarjeta"><h3>Miembros</h3>
         <div class="dispositivos">${info.miembros.map((m) => `<div class="dispositivo">
-          <div><b>${esc(m.nombre)}</b> <span class="chip ${m.rol === 'admin' ? 'acc' : ''}">${m.rol === 'admin' ? 'Admin' : 'Miembro'}</span><br><span class="muted" style="font-size:12px">${esc(m.email)}</span></div>
-          ${admin && m.id !== estado.yo.usuario.id ? `<div style="display:flex;gap:6px">
-            <button class="btn btn-sm" data-rol="${m.id}" data-a="${m.rol === 'admin' ? 'miembro' : 'admin'}">${m.rol === 'admin' ? 'Quitar admin' : 'Hacer admin'}</button>
+          <div><b>${esc(m.nombre)}</b> <span class="chip ${m.rol === 'admin' ? 'acc' : ''}">${esc(m.rol)}</span><br><span class="muted" style="font-size:12px">${esc(m.email)}</span></div>
+          ${admin && m.id !== estado.yo.usuario.id ? `<div style="display:flex;gap:6px;align-items:center">
+            <select data-rol-sel="${m.id}" aria-label="Rol">${['admin', 'entrenador', 'scout', 'jugador', 'miembro'].map((rol) => `<option value="${rol}" ${m.rol === rol ? 'selected' : ''}>${rol}</option>`).join('')}</select>
             <button class="btn btn-sm btn-peligro" data-quitar="${m.id}">Quitar</button></div>` : ''}
         </div>`).join('')}</div>
         <button class="btn btn-sm btn-peligro" id="btn-salir-club" style="margin-top:14px">Salir del club</button>
@@ -96,8 +96,8 @@ export async function vistaClub(cont, ctx) {
       recargar();
     } catch (e) { toast(e.message, 'bad'); sel.value = ''; }
   }));
-  cont.querySelectorAll('[data-rol]').forEach((b) => b.addEventListener('click', async () => {
-    try { await api('POST', `/api/clubs/${c.id}/miembros/${b.dataset.rol}`, { rol: b.dataset.a }); recargar(); } catch (e) { toast(e.message, 'bad'); }
+  cont.querySelectorAll('[data-rol-sel]').forEach((sel) => sel.addEventListener('change', async () => {
+    try { await api('POST', `/api/clubs/${c.id}/miembros/${sel.dataset.rolSel}`, { rol: sel.value }); toast('Rol actualizado', 'ok'); recargar(); } catch (e) { toast(e.message, 'bad'); recargar(); }
   }));
   cont.querySelectorAll('[data-quitar]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('¿Quitar a esta persona del club?')) return;

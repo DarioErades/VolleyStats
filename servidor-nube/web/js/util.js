@@ -110,3 +110,39 @@ export function barraCodigos(cuenta, total) {
     return `<span style="width:${p}%;background:${COLORES_CODIGO[c]}" title="${c}: ${n} (${p.toFixed(0)}%)">${p >= 8 ? c : ''}</span>`;
   }).join('')}</div>`;
 }
+
+export function descargarCsv(nombre, cabeceras, filas) {
+  const escCsv = (v) => {
+    const s = String(v ?? '');
+    return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lineas = [cabeceras.map(escCsv).join(';'), ...filas.map((f) => f.map(escCsv).join(';'))];
+  const blob = new Blob([`\uFEFF${lineas.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function formatoTiempo(seg) {
+  const s = Math.max(0, Math.floor(Number(seg) || 0));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function urlVideoEnSegundo(url, seg) {
+  if (!url || !/^https?:\/\//i.test(url)) return '';
+  const t = Math.max(0, Math.floor((Number(seg) || 0) - 2));
+  if (!t) return url;
+  try {
+    const u = new URL(url);
+    if (/youtube\.com|youtu\.be/i.test(u.hostname)) {
+      u.searchParams.set('t', `${t}s`);
+      return u.toString();
+    }
+    return url;
+  } catch {
+    return url;
+  }
+}
