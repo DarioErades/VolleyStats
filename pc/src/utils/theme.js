@@ -53,6 +53,15 @@ const DEFAULT_PREFS = {
     subtiposPorDefectoDV: {},
     llamadasColocadorDV: null, // null = usar predeterminadas (K1, K2, K7, KC, KM, KP, KE, K0, KN)
     combinacionesAtaqueDV: null, // null = usar predeterminadas (X1, X2, XC, V5, X5, XP, ...)
+    iaTiemposAuto: false,
+    iaOffsetSaque: -1.5,
+    iaOffsetAtaque: -1.0,
+    iaOffsetFinalizador: -1.5,
+    iaVentanaAntes: 2.5,
+    iaVentanaDespues: 2.0,
+    iaUmbralAuto: 75,
+    iaAutoAnalizarAlGuardar: false,
+    iaAjustarTiempoAtaque: false,
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

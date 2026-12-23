@@ -20,8 +20,12 @@ import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { htmlConfigMarcador, montarConfigMarcador } from '../../utils/marcador-video-ui.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../../utils/youtube-player.js';
 import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../../utils/video-posicion.js';
+import { crearControladorIA } from '../../utils/ia-pista-ui.js';
+import { normalizarIaConfig, ladoEquipoEnAccion } from '../../utils/ia-pista-geometria.js';
+import { aplicarDesfasesAlGuardar } from '../../utils/ajustes-tiempo-pista.js';
 
 let scoutingState = null;
+let iaController = null;
 let keyHandler = null;
 let speedHoldHandler = null;
 let whistleTimestamps = [];
@@ -67,6 +71,7 @@ function mostrarVideoLocal(localUrl) {
     videoContainer.innerHTML = renderLocalVideoHtml(localUrl);
     setupVideoPlayer(videoContainer);
     if (window.api.analyzeWhistles) setupWhistleMouseNavigation(localUrl);
+    iaController?.actualizarOverlay();
 }
 
 // Si el vídeo de YouTube ya está descargado se abre directamente, sin preguntar cómo verlo.
@@ -189,6 +194,7 @@ function isRotationPending() {
 }
 
 const esModoCodigos = () => ['avanzado', 'complejo'].includes(scoutingState?.partido?.modo_scouting);
+const esModoAvanzado = () => scoutingState?.partido?.modo_scouting === 'avanzado';
 const esDosEquipos = () => scoutingState?.partido?.modo_scouting === 'complejo';
 const esModoComplejo = esModoCodigos;
 
@@ -304,6 +310,44 @@ export function registerScoutingPista() {
             }
         }
 
+        if (esModoAvanzado()) {
+            iaController = crearControladorIA({
+                getState: () => scoutingState,
+                getOpcionesCodigos: () => opcionesCodigosActuales(),
+                getVideoPath: () => whistleVideoPath || scoutingState?.partido?.video_url || '',
+                getVideoTimestamp: () => getVideoTimestamp(),
+                seekVideoTo: (t) => seekVideoTo(t),
+                onAbrirModulo: () => abrirModuloIA(),
+                onGuardarIaConfig: async (raw) => {
+                    await window.apiPista.updatePartidoPista(scoutingState.partidoId, { ia_config: raw });
+                    scoutingState.partido.ia_config = raw;
+                },
+                onAplicarDireccion: async (item, { ajustarTiempo = false } = {}) => {
+                    const accion = (scoutingState.acciones || []).find(a => Number(a.id) === Number(item.accionId));
+                    if (!accion) return false;
+                    const cambios = {
+                        zona_origen: Number(item.zonaOrigen) || 0,
+                        zona_destino: Number(item.zonaDestino) || 0,
+                        subzona_destino: item.subzonaDestino || '',
+                        cono_destino: Number(item.conoDestino) || 0
+                    };
+                    if (ajustarTiempo && item.tiempoGolpeo > 0) cambios.video_timestamp = item.tiempoGolpeo;
+                    cambios.codigo = codigoDeAccion({ ...accion, ...cambios, codigo: '' }, opcionesCodigosActuales());
+                    await window.apiPista.updateAccionPista(accion.id, cambios);
+                    Object.assign(accion, cambios);
+                    refreshTimelineAndStats();
+                    updateUI();
+                    return true;
+                },
+                onAccionesModificadas: async () => {
+                    scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
+                    refreshTimelineAndStats();
+                    updateUI();
+                }
+            });
+        } else {
+            iaController = null;
+        }
         container.style.padding = '16px';
         renderScoutingUI(container);
         updateUI(); // aviso de rotación pendiente (de los dos equipos en modo complejo)
@@ -313,11 +357,15 @@ export function registerScoutingPista() {
         setupKeyboardShortcuts(container);
         setupWhistleMouseNavigation();
         refreshTimelineAndStats();
+        iaController?.renderPanel();
+        iaController?.actualizarOverlay();
         window.addEventListener('resize', reacoplarModalesFlotantes);
         window.addEventListener('beforeunload', capturarEstadoVideoAlSalir);
         if (acciones.length === 0 && !saqueInicialDelSet(1)) preguntarSaqueInicial();
         router.registerDestroy(() => {
             capturarEstadoVideoAlSalir();
+            iaController?.destroy();
+            iaController = null;
             window.removeEventListener('beforeunload', capturarEstadoVideoAlSalir);
             salirModoToma();
             window.removeEventListener('resize', reacoplarModalesFlotantes);
@@ -444,6 +492,7 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">🎬 Vídeo</button>
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">💾 Guardar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
+                    ${esModoAvanzado() ? '<button class="btn btn-sm btn-secondary" id="btn-ia-ataques" title="Detección IA de direcciones de ataque y ajuste de tiempos">🤖 IA</button>' : ''}
                     <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">🧩 Módulos</button>
                     <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">⛶ Toma</button>
                     <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
@@ -785,6 +834,7 @@ function setupDiseno() {
     });
 
     document.getElementById('btn-modulos')?.addEventListener('click', (e) => abrirMenuModulos(e.currentTarget));
+    document.getElementById('btn-ia-ataques')?.addEventListener('click', () => abrirModuloIA());
     setupModoToma();
 
     let temporizadorNotas = null;
@@ -798,6 +848,18 @@ function setupDiseno() {
             if (modal) modal.value = notas;
         }, 600);
     });
+}
+
+function abrirModuloIA() {
+    if (!esModoAvanzado()) return;
+    let d = scoutingState.diseno;
+    const encontrado = buscarModulo(d, 'iaAtaques');
+    if (!encontrado) d = anadirModulo(d, 'iaAtaques');
+    else if (encontrado.modulo.min) d = cambiarModulo(d, 'iaAtaques', { min: false });
+    if (d !== scoutingState.diseno) cambiarDiseno(d);
+    iaController?.renderPanel();
+    const el = document.querySelector('.modulo[data-modulo="iaAtaques"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function abrirMenuModulos(boton) {
@@ -949,11 +1011,22 @@ function refrescarModulos() {
 
     if (moduloVisible('mapaZonas')) {
         const elMapa = document.getElementById('mod-mapaZonas');
-        const firma = `${local.length}_${local[local.length - 1]?.id || 0}_${local[local.length - 1]?.zona_destino || 0}`;
+        const firmaZonas = local.reduce((acc, a) => {
+            const o = Number(a.zona_origen) || 0;
+            const d = Number(a.zona_destino) || 0;
+            const c = Number(a.cono_destino) || 0;
+            const s = a.subzona_destino || '';
+            return (o || d || c || s) ? `${acc}|${a.id}:${o}-${d}${s}-${c}` : acc;
+        }, '');
+        const firma = `${local.length}_${local[local.length - 1]?.id || 0}_${firmaZonas}`;
         if (elMapa && elMapa.dataset.firma !== firma) {
             elMapa.dataset.firma = firma;
             montarPanelMapasZonas(elMapa, local, scoutingState.roster, { compacto: true, idSufijo: 'vivo' });
         }
+    }
+
+    if (moduloVisible('iaAtaques') && iaController) {
+        iaController.renderPanel({ preservarFoco: true });
     }
 
     if (moduloVisible('estadisticasRival') && esDosEquipos()) {
@@ -1637,7 +1710,16 @@ async function enviarPuntoComplejo() {
         for (const fila of filas) {
             if (fila.equipo === 'local' && fila.dorsal && fila.tipo_accion !== 'rival') await createOrGetPlayerByDorsal(fila.dorsal);
         }
-        await window.apiPista.createAccionesBatch(filas);
+        const prefsIA = getPrefs();
+        const filasAGuardar = esModoAvanzado()
+            ? aplicarDesfasesAlGuardar(filas, {
+                activo: prefsIA.iaTiemposAuto,
+                saque: prefsIA.iaOffsetSaque,
+                ataque: prefsIA.iaOffsetAtaque,
+                finalizador: prefsIA.iaOffsetFinalizador
+            })
+            : filas;
+        const idsCreados = await window.apiPista.createAccionesBatch(filasAGuardar);
         // los dorsales nuevos del rival pasan a su plantilla (para su informe)
         const nuevos = [...new Set(filas.filter(f => f.equipo === 'rival').map(f => f.dorsal))]
             .filter(d => !scoutingState.rosterRival.some(j => Number(j.dorsal) === Number(d)));
@@ -1660,6 +1742,13 @@ async function enviarPuntoComplejo() {
         actualizarCodigos();
         updateUI();
         refreshTimelineAndStats();
+        if (esModoAvanzado() && prefsIA.iaAutoAnalizarAlGuardar && Array.isArray(idsCreados)) {
+            const idsAtaquesSinDir = filasAGuardar
+                .map((f, idx) => ({ f, id: idsCreados[idx] }))
+                .filter(({ f, id }) => id && f.tipo_accion === 'ataque' && f.equipo !== 'rival' && !(Number(f.zona_destino) > 0 || Number(f.cono_destino) > 0))
+                .map(({ id }) => id);
+            if (idsAtaquesSinDir.length) iaController?.analizarRecienGuardados(idsAtaquesSinDir);
+        }
         const panel = document.querySelector('.action-panel');
         panel?.classList.add('action-flash');
         setTimeout(() => panel?.classList.remove('action-flash'), 400);
@@ -2383,7 +2472,10 @@ function renderModals() {
                     </div>
                     <div>
                         <label class="form-label">Tiempo de vídeo (segundos)</label>
-                        <input type="number" id="edit-tiempo" class="form-input" min="0" step="0.01" placeholder="0.00">
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="number" id="edit-tiempo" class="form-input" min="0" step="0.01" placeholder="0.00" style="flex:1;">
+                            <button type="button" id="btn-edit-tiempo-actual" class="btn btn-sm btn-secondary" title="Usar el tiempo actual del vídeo">📍 Actual</button>
+                        </div>
                     </div>
                     <p id="edit-aviso" class="setting-hint" style="margin:0;"></p>
                 </div>
@@ -2960,6 +3052,7 @@ function setupVideoPlayer(container) {
             }
         });
     }
+    iaController?.actualizarOverlay();
 }
 
 async function setupYoutubeDownload(container) {
@@ -3314,7 +3407,14 @@ async function finalizarSet({ confirmado = false } = {}) {
     updateUI();
     refreshTimelineAndStats();
     const sacaNuevoSet = scoutingState.equipoAlSaque === 'local' ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
-    showToast(`Set finalizado. ¡Comienza el Set ${scoutingState.setActual}! Saca ${sacaNuevoSet}. Configura la rotación.`, 'success');
+    let avisoCampo = '';
+    if (esModoAvanzado()) {
+        const cfgIA = normalizarIaConfig(scoutingState.partido.ia_config);
+        const ladoNuevo = ladoEquipoEnAccion(cfgIA, scoutingState.setActual, 0, 0);
+        avisoCampo = ` Campo: ${ladoNuevo === 'cerca' ? 'Cerca de cámara' : 'Lejos de cámara'}.`;
+        iaController?.actualizarOverlay();
+    }
+    showToast(`Set finalizado. ¡Comienza el Set ${scoutingState.setActual}! Saca ${sacaNuevoSet}.${avisoCampo} Configura la rotación.`, 'success');
     
     if (scoutingState.partido.llevar_rotaciones) {
         scoutingState.rotacionActual = 1;
@@ -3850,6 +3950,7 @@ function renderRallyTimeline(rally) {
                 ${resBadge}
                 ${a.codigo ? `<code class="timeline-codigo">${escapeHtml(a.codigo)}</code>` : ''}
                 <div style="margin-left: auto; display: flex; gap: 4px;">
+                    ${esModoAvanzado() && a.tipo_accion === 'ataque' && a.equipo !== 'rival' ? `<button class="btn-ia-ver-accion" data-action-id="${a.id}" title="Marcar / revisar dirección de ataque sobre el vídeo" style="background:none; border:1px solid var(--border-color, #334155); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">🎯</button>` : ''}
                     <button class="btn-minus-second" data-action-id="${a.id}" title="Restar 1 segundo al tiempo de la acción" style="background:none; border:1px solid var(--border-color, #334155); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">-1s</button>
                     <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción" style="background:none; border:none; cursor:pointer;">✏️</button>
                     <button class="btn-delete-action" data-action-id="${a.id}" title="Eliminar Acción" style="background:none; border:none; cursor:pointer; font-size:1.1rem; color:var(--text-secondary);">×</button>
@@ -3954,6 +4055,17 @@ function refreshTimelineAndStats() {
             await window.apiPista.deleteAccionPista(id);
             scoutingState.acciones = scoutingState.acciones.filter(a => a.id !== id);
             refreshTimelineAndStats();
+        });
+    });
+
+    container.querySelectorAll('.btn-ia-ver-accion').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = parseInt(btn.dataset.actionId, 10);
+            const accion = scoutingState.acciones.find(a => a.id === id);
+            if (!accion || !iaController) return;
+            abrirModuloIA();
+            iaController.revisarAccionManual(accion);
         });
     });
 
@@ -4121,14 +4233,14 @@ function setupKeyboardShortcuts(container) {
     keyHandler = async (e) => {
         const esCtrlZ = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z';
         if (esCtrlZ && !scoutingState.wizardModalAbierto) {
-            const enOtroInput = (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) && e.target.id !== 'codigos-input';
+            const enOtroInput = (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) && e.target.id !== 'codigos-input';
             if (!enOtroInput) {
                 e.preventDefault();
                 await deshacerUltimaJugada();
                 return;
             }
         }
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
 
         const key = e.key;
 
@@ -4319,6 +4431,10 @@ function setupModalsEvents() {
 
     document.getElementById('edit-tipo')?.addEventListener('change', (e) => {
         pintarCamposEdicion(e.target.value, document.getElementById('edit-subtipo')?.value || '', document.getElementById('edit-resultado')?.value || '');
+    });
+    document.getElementById('btn-edit-tiempo-actual')?.addEventListener('click', () => {
+        const inp = document.getElementById('edit-tiempo');
+        if (inp) inp.value = Math.max(0, Number(getVideoTimestamp()) || 0).toFixed(2);
     });
 
     document.getElementById('btn-save-edit')?.addEventListener('click', async () => {

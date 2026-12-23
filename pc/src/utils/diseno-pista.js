@@ -21,6 +21,7 @@ export const MODULOS_PISTA = {
   rotaciones: { titulo: 'Rendimiento por rotación', icono: '🔄', alto: 'auto' },
   reparto: { titulo: 'Reparto de ataque', icono: '💥', alto: 'auto' },
   estadisticasRival: { titulo: 'Estadísticas del rival', icono: '📈', alto: 200, modos: ['complejo'] },
+  iaAtaques: { titulo: 'IA Ataques y Tiempos', icono: '🤖', alto: 'auto', modos: ['avanzado'] },
   ultimas: { titulo: 'Últimas acciones', icono: '⏪', alto: 'auto' },
   notas: { titulo: 'Notas del partido', icono: '📝', alto: 160 },
   atajos: { titulo: 'Atajos de teclado', icono: '⌨️', alto: 'auto' }
