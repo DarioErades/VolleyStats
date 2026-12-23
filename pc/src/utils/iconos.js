@@ -17,7 +17,8 @@ const TRAZOS = {
     bandera: '<path d="M5 22V4M5 4c5-3 9 3 14 0v10c-5 3-9-3-14 0"/>',
     abrir: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
     editar: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
-    grafico: '<path d="M4 20V10M12 20V4M20 20v-7"/>'
+    grafico: '<path d="M4 20V10M12 20V4M20 20v-7"/>',
+    transferir: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 9l5-5 5 5"/><path d="M12 4v12"/>'
 };
 
 export function icono(nombre, tamano = 16) {

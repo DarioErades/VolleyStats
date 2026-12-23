@@ -11,6 +11,12 @@ import { TIPOS_ACCION_PISTA, RESULTADOS_PISTA } from './utils/constants-pista.js
 import { esMarcadorGrafico, limpiarEquipoMarcador, renderizarMarcadores, posicionOverlay } from './utils/marcador-render.js';
 import { resumirRallies, siguientePunto, vistaLocal, vistaRival } from './utils/rallies-pista.js';
 import { buscarEquipoCoincidente } from './utils/equipos-vinculo-pista.js';
+import {
+  esPartidoPistaExportado,
+  importarPartidoPista,
+  resumenMarcadorPista,
+  serializarPartidoPista
+} from './utils/partido-transfer.js';
 import { randomUUID } from 'node:crypto';
 
 const execAsync = promisify(exec);
@@ -197,7 +203,16 @@ ipcMain.handle('pista:carpetas:delete', (_event, id) => {
 // ---- PARTIDOS PISTA ----
 ipcMain.handle('pista:partidos:getAll', () => {
   const db = getDBPista();
-  return db.prepare('SELECT * FROM partidos_pista ORDER BY fecha DESC').all();
+  const partidos = db.prepare('SELECT * FROM partidos_pista ORDER BY fecha DESC').all();
+  const accionesPorPartido = new Map();
+  db.prepare('SELECT partido_id, tipo_accion, resultado, set_numero, marcador_local, marcador_rival FROM acciones_pista ORDER BY id')
+    .all()
+    .forEach((a) => {
+      let lista = accionesPorPartido.get(a.partido_id);
+      if (!lista) { lista = []; accionesPorPartido.set(a.partido_id, lista); }
+      lista.push(a);
+    });
+  return partidos.map((p) => ({ ...p, ...resumenMarcadorPista(p, accionesPorPartido.get(p.id) || []) }));
 });
 
 ipcMain.handle('pista:partidos:getById', (_event, id) => {
@@ -626,6 +641,90 @@ ipcMain.handle('pista:partidos:importFromTablet', async () => {
 
   const db = getDBPista();
   return db.transaction(() => importarPartidoTablet(db, payload, contextoImportacion(db)).partidoId)();
+});
+
+// ---- EXPORTAR / IMPORTAR PARTIDO COMPLETO (PC <-> PC) ----
+function obtenerUidEquipoPista(db, equipoId) {
+  const existente = db.prepare('SELECT uid FROM equipos_vinculos_pista WHERE equipo_id = ? ORDER BY rowid LIMIT 1').get(equipoId);
+  if (existente?.uid) return existente.uid;
+  const uid = `pc-${randomUUID()}`;
+  db.prepare('INSERT INTO equipos_vinculos_pista (uid, equipo_id) VALUES (?, ?)').run(uid, equipoId);
+  return uid;
+}
+
+ipcMain.handle('pista:partidos:exportPartido', async (_event, partidoId, estadoScouting = null) => {
+  const db = getDBPista();
+  const payload = serializarPartidoPista(db, partidoId, {
+    estadoScouting,
+    uidEquipoFn: (id) => obtenerUidEquipoPista(db, id)
+  });
+  const slug = (s) => String(s || '').replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').slice(0, 40) || 'equipo';
+  const fecha = String(payload.partido.fecha || '').slice(0, 10) || 'partido';
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: 'Exportar partido para continuar en otro PC',
+    defaultPath: `partido_${slug(payload.partido.equipo_nombre)}_vs_${slug(payload.partido.rival_nombre)}_${fecha}.json`,
+    filters: [{ name: 'Partido VolleyStats (JSON)', extensions: ['json'] }]
+  });
+  if (canceled || !filePath) return false;
+  fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+  return true;
+});
+
+ipcMain.handle('pista:partidos:importPartido', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Importar partido (PC o VolleyStats Tablet)',
+    filters: [{ name: 'Partido VolleyStats (JSON)', extensions: ['json'] }],
+    properties: ['openFile']
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+
+  const payload = leerJson(result.filePaths[0]);
+  if (!payload) throw new Error('El archivo no es un JSON válido.');
+
+  const db = getDBPista();
+  if (esPartidoPistaExportado(payload)) {
+    return db.transaction(() => {
+      const ctx = contextoImportacion(db);
+      const resolverEquipo = ({ nombre, uid, roster, soloExistente = false }) => {
+        const nombreLimpio = cleanPistaText(nombre || 'Equipo importado', 160) || 'Equipo importado';
+        const uidLimpio = cleanPistaText(uid, 80);
+        const entrante = {
+          uid: uidLimpio,
+          nombre: nombreLimpio,
+          roster: (roster || []).map((j) => ({ dorsal: Number(j.dorsal), nombre: [j.nombre, j.apellidos].filter(Boolean).join(' ') }))
+        };
+        const coincidencia = buscarEquipoCoincidente(ctx.equipos, ctx.vinculos, entrante);
+        let equipo = coincidencia?.equipo || null;
+        if (!equipo) {
+          if (soloExistente) return null;
+          const r = db.prepare('INSERT INTO equipos_pista (nombre) VALUES (?)').run(nombreLimpio);
+          equipo = { id: r.lastInsertRowid, nombre: nombreLimpio, jugadores: [] };
+          const insJug = db.prepare('INSERT OR IGNORE INTO jugadores_pista (equipo_id, dorsal, nombre, apellidos, posicion, es_libero) VALUES (?, ?, ?, ?, ?, ?)');
+          (roster || []).forEach((j) => {
+            const d = Number(j.dorsal);
+            if (!Number.isInteger(d) || d < 0 || d > 99) return;
+            insJug.run(equipo.id, d, cleanPistaText(j.nombre, 80), cleanPistaText(j.apellidos, 80), cleanPistaText(j.posicion, 60), j.es_libero ? 1 : 0);
+          });
+          ctx.equipos.push(equipo);
+        }
+        vincularEquipo(db, ctx, uidLimpio, equipo.id);
+        return equipo;
+      };
+      const res = importarPartidoPista(db, payload, {
+        resolverEquipo,
+        insertarAccion: insertarAccionPista,
+        videoExiste: (u) => Boolean(u && fs.existsSync(u))
+      });
+      return { tipo: 'pc', ...res };
+    })();
+  }
+
+  if (esPartidoTablet(payload)) {
+    const partidoId = db.transaction(() => importarPartidoTablet(db, payload, contextoImportacion(db)).partidoId)();
+    return { tipo: 'tablet', partidoId, finalizado: true, videoDesconectado: false, estadoScouting: null };
+  }
+
+  throw new Error('Ese archivo no es un partido de pista exportado desde VolleyStats (PC o Tablet).');
 });
 
 // Importación masiva: acepta uno o varios archivos (p. ej. de dos tablets) con todos los partidos.

@@ -236,12 +236,41 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .partido-resultado {
     flex-shrink: 0;
-    min-width: 44px;
+    min-width: 78px;
     text-align: center;
     font-family: var(--font-mono);
     font-size: 17px;
     font-weight: 700;
     color: var(--text-primary);
+}
+.partido-resultado.con-detalle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.15;
+}
+.resultado-sets {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.resultado-etiqueta {
+    font-family: var(--font-sans, inherit);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+.resultado-puntos {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
 }
 .partido-resultado.vacio { color: var(--text-muted); }
 

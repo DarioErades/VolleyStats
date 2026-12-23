@@ -8,6 +8,12 @@ import os from 'node:os';
 import { descargarYtDlp } from './utils/ytdlp-helper.js';
 import { getFfmpegPath, tieneAudio } from './utils/ffmpeg-helper.js';
 import { detectWhistles, getCachedWhistles } from './utils/whistle-detector.js';
+import {
+  esPartidoPlayaExportado,
+  importarPartidoPlaya,
+  resumenMarcadorPlaya,
+  serializarPartidoPlaya
+} from './utils/partido-transfer.js';
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -96,11 +102,20 @@ ipcMain.handle('carpetas:delete', (_event, id) => {
 
 ipcMain.handle('partidos:getAll', () => {
   const db = getDB();
-  return db.prepare(`
+  const partidos = db.prepare(`
     SELECT *
     FROM partidos
     ORDER BY fecha DESC
   `).all();
+  const accionesPorPartido = new Map();
+  db.prepare('SELECT partido_id, tipo_accion, resultado, set_numero, marcador_local, marcador_rival FROM acciones ORDER BY id')
+    .all()
+    .forEach((a) => {
+      let lista = accionesPorPartido.get(a.partido_id);
+      if (!lista) { lista = []; accionesPorPartido.set(a.partido_id, lista); }
+      lista.push(a);
+    });
+  return partidos.map((p) => ({ ...p, ...resumenMarcadorPlaya(p, accionesPorPartido.get(p.id) || []) }));
 });
 
 ipcMain.handle('partidos:getById', (_event, id) => {
@@ -833,4 +848,42 @@ ipcMain.handle('acciones:exportCSV', async (_event, partidoId) => {
 
   fs.writeFileSync(filePath, '\ufeff' + lines.join('\n'), 'utf8');
   return filePath;
+});
+
+// ---- EXPORTAR / IMPORTAR PARTIDO COMPLETO (PC <-> PC) ----
+
+ipcMain.handle('partidos:exportPartido', async (_event, partidoId, estadoScouting = null) => {
+  const db = getDB();
+  const payload = serializarPartidoPlaya(db, validId(partidoId), { estadoScouting });
+  const slug = (s) => String(s || '').replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').slice(0, 40) || 'pareja';
+  const fecha = String(payload.partido.fecha || '').slice(0, 10) || 'partido';
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: 'Exportar partido para continuar en otro PC',
+    defaultPath: `partido_playa_${slug(payload.partido.jugador1_nombre)}_${slug(payload.partido.jugador2_nombre)}_${fecha}.json`,
+    filters: [{ name: 'Partido VolleyStats (JSON)', extensions: ['json'] }]
+  });
+  if (canceled || !filePath) return false;
+  fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
+  return true;
+});
+
+ipcMain.handle('partidos:importPartido', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Importar partido de vóley playa',
+    filters: [{ name: 'Partido VolleyStats (JSON)', extensions: ['json'] }],
+    properties: ['openFile']
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+
+  let payload = null;
+  try { payload = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8')); } catch { payload = null; }
+  if (!payload) throw new Error('El archivo no es un JSON válido.');
+  if (!esPartidoPlayaExportado(payload)) {
+    throw new Error('Ese archivo no es un partido de vóley playa exportado desde VolleyStats.');
+  }
+
+  const db = getDB();
+  return db.transaction(() => importarPartidoPlaya(db, payload, {
+    videoExiste: (u) => Boolean(u && fs.existsSync(u))
+  }))();
 });

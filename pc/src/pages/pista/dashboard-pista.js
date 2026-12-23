@@ -4,10 +4,40 @@ import { router } from '../../router.js';
 import { escapeHtml, showToast } from '../../utils/helpers.js';
 import { crearExplorador } from '../explorador-partidos.js';
 
-async function importarDeTablet() {
+function leerEstadoScoutingPista(partidoId) {
+    const leer = (clave) => {
+        try { return JSON.parse(localStorage.getItem(clave) || 'null'); } catch { return null; }
+    };
+    const liberos = leer(`pista-liberos-${partidoId}`);
+    const liberosRival = leer(`pista-liberos-rival-${partidoId}`);
+    const saquesIniciales = leer(`pista-saque-inicial-${partidoId}`);
+    if (!liberos && !liberosRival && !saquesIniciales) return null;
+    return { liberos, liberosRival, saquesIniciales };
+}
+
+function restaurarEstadoScoutingPista(partidoId, estado) {
+    if (!estado || typeof estado !== 'object') return;
     try {
-        const partidoId = await window.apiPista.importPartidoPistaFromTablet();
-        if (partidoId) showToast('Partido importado. Añádele el vídeo desde sus ajustes para completar el informe.', 'success');
+        if (estado.liberos) localStorage.setItem(`pista-liberos-${partidoId}`, JSON.stringify(estado.liberos));
+        if (estado.liberosRival) localStorage.setItem(`pista-liberos-rival-${partidoId}`, JSON.stringify(estado.liberosRival));
+        if (estado.saquesIniciales) localStorage.setItem(`pista-saque-inicial-${partidoId}`, JSON.stringify(estado.saquesIniciales));
+    } catch { /* sin almacenamiento */ }
+}
+
+async function importarPartido() {
+    try {
+        const res = await window.apiPista.importPartidoPista();
+        if (!res) return;
+        if (res.tipo === 'tablet') {
+            showToast('Partido de tablet importado. Añádele el vídeo desde sus ajustes para completar el informe.', 'success');
+            return;
+        }
+        restaurarEstadoScoutingPista(res.partidoId, res.estadoScouting);
+        const avisoVideo = res.videoDesconectado ? ' Recuerda vincular el vídeo local desde Ajustes.' : '';
+        const msg = res.finalizado
+            ? `Partido importado.${avisoVideo}`
+            : `Partido importado. Pulsa «Continuar» para seguir el scouting.${avisoVideo}`;
+        showToast(msg, 'success');
     } catch (err) {
         showToast(err.message || 'Error al importar el partido', 'error');
     }
@@ -27,8 +57,9 @@ export function registerDashboardPista() {
         actualizarPartido: (id, datos) => window.apiPista.updatePartidoPista(id, datos),
         eliminarPartido: (id) => window.apiPista.deletePartidoPista(id),
         exportarCSV: (id) => window.apiPista.exportAccionesPistaCSV(id),
+        exportarPartido: (id) => window.apiPista.exportPartidoPista(id, leerEstadoScoutingPista(id)),
         titulo: (p) => `${escapeHtml(p.equipo_nombre)} <span class="vs">vs</span> ${escapeHtml(p.rival_nombre)}`,
         textoBusqueda: (p) => `${p.equipo_nombre} ${p.rival_nombre} ${p.torneo || ''} ${p.fase || ''}`,
-        importar: { etiqueta: 'Importar de tablet', ayuda: 'Importar un partido exportado desde VolleyStats Tablet', accion: importarDeTablet }
+        importar: { etiqueta: 'Importar partido', ayuda: 'Importar un partido de otro PC o de VolleyStats Tablet', accion: importarPartido }
     }));
 }

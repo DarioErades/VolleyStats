@@ -404,6 +404,7 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido" title="Ajustes del partido">⚙️ Ajustes</button>
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">🎬 Vídeo</button>
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">💾 Guardar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">🧩 Módulos</button>
                     <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">⛶ Toma</button>
                     <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
@@ -3113,6 +3114,27 @@ function setupActionPanelEvents(container) {
             resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
         });
         showToast('Partido guardado con éxito', 'success');
+    });
+
+    document.getElementById('btn-exportar-partido')?.addEventListener('click', async () => {
+        try {
+            await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
+                resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
+            });
+            const estadoScouting = {
+                liberos: {
+                    activo: scoutingState.liberoActivo,
+                    defensa: scoutingState.liberoDefensa,
+                    recepcion: scoutingState.liberoRecepcion
+                },
+                liberosRival: getCfgLiberosRival(),
+                saquesIniciales: getSaquesIniciales()
+            };
+            const ok = await window.apiPista.exportPartidoPista(scoutingState.partidoId, estadoScouting);
+            if (ok) showToast('Partido exportado. Impórtalo en otro PC para continuar el scouting.', 'success');
+        } catch (err) {
+            showToast(err.message || 'Error al exportar el partido', 'error');
+        }
     });
 
     // Deshacer
