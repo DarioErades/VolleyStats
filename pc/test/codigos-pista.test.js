@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista,
-  trocearCodigos, tiempoCodigo, fueraDeCampo, etiquetaZona, formatearCodigoNormalizado
+  trocearCodigos, tiempoCodigo, fueraDeCampo, etiquetaZona, formatearCodigoNormalizado, zonaOrigenAtaquePorRol
 } from '../src/utils/codigos-pista.js';
 import { vistaLocal, vistaRival, girosRivalEnSet } from '../src/utils/rallies-pista.js';
 
@@ -211,4 +211,32 @@ test('DataVolley 4 y VolleyStats: estadoEscritura y modo avanzado (solo un equip
   const vsZ = analizarPunto('24Sj1.*21R#5B *9Ad#46A');
   assert.deepEqual([vsZ.codigos[0].zonaOrigen, vsZ.codigos[0].zonaDestino, vsZ.codigos[0].subzonaDestino], [1, 5, 'B']);
   assert.deepEqual([vsZ.codigos[2].zonaOrigen, vsZ.codigos[2].zonaDestino, vsZ.codigos[2].subzonaDestino], [4, 6, 'A']);
+});
+
+test('DataVolley 4: una sola zona en ataque asigna zona de salida automática según rol y fila', () => {
+  assert.equal(zonaOrigenAtaquePorRol('receptor', false), 4);
+  assert.equal(zonaOrigenAtaquePorRol('receptor', true), 6);
+  assert.equal(zonaOrigenAtaquePorRol('opuesto', false), 2);
+  assert.equal(zonaOrigenAtaquePorRol('colocador', true), 1);
+  assert.equal(zonaOrigenAtaquePorRol('central', false), 3);
+  assert.equal(zonaOrigenAtaquePorRol('central', true), 5);
+
+  const dv = {
+    sistema: 'datavolley',
+    origenesAtaque: {
+      local: { 4: 4, 9: 6, 12: 2, 1: 1, 7: 3, 15: 5 }
+    }
+  };
+  const atq = analizarPunto('4at5#', {}, dv).codigos[0];
+  assert.deepEqual([atq.dorsal, atq.tipo, atq.tempo, atq.zonaOrigen, atq.zonaDestino, atq.resultado], [4, 'ataque', 'T', 4, 5, '#']);
+
+  const zag = analizarPunto('9AH#1B', {}, dv).codigos[0];
+  assert.deepEqual([zag.zonaOrigen, zag.zonaDestino, zag.subzonaDestino], [6, 1, 'B']);
+
+  // Si se escriben las dos zonas explícitas, la escrita manda sobre el rol
+  const explicito = analizarPunto('4AT25#', {}, dv).codigos[0];
+  assert.deepEqual([explicito.zonaOrigen, explicito.zonaDestino], [2, 5]);
+
+  // Sin zona destino no se inventa zona origen
+  assert.equal(analizarPunto('4AT#', {}, dv).codigos[0].zonaOrigen, 0);
 });

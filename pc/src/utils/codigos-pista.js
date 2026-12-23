@@ -129,7 +129,8 @@ function normalizarOpciones(porDefecto, opciones) {
       sistema: porDefecto.sistema === 'datavolley' ? 'datavolley' : 'volleystats',
       modo: porDefecto.modo || 'complejo',
       direccionAtaque: porDefecto.direccionAtaque === 'conos' ? 'conos' : 'zonas',
-      colocadores: porDefecto.colocadores || {}
+      colocadores: porDefecto.colocadores || {},
+      origenesAtaque: porDefecto.origenesAtaque || {}
     };
   }
   return {
@@ -137,8 +138,18 @@ function normalizarOpciones(porDefecto, opciones) {
     sistema: opciones?.sistema === 'datavolley' ? 'datavolley' : 'volleystats',
     modo: opciones?.modo || 'complejo',
     direccionAtaque: opciones?.direccionAtaque === 'conos' ? 'conos' : 'zonas',
-    colocadores: opciones?.colocadores || {}
+    colocadores: opciones?.colocadores || {},
+    origenesAtaque: opciones?.origenesAtaque || {}
   };
+}
+
+// Zona de salida automática de un ataque en DataVolley cuando solo se indica el destino (ej. 4AT5#).
+export function zonaOrigenAtaquePorRol(rol, esZaguero = false) {
+  const r = String(rol || '').trim().toLowerCase();
+  if (r.includes('receptor')) return esZaguero ? 6 : 4;
+  if (r.includes('opuesto') || r.includes('colocador')) return esZaguero ? 1 : 2;
+  if (r.includes('central')) return esZaguero ? 5 : 3;
+  return 0;
 }
 
 export function trocearCodigos(texto) {
@@ -436,6 +447,11 @@ function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
     direccionAtaque: ctx.direccionAtaque
   });
   if (!zonas.valido) return { texto, valido: false, sistema: 'datavolley', error: zonas.error, equipo };
+
+  if (tipo === 'ataque' && !zonas.zonaOrigen && (zonas.zonaDestino || zonas.conoDestino)) {
+    const origenRol = Number(ctx.origenesAtaque?.[equipo]?.[dorsal]) || 0;
+    if (origenRol) zonas.zonaOrigen = origenRol;
+  }
 
   let subtipoDefecto = false;
   if (!tempoKey && !combinacion && !llamada && porDefecto?.[tipo]) {

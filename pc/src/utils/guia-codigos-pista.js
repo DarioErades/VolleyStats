@@ -156,6 +156,7 @@ function renderPestanaZonas() {
           <ul style="margin:4px 0 0 18px;padding:0;color:var(--text-secondary)">
             <li><strong>Dos dígitos + subzona opcional:</strong> <code>&lt;origen&gt;&lt;destino&gt;[A-D]</code> → <code>12SM#15B</code> o <code>9Ad#46A</code> (de Z4 a Z6A).</li>
             <li><strong>Compound saque-recepción:</strong> <code>12SM1.8#6B</code> (<code>1</code> es origen del saque y <code>6B</code> destino; ambos quedan <code>Z1→Z6B</code>).</li>
+            <li><strong>Con una sola zona en ataque DataVolley (ej. <code>4AT5#</code>):</strong> la zona de salida se asigna automáticamente según el rol en pista: <strong>Receptor</strong> delantero/trasero <code>4/6</code> · <strong>Opuesto/Colocador</strong> delantero/trasero <code>2/1</code> · <strong>Central</strong> delantero/trasero <code>3/5</code>.</li>
             <li><strong>Con combinación DV4:</strong> como <code>V5</code> ya fija origen Z4, basta un dígito para destino: <code>4V5#5A</code> = <code>Z4→Z5A</code>.</li>
             <li><strong>Comodín <code>~</code>:</strong> <code>~5</code> = solo destino Z5; <code>4~</code> = solo origen Z4.</li>
             <li><strong>Conos de ataque (1–8):</strong> activa «Conos» en Ajustes o escribe <code>^1</code>…<code>^8</code> (ej. <code>4V5#^5</code> = diagonal larga).</li>
@@ -192,7 +193,7 @@ function renderPestanaVSyModos() {
     </div>`;
 }
 
-function renderPestanaProbadorYCursos(sistemaInicial) {
+function renderPestanaProbador(sistemaInicial) {
   const ejInicial = sistemaInicial === 'datavolley' ? 'a4SQ1.8#6B 3EK1 10V5#5AT' : '24Sj1.*21R#5B *9Ad#46A';
   return `
     <div style="display:grid;gap:16px;font-size:13px">
@@ -214,17 +215,6 @@ function renderPestanaProbadorYCursos(sistemaInicial) {
         <input id="guia-test-input" type="text" class="form-input" value="${escapeHtml(ejInicial)}" style="width:100%;font-family:monospace;font-size:15px" autocomplete="off" spellcheck="false">
         <div id="guia-test-salida" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"></div>
       </div>
-
-      <div style="padding:14px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
-        <strong>🎓 Cursos, manuales y formación recomendada de Data Volley 4</strong>
-        <ul style="margin:8px 0 0 18px;padding:0;display:grid;gap:6px;color:var(--text-secondary)">
-          <li><strong>RFEVB (Real Federación Española de Voleibol):</strong> <em>Cursos de Operador Estadístico Data Volley 4 y Jornadas de Estadística Avanzada</em> (formación oficial en España con analistas de la selección nacional).</li>
-          <li><strong>FeVA (Federación del Voleibol Argentino):</strong> <em>Campus Virtual — Curso de Operador Estadístico Data Volley 4</em> (clínicas completas en español sobre códigos compuestos, combinaciones y mapas).</li>
-          <li><strong>Data Project – Sport Software (Canal oficial de YouTube):</strong> lista de reproducción oficial <em>«Data Volley 4 Tutorial»</em> (scouting por teclado en vivo, compound codes con punto, direcciones/conos y sincronización de vídeo).</li>
-          <li><strong>Joe Trinsey &amp; Jeff Liu — <em>The Unofficial Guide to DataVolley 4 Mastery</em> / <em>Smarter Volley</em>:</strong> manual práctico de referencia mundial (ex-estadísticos de USA Volleyball) sobre atajos de teclado, llamadas <code>K1/K2/K7</code> y lectura táctica de mapas.</li>
-          <li><strong>OpenVolley (openvolley.org):</strong> documentación técnica abierta del estándar <code>.dvw</code>, rejilla de zonas <code>1-9</code>, subzonas <code>A-D</code> y conos <code>1-8</code>.</li>
-        </ul>
-      </div>
     </div>`;
 }
 
@@ -240,7 +230,7 @@ export function abrirGuiaCodigos(sistemaInicial = 'datavolley') {
     ['comb', '💥 Combinaciones y K'],
     ['zonas', '🗺️ Zonas y Mapas'],
     ['vs', '🏐 VolleyStats y 1 Equipo'],
-    ['test', '🧪 Probador y Cursos']
+    ['test', '🧪 Probador']
   ];
 
   const actualizarProbador = () => {
@@ -275,7 +265,7 @@ export function abrirGuiaCodigos(sistemaInicial = 'datavolley') {
       : pestana === 'comb' ? renderPestanaCombinaciones()
         : pestana === 'zonas' ? renderPestanaZonas()
           : pestana === 'vs' ? renderPestanaVSyModos()
-            : renderPestanaProbadorYCursos(sistemaInicial);
+            : renderPestanaProbador(sistemaInicial);
 
     overlay.innerHTML = `
       <div class="card" style="width:100%;max-width:880px;max-height:90vh;display:flex;flex-direction:column;background:var(--bg-card,#0f172a);border:1px solid var(--border,#334155);border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgba(0,0,0,0.6)">
