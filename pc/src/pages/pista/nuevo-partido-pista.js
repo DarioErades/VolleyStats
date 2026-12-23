@@ -2,6 +2,7 @@ import { router } from '../../router.js';
 import { showToast, formatDateInput, escapeHtml } from '../../utils/helpers.js';
 import { FASES_TORNEO_PISTA } from '../../utils/constants-pista.js';
 import { rosterRivalDesdeJugadores } from '../../utils/codigos-pista.js';
+import { getPrefs } from '../../utils/theme.js';
 
 export function registerNuevoPartidoPista() {
     router.register('nuevo-partido-pista', async (container) => {
@@ -63,7 +64,8 @@ export function registerNuevoPartidoPista() {
                                 <label class="form-label">Modo de scouting</label>
                                 <select class="form-select" id="input-modo-scouting">
                                     <option value="simple">Simple · botones, solo nuestro equipo</option>
-                                    <option value="complejo">Complejo · códigos estilo DataVolley, los dos equipos</option>
+                                    <option value="avanzado">Avanzado · por códigos, solo nuestro equipo</option>
+                                    <option value="complejo">Complejo · por códigos, los dos equipos</option>
                                 </select>
                             </div>
                             <div class="form-group" id="grupo-rival-equipo" style="display: none;">
@@ -253,13 +255,21 @@ export function registerNuevoPartidoPista() {
         const selectModo = document.getElementById('input-modo-scouting');
         const selectRivalEquipo = document.getElementById('select-rival-equipo');
         selectModo.addEventListener('change', () => {
-            const complejo = selectModo.value === 'complejo';
-            document.getElementById('grupo-rival-equipo').style.display = complejo ? 'block' : 'none';
-            document.getElementById('hint-modo-complejo').style.display = complejo ? 'block' : 'none';
+            const modo = selectModo.value;
+            const porCodigos = modo === 'avanzado' || modo === 'complejo';
+            const dosEquipos = modo === 'complejo';
+            const esDV = getPrefs().sistemaCodigos === 'datavolley';
+            document.getElementById('grupo-rival-equipo').style.display = dosEquipos ? 'block' : 'none';
+            const hint = document.getElementById('hint-modo-complejo');
+            hint.style.display = porCodigos ? 'block' : 'none';
+            if (modo === 'avanzado') {
+                hint.innerHTML = `En <strong>modo avanzado</strong> analizas por códigos (${esDV ? 'sintaxis <b>DataVolley 4</b>, ej. <code>10R#6B 3EK1 4V5#5A</code>' : 'sintaxis <b>VolleyStats</b>, ej. <code>10R#6B 3C 9Ad#45A</code>'}) <strong>únicamente a nuestro equipo</strong>, sin necesidad de rotaciones ni dorsales del rival. Puedes cambiar entre VolleyStats y DataVolley en Ajustes.`;
+            } else if (dosEquipos) {
+                hint.innerHTML = `En <strong>modo complejo</strong> cada punto se escribe con códigos (${esDV ? 'sintaxis <b>DataVolley 4</b>, ej. <code>a4SQ1.8#6B 10V5#5A</code>' : 'sintaxis <b>VolleyStats</b>, ej. <code>24Sj1.*21R#5B</code>'}) para los dos equipos y se pulsa Intro. Se llevan las rotaciones de ambos equipos.`;
+            }
             const rot = document.getElementById('input-llevar-rotaciones');
-            // el modo complejo necesita las rotaciones para saber quién es quién
-            rot.checked = complejo || rot.checked;
-            rot.disabled = complejo;
+            rot.checked = porCodigos || rot.checked;
+            rot.disabled = dosEquipos;
         });
         selectRivalEquipo.addEventListener('change', () => {
             const opt = selectRivalEquipo.selectedOptions[0];
@@ -339,7 +349,7 @@ export function registerNuevoPartidoPista() {
                 video_url: videoUrl,
                 llevar_rotaciones: document.getElementById('input-llevar-rotaciones')?.checked ? 1 : 0,
                 rotaciones_iniciales: '{}',
-                modo_scouting: selectModo.value === 'complejo' ? 'complejo' : 'simple'
+                modo_scouting: ['avanzado', 'complejo'].includes(selectModo.value) ? selectModo.value : 'simple'
             };
             if (data.modo_scouting === 'complejo') {
                 data.llevar_rotaciones = 1;

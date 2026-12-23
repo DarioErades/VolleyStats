@@ -8,7 +8,14 @@ import { applyScoreDelta } from '../../utils/scoring.js';
 import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, giros, slotEnPosicion } from '../../utils/scoring-pista.js';
 import { siguientePunto, resumirRallies, vistaLocal, vistaRival, girosRivalEnSet, rendimientoPorRotacion, resumenSet } from '../../utils/rallies-pista.js';
 import { MODULOS_PISTA, ANCHO_MIN, normalizarDiseno, disenoPorDefecto, modulosDisponibles, esObligatorio, estaVisible, buscarModulo, moverModulo, anadirModulo, quitarModulo, cambiarModulo, cambiarAncho } from '../../utils/diseno-pista.js';
-import { analizarPunto, estadoEscritura, trocearCodigos, tiempoCodigo, fueraDeCampo, dorsalPorTecla, lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores, codigoDeAccion, TIPO_LETRA, LETRA_TIPO, ROLES_DESDE_COLOCADOR, TECLAS_POSICION } from '../../utils/codigos-pista.js';
+import {
+    analizarPunto, estadoEscritura, trocearCodigos, tiempoCodigo, fueraDeCampo, dorsalPorTecla,
+    lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores,
+    codigoDeAccion, ganadorCodigo, etiquetaZona, formatearCodigoNormalizado, COMBINACIONES_ATAQUE_DV,
+    TIPO_LETRA, LETRA_TIPO, TIPO_LETRA_DV, LETRA_TIPO_DV, ROLES_DESDE_COLOCADOR, TECLAS_POSICION
+} from '../../utils/codigos-pista.js';
+import { montarPanelMapasZonas, renderizarSelectorZonaRapido } from '../../utils/mapas-zonas-pista.js';
+import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { htmlConfigMarcador, montarConfigMarcador } from '../../utils/marcador-video-ui.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../../utils/youtube-player.js';
 
@@ -148,10 +155,12 @@ function isRotationPending() {
     return !setLineup || Object.keys(setLineup).length === 0 || isRivalRotationPending();
 }
 
-const esModoComplejo = () => scoutingState?.partido?.modo_scouting === 'complejo';
+const esModoCodigos = () => ['avanzado', 'complejo'].includes(scoutingState?.partido?.modo_scouting);
+const esDosEquipos = () => scoutingState?.partido?.modo_scouting === 'complejo';
+const esModoComplejo = esModoCodigos;
 
 function isRivalRotationPending() {
-    if (!esModoComplejo()) return false;
+    if (!esDosEquipos()) return false;
     const r = scoutingState.rotacionesRival?.[scoutingState.setActual];
     return !r || Object.keys(r.inicial || {}).length < 6 || !r.colocador;
 }
@@ -229,7 +238,10 @@ export function registerScoutingPista() {
             tiemposCodigos: [],
             textosCodigos: [],
             equipoForzado: null,
-            shiftSolo: false
+            shiftSolo: false,
+            zonaOrigen: 0,
+            zonaDestino: 0,
+            subzonaDestino: ''
         };
         cargarLiberos();
 
@@ -417,7 +429,8 @@ function renderScoutingUI(container) {
     if (esModoComplejo()) setupPanelComplejo();
 }
 
-const disponibleEnModo = (id) => modulosDisponibles(esModoComplejo() ? 'complejo' : 'simple').includes(id);
+const modoDiseno = () => (['avanzado', 'complejo'].includes(scoutingState?.partido?.modo_scouting) ? scoutingState.partido.modo_scouting : 'simple');
+const disponibleEnModo = (id) => modulosDisponibles(modoDiseno()).includes(id);
 
 // Módulo «Registro»: aviso de rotación pendiente, botones (simple) o caja de códigos (complejo) y deshacer.
 function renderRegistro() {
@@ -467,6 +480,10 @@ function renderBotonesRegistro() {
             <div class="form-label">Subtipo</div>
             <div class="subtype-buttons" id="subtype-buttons">${renderSubtipos()}</div>
         </div>
+        <div id="zonas-simple-container" style="margin-top: 12px; display: none;">
+            <div class="form-label">🗺️ Zona en pista (opcional)</div>
+            <div id="zonas-simple-selector"></div>
+        </div>
         <div id="resultados-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion ? 'block' : 'none'}">
             <div class="form-label">Resultado (Guarda la acción)</div>
             <div class="action-buttons" id="resultado-buttons">${renderResultados()}</div>
@@ -481,8 +498,6 @@ function renderBotonesRegistro() {
 // Cada parte del scouting es un módulo que se puede mover entre las dos columnas, redimensionar,
 // minimizar o quitar. Los módulos quitados siguen en el DOM (ocultos) para que todo lo que los
 // actualiza funcione igual. El diseño se guarda en las preferencias, uno por modo de scouting.
-
-const modoDiseno = () => (esModoComplejo() ? 'complejo' : 'simple');
 
 function cargarDiseno() {
     return normalizarDiseno(getPrefs().disenoScoutingPista?.[modoDiseno()], modoDiseno());
@@ -889,10 +904,19 @@ function refrescarModulos() {
                     <div class="mod-barra"><div style="width:${Math.round((p.total / ataques.length) * 100)}%" class="${equipo}"></div></div>
                     <span>${pctTexto(p.total, ataques.length)} · ${p.puntos}✓ ${p.fallos}✕</span></div>`).join('')}`;
         };
-        pintarModulo('reparto', reparto('local', nombreLocal) + (esModoComplejo() ? reparto('rival', nombreRival) : ''));
+        pintarModulo('reparto', reparto('local', nombreLocal) + (esDosEquipos() ? reparto('rival', nombreRival) : ''));
     }
 
-    if (moduloVisible('estadisticasRival')) {
+    if (moduloVisible('mapaZonas')) {
+        const elMapa = document.getElementById('mod-mapaZonas');
+        const firma = `${local.length}_${local[local.length - 1]?.id || 0}_${local[local.length - 1]?.zona_destino || 0}`;
+        if (elMapa && elMapa.dataset.firma !== firma) {
+            elMapa.dataset.firma = firma;
+            montarPanelMapasZonas(elMapa, local, scoutingState.roster, { compacto: true, idSufijo: 'vivo' });
+        }
+    }
+
+    if (moduloVisible('estadisticasRival') && esDosEquipos()) {
         pintarModulo('estadisticasRival', `<div class="live-stats live-stats-rival">${tablaStatsVivo('live-stats-rival-tbody')}</div>`);
         const tbody = document.getElementById('live-stats-rival-tbody');
         if (tbody) tbody.innerHTML = filasStatsVivo(vistaRival(acciones), scoutingState.rosterRival, { soloConAcciones: true });
@@ -916,8 +940,8 @@ function refrescarModulos() {
             ['Avanzar / retroceder', `${k('video-forward')} / ${k('video-backward')}`], ['Silbato anterior / siguiente', `${k('whistle-previous')} / ${k('whistle-next')}`],
             ['Tiempo muerto', k('timeout')], ['Ajustes', k('open-settings')],
             ['Líberos (cuál juega / rece-defensa)', 'Ctrl+L'], ['Modo toma (pantalla completa)', 'Alt+Intro'], ['Barras de las ventanas (en modo toma)', 'Alt']
-        ].concat(esModoComplejo()
-            ? [['Equipo rival (*)', k('complex-rival')], ['Resultado #', k('complex-perfect')], ['Error =', k('complex-error')], ['Enviar punto', 'Intro']]
+        ].concat(esModoCodigos()
+            ? [...(esDosEquipos() ? [[`Equipo rival (${getPrefs().sistemaCodigos === 'datavolley' ? 'a' : '*'})`, k('complex-rival')]] : []), ['Resultado #', k('complex-perfect')], ['Error =', k('complex-error')], ['Enviar punto', 'Intro']]
             : [['Punto / error', `${k('result-point')} / ${k('result-error')}`], ['Deshacer', k('undo')]]);
         pintarModulo('atajos', `<div class="mod-kvs">${filas.map(([n, v]) => `<div class="mod-kv"><span>${n}</span><kbd>${v}</kbd></div>`).join('')}</div>
             <p class="modulo-nota">Se cambian en Ajustes → Atajos de teclado.</p>`);
@@ -1034,7 +1058,7 @@ function abrirSelectorLiberos() {
         overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta selector-liberos">
             <h3>🟡 Líberos</h3>
             ${seccion('local', getLiberosRoster().map(j => Number(j.dorsal)), 'No hay líberos en la plantilla.')}
-            ${esModoComplejo() ? seccion('rival', liberosRivalSet(), 'Sin líberos: añádelos en «🆚 Rival».') : ''}
+            ${esDosEquipos() ? seccion('rival', liberosRivalSet(), 'Sin líberos: añádelos en «🆚 Rival».') : ''}
             <p class="modulo-nota">Número = elegir · Intro o Esc = cerrar. «Recepción» juega cuando saca el otro equipo y «defensa» cuando sacan ellos.</p>
         </div>`;
     };
@@ -1094,28 +1118,77 @@ function renderRivalCourtContenido() {
         <div class="campo-fila">${[2, 3, 4].map(circulo).join('')}</div>`;
 }
 
+function dorsalColocadorLocal() {
+    const lineup = scoutingState.rotacionesIniciales?.[scoutingState.setActual] || {};
+    const enPista = Object.values(lineup).find(d => {
+        const p = scoutingState.roster.find(r => Number(r.dorsal) === Number(d));
+        return p?.posicion && p.posicion.trim().toLowerCase() === 'colocador';
+    });
+    if (enPista !== undefined) return Number(enPista);
+    const delRoster = scoutingState.roster.find(r => r?.posicion && r.posicion.trim().toLowerCase() === 'colocador');
+    return delRoster ? Number(delRoster.dorsal) : 0;
+}
+
+function opcionesCodigosActuales() {
+    const prefs = getPrefs();
+    const esDV = prefs.sistemaCodigos === 'datavolley';
+    return {
+        sistema: esDV ? 'datavolley' : 'volleystats',
+        modo: modoDiseno(),
+        direccionAtaque: prefs.direccionAtaqueDV === 'conos' ? 'conos' : 'zonas',
+        porDefecto: esDV ? (prefs.subtiposPorDefectoDV || {}) : (prefs.subtiposPorDefecto || {}),
+        colocadores: { local: dorsalColocadorLocal(), rival: Number(datosRivalSet()?.colocador) || 0 }
+    };
+}
+
+function placeholderCodigos() {
+    const { sistema, modo } = opcionesCodigosActuales();
+    if (sistema === 'datavolley') {
+        return modo === 'avanzado'
+            ? '10R#6B 3EK1 4V5#5A   →   Intro envía el punto'
+            : 'a4SQ1.8#6B 3EK1 10V5#5A   →   Intro envía el punto';
+    }
+    return modo === 'avanzado'
+        ? '10R#6B 3C 9Ad#45A   →   Intro envía el punto'
+        : '24Sj1.*21R#5B   →   Intro envía el punto';
+}
+
 function renderPanelComplejo() {
-    const tecla = (id) => ({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab' }[keyFor('pista', id)] || keyFor('pista', id) || '—');
+    const { sistema, modo } = opcionesCodigosActuales();
+    const etiquetaSis = sistema === 'datavolley' ? 'DataVolley 4' : 'VolleyStats';
     return `
         <div class="codigos-box">
             <div class="codigos-box-cabecera">
-                <span>Códigos del punto · siguiente: <strong id="codigos-siguiente"></strong></span>
+                <span>Códigos (<b>${etiquetaSis}${modo === 'avanzado' ? ' · 1 equipo' : ''}</b>)${modo === 'avanzado' ? '' : ' · siguiente: <strong id="codigos-siguiente"></strong>'}</span>
                 <span id="codigos-ganador" class="codigos-ganador"></span>
             </div>
-            <input id="codigos-input" class="codigos-input" type="text" autocomplete="off" spellcheck="false" placeholder="24Sj.*21R#   →   Intro envía el punto">
+            <input id="codigos-input" class="codigos-input" type="text" autocomplete="off" spellcheck="false" placeholder="${placeholderCodigos()}">
             <div id="codigos-chips" class="codigos-chips"></div>
         </div>`;
 }
 
 function renderAyudaCodigos() {
     const tecla = (id) => ({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab' }[keyFor('pista', id)] || keyFor('pista', id) || '—');
+    const { sistema, modo } = opcionesCodigosActuales();
+    const botonGuia = '<button type="button" class="btn btn-sm btn-secondary" data-abrir-guia-codigos style="padding:1px 8px;font-size:11px">📖 Guía completa</button>';
+    if (sistema === 'datavolley') {
+        return `
+            <div class="codigos-ayuda">
+                ${modo === 'complejo' ? `<span><b>.</b> compound al otro equipo (<code>S.</code>→R, <code>A.</code>→D)</span><span><b>a</b> equipo rival · <b>*</b> local</span><span><b>${escapeHtml(tecla('complex-rival'))}</b> alterna equipo</span>` : '<span><b>Espacio</b> separa acciones</span><span><b>*p</b> / <b>p</b> punto nuestro · <b>ap</b> punto rival</span>'}
+                <span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
+                <span><b>S</b> saque P1 · <b>Intro</b> envía</span><span><b>${escapeHtml(tecla('complex-video-play'))}</b> ▶/⏸ · <b>${escapeHtml(tecla('video-speed-3x'))}</b> 3×</span>
+                <span>Skills: <b>S</b> <b>R</b> <b>E</b> <b>A</b> <b>B</b> <b>D</b> <b>F</b> · Comb: <b>V5</b> <b>V6</b> <b>VP</b> <b>X5</b> <b>X1</b> <b>X2</b> <b>X7</b> <b>CF</b> <b>PP</b> · Zonas: <b>1-9</b> + <b>A-D</b></span>
+                ${botonGuia}
+            </div>`;
+    }
     return `
         <div class="codigos-ayuda">
-            <span><b>.</b> siguiente del otro equipo</span><span><b>Espacio</b> mismo equipo</span>
-            <span><b>${escapeHtml(tecla('complex-rival'))}</b> cambia de equipo (*)</span><span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
-            <span><b>S</b> al empezar: saque de quien saca (equipo y dorsal en P1)</span><span><b>Intro</b> envía el punto</span>
-            <span><b>${escapeHtml(tecla('complex-video-play'))}</b> vídeo ▶/⏸</span><span><b>${escapeHtml(tecla('video-speed-3x'))}</b> vídeo a 3× mientras se mantiene</span><span><b>${escapeHtml(keyFor('pista', 'timeout') || 't')}</b> al empezar: tiempo muerto</span><span><b>Shift+P</b> punto sin acción (con º, del rival)</span>
-            <span>Acciones: <b>S</b> saque · <b>R</b> recepción · <b>C</b> colocación · <b>A</b> ataque · <b>B</b> bloqueo · <b>D</b> defensa · <b>F</b> free ball</span>
+            ${modo === 'complejo' ? `<span><b>.</b> siguiente del otro equipo</span><span><b>${escapeHtml(tecla('complex-rival'))}</b> cambia de equipo (*)</span>` : '<span><b>p</b> punto nuestro · <b>*p</b> punto rival</span>'}
+            <span><b>Espacio</b> mismo equipo</span><span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
+            <span><b>S</b> al empezar: saque P1</span><span><b>Intro</b> envía el punto</span>
+            <span><b>${escapeHtml(tecla('complex-video-play'))}</b> vídeo ▶/⏸</span><span><b>${escapeHtml(tecla('video-speed-3x'))}</b> vídeo a 3×</span><span><b>${escapeHtml(keyFor('pista', 'timeout') || 't')}</b> tiempo muerto</span>
+            <span>Acciones: <b>S</b> · <b>R</b> · <b>C</b> · <b>A</b> · <b>B</b> · <b>D</b> · <b>F</b> · Zonas: <b>1-9</b> + <b>A-D</b></span>
+            ${botonGuia}
         </div>`;
 }
 
@@ -1152,9 +1225,12 @@ function renderChipCodigo(c, enCurso, cierra) {
     }
     if (c.punto) return `<span class="codigo-chip ${c.punto} cierra">Punto ${escapeHtml(nombreEquipo(c.punto))}</span>`;
     const clase = RESULTADOS_PISTA[c.resultado]?.class || '';
+    const marcaRival = c.sistema === 'datavolley' ? 'a' : '*';
+    const zona = etiquetaZona(c);
     return `<span class="codigo-chip ${c.equipo} res-${clase} ${enCurso ? 'en-curso' : ''} ${cierra ? 'cierra' : ''}">
-        <strong>${c.equipo === 'rival' ? '*' : ''}${c.dorsal}</strong>
+        <strong>${c.equipo === 'rival' ? marcaRival : ''}${c.dorsal}</strong>
         <span>${TIPOS_ACCION_PISTA[c.tipo]?.abbr || c.tipo}${c.subtipo ? ` · ${escapeHtml(c.subtipo)}` : ''}</span>
+        ${zona ? `<code style="color:#38bdf8;font-size:11px">${escapeHtml(zona)}</code>` : ''}
         <span class="codigo-res ${c.deducido ? 'deducido' : ''}" title="${c.deducido ? 'Resultado deducido' : 'Resultado'}">${c.resultado}</span>
     </span>`;
 }
@@ -1163,8 +1239,6 @@ function actualizarCodigos() {
     const input = document.getElementById('codigos-input');
     const chips = document.getElementById('codigos-chips');
     if (!input || !chips) return;
-    // cada código guarda cuándo se escribió su primer y su último carácter (tiempoCodigo los combina);
-    // los de un punto deshecho llegan fijos con el tiempo que ya tenían
     const { piezas } = trocearCodigos(input.value);
     const tiempos = scoutingState.tiemposCodigos;
     const textos = scoutingState.textosCodigos;
@@ -1176,14 +1250,15 @@ function actualizarCodigos() {
     tiempos.length = piezas.length;
     scoutingState.textosCodigos = piezas.map(p => p.texto);
 
+    const cfg = opcionesCodigosActuales();
     const abierto = input.value !== '' && !/[.\s]$/.test(input.value);
-    const punto = analizarPunto(input.value, getPrefs().subtiposPorDefecto);
+    const punto = analizarPunto(input.value, cfg);
     chips.innerHTML = punto.codigos.map((c, i) => renderChipCodigo(c, abierto && i === punto.codigos.length - 1, i === punto.cierre)).join('')
         || '<span class="codigos-vacio">Las acciones del punto aparecerán aquí</span>';
 
     const ganador = document.getElementById('codigos-ganador');
     if (ganador) ganador.textContent = punto.ganador ? `Punto para ${nombreEquipo(punto.ganador)}` : (punto.codigos.length ? 'Punto sin cerrar' : '');
-    const estado = estadoEscritura(input.value.slice(0, input.selectionStart ?? input.value.length));
+    const estado = estadoEscritura(input.value.slice(0, input.selectionStart ?? input.value.length), cfg);
     const siguiente = document.getElementById('codigos-siguiente');
     if (siguiente) {
         const eq = estado.enCurso ? estado.equipo : (scoutingState.equipoForzado || estado.equipo);
@@ -1212,18 +1287,24 @@ function dorsalSacador(equipo) {
 }
 
 function alternarEquipoCodigo() {
+    if (!esDosEquipos()) {
+        showToast('Modo avanzado (1 equipo): solo se codifican acciones propias (usa p / ap o *p para punto rival)', 'info');
+        return;
+    }
     const input = document.getElementById('codigos-input');
     if (!input) return;
+    const cfg = opcionesCodigosActuales();
+    const prefRival = cfg.sistema === 'datavolley' ? 'a' : '*';
     const pos = input.selectionStart ?? input.value.length;
-    const estado = estadoEscritura(input.value.slice(0, pos));
+    const estado = estadoEscritura(input.value.slice(0, pos), cfg);
     if (!estado.enCurso) {
         scoutingState.equipoForzado = (scoutingState.equipoForzado || estado.equipo) === 'rival' ? 'local' : 'rival';
         actualizarCodigos();
         return;
     }
     const inicio = pos - estado.enCurso.length;
-    const quitar = estado.enCurso.startsWith('*');
-    input.setRangeText(quitar ? '' : '*', inicio, quitar ? inicio + 1 : inicio, 'preserve');
+    const quitar = cfg.sistema === 'datavolley' ? /^a/i.test(estado.enCurso) : estado.enCurso.startsWith('*');
+    input.setRangeText(quitar ? '' : prefRival, inicio, quitar ? inicio + 1 : inicio, 'preserve');
     input.selectionStart = input.selectionEnd = pos + (quitar ? -1 : 1);
     input.dispatchEvent(new Event('input'));
 }
@@ -1244,10 +1325,15 @@ function manejarTeclaCodigo(e, desdeFuera) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const es = (id) => keyFor('pista', id) === key;
 
+    const cfg = opcionesCodigosActuales();
+    const esDV = cfg.sistema === 'datavolley';
+    const estado = estadoEscritura(input.value.slice(0, input.selectionStart ?? input.value.length), cfg);
+
     if (key === 'Enter') { e.preventDefault(); enviarPuntoComplejo(); return; }
     if (key === 'Escape') { e.preventDefault(); input.blur(); return; }
-    // la tecla de 3× la gestiona speedHoldHandler (mantener pulsada); aquí solo no se escribe
-    if (es('video-speed-3x')) { e.preventDefault(); return; }
+    // En DataVolley «p» dentro de un código se usa para VP, XP, PP, PR, KP, ap, *p o golpe P;
+    // solo activa el vídeo a 3× cuando no se está a mitad de un código.
+    if (es('video-speed-3x') && !(esDV && estado.enCurso)) { e.preventDefault(); return; }
     if (es('complex-video-play')) { e.preventDefault(); toggleVideoPlayPause(); return; }
     if (es('complex-perfect')) { e.preventDefault(); insertarEnCodigo('#'); return; }
     if (es('complex-error')) { e.preventDefault(); insertarEnCodigo('='); return; }
@@ -1256,7 +1342,7 @@ function manejarTeclaCodigo(e, desdeFuera) {
     const modoPosiciones = getPrefs().playerSelectMode === 'posiciones';
     const esDigito = /^\d$/.test(key);
     const shortcut = actionForKey('pista', key);
-    if ((shortcut?.action === 'whistlePrevious' || shortcut?.action === 'whistleNext') && !(esDigito && !modoPosiciones)) {
+    if (!estado.enCurso && (shortcut?.action === 'whistlePrevious' || shortcut?.action === 'whistleNext') && !(esDigito && !modoPosiciones)) {
         e.preventDefault();
         irASilbato(shortcut.action === 'whistleNext' ? 1 : -1);
         return;
@@ -1267,70 +1353,89 @@ function manejarTeclaCodigo(e, desdeFuera) {
         return;
     }
 
-    const estado = estadoEscritura(input.value.slice(0, input.selectionStart ?? input.value.length));
-    const equipo = estado.enCurso ? estado.equipo : (scoutingState.equipoForzado || estado.equipo);
-    const prefijo = equipo === 'rival' && !estado.enCurso.startsWith('*') ? '*' : '';
+    const equipo = !esDosEquipos() ? 'local' : (estado.enCurso ? estado.equipo : (scoutingState.equipoForzado || estado.equipo));
+    const prefRival = esDV ? 'a' : '*';
+    const necesitaPrefijoRival = esDosEquipos() && equipo === 'rival'
+        && !(esDV ? (estado.separador === '.' || /^a/i.test(estado.enCurso)) : estado.enCurso.startsWith('*'));
+    const prefijo = necesitaPrefijoRival ? prefRival : '';
 
-    // Tiempo muerto: su tecla al empezar un código (dentro de un código la t es subtipo)
-    if (estado.fase === 'inicio' && !estado.enCurso && shortcut?.action === 'registerTimeout') {
+    // Tiempo muerto: su tecla al empezar un código (salvo 'a' en DataVolley)
+    if (estado.fase === 'inicio' && !estado.enCurso && shortcut?.action === 'registerTimeout' && !(esDV && /^a$/i.test(key))) {
         e.preventDefault();
         registrarTiempoMuerto().then(() => input.focus());
         return;
     }
     // S al empezar un código: saque del equipo que tiene el saque, con el dorsal que está en P1
-    const esSaque = shortcut?.action === 'selectAction' ? shortcut.value === 'saque' : key === 'S';
+    const esSaque = shortcut?.action === 'selectAction' ? shortcut.value === 'saque' : /^s$/i.test(key);
     if (estado.fase === 'inicio' && !estado.enCurso && esSaque) {
         e.preventDefault();
-        const saca = scoutingState.equipoForzado || scoutingState.equipoAlSaque || 'local';
+        const saca = !esDosEquipos() ? 'local' : (scoutingState.equipoForzado || scoutingState.equipoAlSaque || 'local');
         scoutingState.equipoForzado = null;
         const dorsal = dorsalSacador(saca);
         if (dorsal === null) {
-            showToast(`⚠️ No se sabe quién está en P1 de ${nombreEquipo(saca)}. Revisa su rotación.`, 'warning');
+            showToast(`⚠️ No se sabe quién está en P1 de ${nombreEquipo(saca)}. Revisa su rotación o escribe el dorsal.`, 'warning');
             return;
         }
-        insertarEnCodigo(`${saca === 'rival' ? '*' : ''}${dorsal}S`);
+        insertarEnCodigo(`${saca === 'rival' ? prefRival : ''}${dorsal}S`);
         return;
     }
-    // Shift+P: punto sin acción («p» suelta es la tecla del vídeo a 3×)
+    // Shift+P al inicio: punto sin acción
     if (estado.fase === 'inicio' && key === 'P') {
         e.preventDefault();
+        const forzadoRival = scoutingState.equipoForzado === 'rival';
         scoutingState.equipoForzado = null;
-        insertarEnCodigo(`${prefijo}p`);
+        if (esDV) insertarEnCodigo(forzadoRival ? 'ap' : '*p');
+        else insertarEnCodigo(`${forzadoRival ? '*' : ''}p`);
         return;
     }
-    if (estado.fase === 'inicio' && esDigito) {
+    if ((estado.fase === 'inicio' || estado.fase === 'prefijo') && esDigito && !/\d/.test(estado.enCurso)) {
         e.preventDefault();
         scoutingState.equipoForzado = null;
         const n = Number(key);
-        if (esDigito && modoPosiciones && n >= 1 && n <= 7) {
-            const dorsal = dorsalParaTecla(n, equipo);
+        const eqEfectivo = estado.fase === 'prefijo' ? estado.equipo : equipo;
+        const pre = estado.fase === 'prefijo' ? '' : prefijo;
+        if (modoPosiciones && n >= 1 && n <= 7) {
+            const dorsal = dorsalParaTecla(n, eqEfectivo);
             if (dorsal === null || dorsal === undefined) {
-                showToast(`⚠️ No se encuentra al jugador de la tecla ${n} (${nombreEquipo(equipo)}). Revisa la rotación y el colocador.`, 'warning');
+                showToast(`⚠️ No se encuentra al jugador de la tecla ${n} (${nombreEquipo(eqEfectivo)}). Revisa la rotación y el colocador.`, 'warning');
                 return;
             }
-            insertarEnCodigo(prefijo + dorsal);
+            insertarEnCodigo(pre + dorsal);
         } else {
-            insertarEnCodigo(prefijo + key);
+            insertarEnCodigo(pre + key);
         }
         return;
     }
+
+    if (esDV) {
+        if (estado.enCurso && key !== 'Backspace') {
+            const res = !['#', '+', '!', '/', '-', '='].includes(key) ? RESULTADO_DE_ATAJO[shortcut?.action] : null;
+            if (res && !/^[a-z]$/i.test(key)) { e.preventDefault(); insertarEnCodigo(res); return; }
+        }
+        if (key === '.' || key === ' ') scoutingState.equipoForzado = null;
+        if (desdeFuera && key.length === 1) {
+            e.preventDefault();
+            insertarEnCodigo(key);
+        }
+        return;
+    }
+
     if (estado.fase === 'dorsal' && key.length === 1 && !esDigito) {
         e.preventDefault();
-        const tipo = shortcut?.action === 'selectAction' && TIPO_LETRA[shortcut.value] ? shortcut.value : LETRA_TIPO[key];
+        const tipo = shortcut?.action === 'selectAction' && TIPO_LETRA[shortcut.value] ? shortcut.value : LETRA_TIPO[key.toUpperCase()];
         if (tipo) insertarEnCodigo(TIPO_LETRA[tipo]);
         else showToast(`La tecla «${key}» no es una acción (S R C A B D F)`, 'warning');
         return;
     }
     if (estado.fase === 'accion' || estado.fase === 'subtipo') {
-        if (estado.fase === 'accion' && key.length === 1) {
+        if (estado.fase === 'accion' && key.length === 1 && !esDigito) {
             const sub = subtypeForKey('pista', estado.tipo, key) || subtypeForKey('pista', estado.tipo, key.toLowerCase());
             if (sub) { e.preventDefault(); insertarEnCodigo(sub.key); return; }
         }
-        const res = key !== 'Backspace' ? RESULTADO_DE_ATAJO[shortcut?.action] : null;
+        const res = key !== 'Backspace' && !esDigito && !/^[a-d~^]$/i.test(key) ? RESULTADO_DE_ATAJO[shortcut?.action] : null;
         if (res) { e.preventDefault(); insertarEnCodigo(res); return; }
     }
     if (key === '.' || key === ' ') scoutingState.equipoForzado = null;
-    // tecla pulsada fuera de la caja: el carácter no llega solo al foco nuevo
     if (desdeFuera && key.length === 1) {
         e.preventDefault();
         insertarEnCodigo(key);
@@ -1345,18 +1450,22 @@ async function enviarPuntoComplejo() {
     const input = document.getElementById('codigos-input');
     if (!input || !input.value.trim()) return;
     if (isRotationPending()) {
-        showToast(`⚠️ Configura las rotaciones del Set ${scoutingState.setActual} de los dos equipos antes de anotar`, 'warning');
+        showToast(esDosEquipos()
+            ? `⚠️ Configura las rotaciones del Set ${scoutingState.setActual} de los dos equipos antes de anotar`
+            : `⚠️ Configura la rotación del Set ${scoutingState.setActual} antes de anotar`, 'warning');
         return;
     }
-    const punto = analizarPunto(input.value, getPrefs().subtiposPorDefecto);
+    const cfg = opcionesCodigosActuales();
+    const punto = analizarPunto(input.value, cfg);
     const invalidos = punto.codigos.filter(c => !c.valido);
     if (invalidos.length) {
         showToast(`Corrige los códigos: ${invalidos.map(c => c.texto).join(', ')}`, 'error');
         return;
     }
-    const fuera = punto.codigos.filter(c => c.tipo && jugadorFueraDeCampo(c.equipo, c.dorsal));
+    const fuera = punto.codigos.filter(c => c.tipo && c.dorsal > 0 && jugadorFueraDeCampo(c.equipo, c.dorsal));
     if (fuera.length) {
-        const quien = fuera.map(c => `${c.equipo === 'rival' ? '*' : '#'}${c.dorsal}`).join(', ');
+        const marcaRival = cfg.sistema === 'datavolley' ? 'a' : '*';
+        const quien = fuera.map(c => `${c.equipo === 'rival' ? marcaRival : '#'}${c.dorsal}`).join(', ');
         showToast(`No están en el campo: ${quien}. Si han entrado, haz antes el cambio${fuera.some(c => c.equipo === 'rival') ? ' (o corrige la rotación del rival)' : ''}.`, 'error');
         return;
     }
@@ -1372,7 +1481,6 @@ async function enviarPuntoComplejo() {
         if (!ganador) return;
     }
 
-    // el primer código dice quién sacaba (saque propio o recepción del otro equipo)
     if (punto.saque && punto.saque !== scoutingState.equipoAlSaque) {
         scoutingState.equipoAlSaque = punto.saque;
         if (setSinAcciones()) setSaqueInicial(scoutingState.setActual, punto.saque);
@@ -1381,7 +1489,7 @@ async function enviarPuntoComplejo() {
     const pre = { local: scoutingState.marcadorLocal, rival: scoutingState.marcadorRival };
     const rotacionLocal = getRotacionEfectiva();
     const rotacionEstado = scoutingState.rotacionActual;
-    const rotacionRival = rotacionRivalActual();
+    const rotacionRival = esDosEquipos() ? rotacionRivalActual() : null;
     const previasDelSet = (scoutingState.acciones || []).filter(a => Number(a.set_numero) === Number(scoutingState.setActual));
     const puntoNum = siguientePunto(previasDelSet, saqueInicio).punto_num;
 
@@ -1389,8 +1497,13 @@ async function enviarPuntoComplejo() {
         marcadorLocal: pre.local, marcadorRival: pre.rival, equipoAlSaque: saqueInicio, rotacionActual: rotacionEstado
     }, ganador);
     const post = { local: estado.marcadorLocal, rival: estado.marcadorRival };
-    // el marcador cambia en el código que cierra el punto (o en el último si no lo cierra ninguno)
-    const cierre = punto.cierre >= 0 && punto.codigos[punto.cierre].tipo ? codigos.indexOf(punto.codigos[punto.cierre]) : Math.max(0, codigos.length - 1);
+
+    const cierraConAccion = codigos.some(c => ganadorCodigo(c));
+    const necesitaCierreRival = !codigos.length || (!esDosEquipos() && !cierraConAccion) || (!cierraConAccion && punto.codigos.some(c => c.punto));
+    const totalFilas = codigos.length + (necesitaCierreRival ? 1 : 0);
+    const cierre = cierraConAccion
+        ? codigos.indexOf(punto.codigos[punto.cierre])
+        : Math.max(0, totalFilas - 1);
 
     const base = {
         partido_id: scoutingState.partidoId, set_numero: scoutingState.setActual, punto_num: puntoNum,
@@ -1410,20 +1523,26 @@ async function enviarPuntoComplejo() {
         let subtipo = c.subtipo || '';
         if (c.tipo === 'ataque') {
             const pos = c.equipo === 'rival' ? posicionRivalDeDorsal(c.dorsal) : getCurrentPositionForDorsal(c.dorsal, rotacionEstado);
-            if ((pos === 1 || pos === 5 || pos === 6) && !/zaguero/i.test(subtipo)) subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
+            const combZag = c.combinacion && COMBINACIONES_ATAQUE_DV[c.combinacion]?.zaguero;
+            if ((pos === 1 || pos === 5 || pos === 6 || combZag) && !/zaguero/i.test(subtipo)) {
+                subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
+            }
         }
         return {
             ...base, ...marcadores(i), equipo: c.equipo, dorsal: c.dorsal, tipo_accion: c.tipo, subtipo, resultado: c.resultado,
-            codigo: `${c.equipo === 'rival' ? '*' : ''}${c.dorsal}${c.letra}${c.subKey || ''}${c.resultado}`,
+            zona_origen: c.zonaOrigen || 0, zona_destino: c.zonaDestino || 0,
+            subzona_destino: c.subzonaDestino || '', cono_destino: c.conoDestino || 0,
+            codigo: formatearCodigoNormalizado(c, cfg),
             video_timestamp: tiempoDe(c)
         };
     });
-    if (!filas.length) {
-        // solo «p» / «*p»: se apunta como acierto o error del rival, igual que en el modo simple
+    if (necesitaCierreRival) {
+        const codPunto = cfg.sistema === 'datavolley' ? (ganador === 'rival' ? 'ap' : '*p') : (ganador === 'rival' ? '*p' : 'p');
+        const idxPunto = punto.codigos.findIndex(c => c.punto);
         filas.push({
-            ...base, ...marcadores(0), equipo: 'local', dorsal: 0, tipo_accion: 'rival',
+            ...base, ...marcadores(codigos.length), equipo: 'local', dorsal: 0, tipo_accion: 'rival',
             resultado: ganador === 'rival' ? '#' : '=', subtipo: ganador === 'rival' ? 'Acierto Rival' : 'Error Rival',
-            codigo: ganador === 'rival' ? '*p' : 'p', video_timestamp: tiempos[0] ?? getVideoTimestamp()
+            codigo: codPunto, video_timestamp: (idxPunto >= 0 ? tiempos[idxPunto] : tiempos[tiempos.length - 1]) ?? getVideoTimestamp()
         });
     }
 
@@ -1493,12 +1612,14 @@ async function deshacerPuntoComplejo() {
     scoutingState.rotacionActual = Number(primera.rotacion) || scoutingState.rotacionActual;
     await window.apiPista.updatePartidoPista(scoutingState.partidoId, { resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}` });
 
+    const cfg = opcionesCodigosActuales();
     const conCodigo = grupo.filter(a => !sueltas.includes(a.tipo_accion));
     const input = document.getElementById('codigos-input');
     if (input && conCodigo.length) {
         input.value = conCodigo.map((a, i) => {
-            const sep = i === 0 ? '' : (a.equipo === conCodigo[i - 1].equipo ? ' ' : '.');
-            return sep + codigoDeAccion(a);
+            const esPunto = a.tipo_accion === 'rival' && (a.codigo === 'p' || a.codigo === '*p' || a.codigo === 'ap');
+            const sep = i === 0 ? '' : (esPunto || a.equipo === conCodigo[i - 1].equipo ? ' ' : '.');
+            return sep + codigoDeAccion(a, cfg);
         }).join('');
         scoutingState.tiemposCodigos = conCodigo.map(a => ({ inicio: Number(a.video_timestamp) || 0, fijo: true }));
         scoutingState.textosCodigos = [];
@@ -1588,7 +1709,7 @@ async function guardarLineupRival() {
 // Campo entero visto desde arriba: el rival en la mitad de arriba (de cara a nosotros, así que su
 // P4 queda a nuestra derecha), la red en medio y nuestro equipo abajo. En modo simple, solo nuestra mitad.
 function renderVisualCourtWidget() {
-    const complejo = esModoComplejo();
+    const complejo = esDosEquipos();
     return `
         <div id="visual-court-widget" class="campo-widget">
             <div class="campo-cabecera">
@@ -2093,6 +2214,29 @@ function renderModals() {
                         <label class="form-label">Resultado</label>
                         <select id="edit-resultado" class="form-input"></select>
                     </div>
+                    <div id="edit-grupo-zonas" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+                        <div>
+                            <label class="form-label">Zona orig.</label>
+                            <select id="edit-zona-origen" class="form-input">
+                                <option value="0">—</option>
+                                ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(z => `<option value="${z}">Z${z}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Zona dest.</label>
+                            <select id="edit-zona-destino" class="form-input">
+                                <option value="0">—</option>
+                                ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(z => `<option value="${z}">Z${z}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Subzona</label>
+                            <select id="edit-subzona-destino" class="form-input">
+                                <option value="">—</option>
+                                ${['A', 'B', 'C', 'D'].map(s => `<option value="${s}">${s}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
                     <div>
                         <label class="form-label">Tiempo de vídeo (segundos)</label>
                         <input type="number" id="edit-tiempo" class="form-input" min="0" step="0.01" placeholder="0.00">
@@ -2314,7 +2458,8 @@ function renderModals() {
                         <label class="form-label" style="display:block; margin-bottom: 4px;">Modo de scouting</label>
                         <select id="ajustes-modo-scouting" class="form-input" style="width: 100%;">
                             <option value="simple">Simple · botones, solo nuestro equipo</option>
-                            <option value="complejo">Complejo · códigos estilo DataVolley, los dos equipos</option>
+                            <option value="avanzado">Avanzado · por códigos, solo nuestro equipo</option>
+                            <option value="complejo">Complejo · por códigos, los dos equipos</option>
                         </select>
                     </div>
                     <div id="ajustes-grupo-rival">
@@ -2707,6 +2852,10 @@ async function setupYoutubeDownload(container) {
 
 function setupActionPanelEvents(container) {
     container.addEventListener('click', (e) => {
+        if (e.target.closest('[data-abrir-guia-codigos]')) {
+            abrirGuiaCodigos(getPrefs().sistemaCodigos);
+            return;
+        }
         const btn = e.target.closest('button');
         if (btn) btn.blur();
     });
@@ -2745,6 +2894,34 @@ function setupActionPanelEvents(container) {
             scoutingState.tipoAccion = btn.dataset.action;
             autoSeleccionarSacador();
             scoutingState.subtipo = null;
+            scoutingState.zonaOrigen = 0;
+            scoutingState.zonaDestino = 0;
+            scoutingState.subzonaDestino = '';
+            updateUI();
+        }
+    });
+
+    // Zonas rápidas en modo simple
+    document.getElementById('zonas-simple-container')?.addEventListener('click', (e) => {
+        const btnZ = e.target.closest('[data-campo-zona]');
+        if (btnZ) {
+            const z = Number(btnZ.dataset.zona);
+            const clave = btnZ.dataset.campoZona === 'origen' ? 'zonaOrigen' : 'zonaDestino';
+            scoutingState[clave] = scoutingState[clave] === z ? 0 : z;
+            updateUI();
+            return;
+        }
+        const btnSub = e.target.closest('[data-subzona]');
+        if (btnSub) {
+            const s = btnSub.dataset.subzona;
+            scoutingState.subzonaDestino = scoutingState.subzonaDestino === s ? '' : s;
+            updateUI();
+            return;
+        }
+        if (e.target.closest('[data-limpiar-zonas]')) {
+            scoutingState.zonaOrigen = 0;
+            scoutingState.zonaDestino = 0;
+            scoutingState.subzonaDestino = '';
             updateUI();
         }
     });
@@ -2759,6 +2936,15 @@ function setupActionPanelEvents(container) {
                 updateUI();
             }
         });
+    }
+
+    // Selector de zonas en modo simple
+    const zonasContainer = document.getElementById('zonas-simple-container');
+    const zonasSelector = document.getElementById('zonas-simple-selector');
+    if (zonasContainer && zonasSelector) {
+        const admiteZona = ['saque', 'recepcion', 'ataque', 'defensa', 'freeball'].includes(scoutingState.tipoAccion);
+        zonasContainer.style.display = admiteZona ? 'block' : 'none';
+        if (admiteZona) zonasSelector.innerHTML = renderizarSelectorZonaRapido(scoutingState);
     }
 
     // Resultados
@@ -2848,7 +3034,7 @@ function setupActionPanelEvents(container) {
             if (inputFase) inputFase.value = p.fase || '';
             if (checkRot) checkRot.checked = !!p.llevar_rotaciones;
             const selModo = document.getElementById('ajustes-modo-scouting');
-            if (selModo) selModo.value = p.modo_scouting === 'complejo' ? 'complejo' : 'simple';
+            if (selModo) selModo.value = ['avanzado', 'complejo'].includes(p.modo_scouting) ? p.modo_scouting : 'simple';
             const selRival = document.getElementById('ajustes-rival-equipo');
             if (selRival) selRival.value = p.rival_equipo_id ? String(p.rival_equipo_id) : '';
             const grupoRival = document.getElementById('ajustes-grupo-rival');
@@ -3090,6 +3276,15 @@ function updateUI() {
         }
     }
 
+    // Selector de zonas en modo simple
+    const zonasContainer = document.getElementById('zonas-simple-container');
+    const zonasSelector = document.getElementById('zonas-simple-selector');
+    if (zonasContainer && zonasSelector) {
+        const admiteZona = ['saque', 'recepcion', 'ataque', 'defensa', 'freeball'].includes(scoutingState.tipoAccion);
+        zonasContainer.style.display = admiteZona ? 'block' : 'none';
+        if (admiteZona) zonasSelector.innerHTML = renderizarSelectorZonaRapido(scoutingState);
+    }
+
     // Resultados
     const resContainer = document.getElementById('resultados-container');
     const resBtns = document.getElementById('resultado-buttons');
@@ -3277,6 +3472,9 @@ async function guardarAccion(resultado) {
         resultado: resultado,
         equipo_al_saque: scoutingState.equipoAlSaque,
         video_timestamp: time,
+        zona_origen: scoutingState.zonaOrigen || 0,
+        zona_destino: scoutingState.zonaDestino || 0,
+        subzona_destino: scoutingState.subzonaDestino || ''
     };
     // Punto de este set según ya llevamos guardado, para reconstruir el marcador punto a punto sin ambigüedad.
     const previasDelSet = (scoutingState.acciones || []).filter(a => Number(a.set_numero) === scoutingState.setActual);
@@ -3294,6 +3492,9 @@ async function guardarAccion(resultado) {
         scoutingState.tipoAccion = null;
         scoutingState.subtipo = null;
         scoutingState.dorsalSeleccionado = null;
+        scoutingState.zonaOrigen = 0;
+        scoutingState.zonaDestino = 0;
+        scoutingState.subzonaDestino = '';
         
         scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
         
@@ -3431,6 +3632,7 @@ function renderRallyTimeline(rally) {
                 <span>${abbr}</span>
                 ${a.subtipo ? `<span style="color:var(--text-secondary);">· ${escapeHtml(a.subtipo)}</span>` : ''}
                 ${a.tipo_accion === 'ataque' && /zaguero/i.test(a.subtipo || '') ? '<span style="color:#facc15; font-weight:800;">ZAG</span>' : ''}
+                ${etiquetaZona(a) ? `<code style="color:#38bdf8; font-size:11px;">${escapeHtml(etiquetaZona(a))}</code>` : ''}
                 ${resBadge}
                 ${a.codigo ? `<code class="timeline-codigo">${escapeHtml(a.codigo)}</code>` : ''}
                 <div style="margin-left: auto; display: flex; gap: 4px;">
@@ -3468,6 +3670,7 @@ const subtipoSinZaguero = (sub) => String(sub || '').split('·').map(t => t.trim
 function pintarCamposEdicion(tipo, subtipo = '', resultado = '') {
     mostrarCampo('edit-grupo-dorsal', !!tipo && !['rival', 'error_general'].includes(tipo));
     mostrarCampo('edit-grupo-resultado', !!tipo);
+    mostrarCampo('edit-grupo-zonas', !!tipo && ['saque', 'recepcion', 'ataque', 'defensa', 'freeball', 'bloqueo'].includes(tipo));
     const subs = tipo && tipo !== 'rival' ? (SUBTIPOS_PISTA[tipo] || []).filter(x => !(tipo === 'ataque' && x.label === 'Zaguero')) : [];
     mostrarCampo('edit-grupo-subtipo', subs.length > 0);
     mostrarCampo('edit-grupo-zaguero', tipo === 'ataque');
@@ -3499,7 +3702,7 @@ function abrirEdicionAccion(id) {
     if (!accion) return;
     scoutingState.editingActionId = id;
     const soloTiempo = SOLO_TIEMPO.includes(accion.tipo_accion);
-    mostrarCampo('edit-grupo-equipo', esModoComplejo() && !soloTiempo);
+    mostrarCampo('edit-grupo-equipo', esDosEquipos() && !soloTiempo);
     mostrarCampo('edit-grupo-tipo', !soloTiempo);
     document.getElementById('edit-titulo').textContent = soloTiempo ? `✏️ ${accion.tipo_accion === 'fin_set' ? 'Fin de set' : TIPOS_ACCION_PISTA[accion.tipo_accion]?.label}` : '✏️ Editar acción';
     document.getElementById('edit-equipo').value = accion.equipo === 'rival' ? 'rival' : 'local';
@@ -3507,6 +3710,12 @@ function abrirEdicionAccion(id) {
     document.getElementById('edit-tipo').value = tipo;
     document.getElementById('edit-dorsal').value = accion.dorsal ?? '';
     document.getElementById('edit-tiempo').value = Number(accion.video_timestamp || 0).toFixed(2);
+    const selOri = document.getElementById('edit-zona-origen');
+    const selDst = document.getElementById('edit-zona-destino');
+    const selSub = document.getElementById('edit-subzona-destino');
+    if (selOri) selOri.value = String(Number(accion.zona_origen) || 0);
+    if (selDst) selDst.value = String(Number(accion.zona_destino) || 0);
+    if (selSub) selSub.value = String(accion.subzona_destino || '').toUpperCase();
     document.getElementById('edit-aviso').textContent = soloTiempo ? 'De esta anotación solo se puede cambiar el tiempo del vídeo.' : '';
     pintarCamposEdicion(soloTiempo ? null : tipo, accion.subtipo, accion.resultado);
     document.getElementById('edit-action-modal').style.display = 'flex';
@@ -3829,6 +4038,10 @@ function setupKeyboardShortcuts(container) {
             if (e.key !== keyFor('pista', 'video-speed-3x')) return;
             if (e.repeat) return;
             const enCajaCodigos = e.target.id === 'codigos-input';
+            if (enCajaCodigos && getPrefs().sistemaCodigos === 'datavolley') {
+                const pos = e.target.selectionStart ?? e.target.value.length;
+                if (estadoEscritura(e.target.value.slice(0, pos), opcionesCodigosActuales()).enCurso) return;
+            }
             if (!enCajaCodigos && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
             if (router.getCurrentPage() !== 'scouting-pista') return;
             if (!enCajaCodigos && scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion]) {
@@ -3910,10 +4123,13 @@ function setupModalsEvents() {
             let subtipo = document.getElementById('edit-subtipo')?.value || '';
             if (tipo === 'ataque' && document.getElementById('edit-zaguero')?.checked) subtipo = subtipo ? `${subtipo} · Zaguero` : 'Zaguero';
             if (tipo === 'rival') subtipo = resultado === '#' ? 'Acierto Rival' : 'Error Rival';
-            if (!(SUBTIPOS_PISTA[tipo] || []).length && tipo !== 'rival') subtipo = '';
-            const equipo = esModoComplejo() && !sinJugador ? document.getElementById('edit-equipo').value : (accion.equipo || 'local');
-            cambios = { ...cambios, tipo_accion: tipo, resultado, subtipo, dorsal, equipo };
-            if (accion.codigo) cambios.codigo = codigoDeAccion({ ...accion, ...cambios, codigo: '' });
+            if (!(SUBTIPOS_PISTA[tipo] || []).length && tipo !== 'rival' && !subtipo) subtipo = '';
+            const equipo = esDosEquipos() && !sinJugador ? document.getElementById('edit-equipo').value : (accion.equipo || 'local');
+            const zona_origen = Number(document.getElementById('edit-zona-origen')?.value) || 0;
+            const zona_destino = Number(document.getElementById('edit-zona-destino')?.value) || 0;
+            const subzona_destino = zona_destino ? (document.getElementById('edit-subzona-destino')?.value || '') : '';
+            cambios = { ...cambios, tipo_accion: tipo, resultado, subtipo, dorsal, equipo, zona_origen, zona_destino, subzona_destino };
+            if (accion.codigo) cambios.codigo = codigoDeAccion({ ...accion, ...cambios, codigo: '' }, opcionesCodigosActuales());
             if (ganadorDeAccion(accion) !== ganadorDeAccion({ ...accion, ...cambios })) {
                 showToast('⚠️ Con este cambio el punto lo gana otro equipo: el marcador no se recalcula solo, corrígelo con clic en el marcador si hace falta', 'warning');
             }
@@ -3981,7 +4197,7 @@ function setupModalsEvents() {
         const grupo = document.getElementById('ajustes-grupo-rival');
         if (grupo) grupo.style.display = e.target.value === 'complejo' ? 'block' : 'none';
         const rot = document.getElementById('ajustes-llevar-rotaciones');
-        if (rot && e.target.value === 'complejo') rot.checked = true;
+        if (rot && (e.target.value === 'complejo' || e.target.value === 'avanzado')) rot.checked = true;
     });
 
     const groupYoutube = document.getElementById('ajustes-group-youtube');
@@ -4010,8 +4226,8 @@ function setupModalsEvents() {
     document.getElementById('btn-save-ajustes')?.addEventListener('click', async () => {
         const torneo = document.getElementById('ajustes-torneo')?.value || '';
         const fase = document.getElementById('ajustes-fase')?.value || '';
-        const modo_scouting = document.getElementById('ajustes-modo-scouting')?.value === 'complejo' ? 'complejo' : 'simple';
-        // el modo complejo necesita las rotaciones para saber quién es quién
+        const valModo = document.getElementById('ajustes-modo-scouting')?.value;
+        const modo_scouting = ['avanzado', 'complejo'].includes(valModo) ? valModo : 'simple';
         const llevar_rotaciones = modo_scouting === 'complejo' || document.getElementById('ajustes-llevar-rotaciones')?.checked ? 1 : 0;
         const rivalEquipoId = parseInt(document.getElementById('ajustes-rival-equipo')?.value, 10);
         const extraRival = {};

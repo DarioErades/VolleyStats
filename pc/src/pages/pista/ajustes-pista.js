@@ -3,7 +3,8 @@ import { showToast } from '../../utils/helpers.js';
 import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme, ACCENT_PRESETS } from '../../utils/theme.js';
 import { renderKeybindings, bindKeybindings } from '../../utils/settings-ui.js';
 import { SUBTIPOS_PISTA, TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
-import { LETRA_TIPO, TIPO_LETRA } from '../../utils/codigos-pista.js';
+import { LETRA_TIPO, TIPO_LETRA, LETRA_TIPO_DV, TIPO_LETRA_DV, TEMPOS_DV } from '../../utils/codigos-pista.js';
+import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { tarjetaNube, montarNube } from './nube-panel.js';
 
 // The requested imports ask for setPrefs, applyTheme, applyDensity, applyAccentColor,
@@ -100,15 +101,51 @@ function renderPage(container) {
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+                    <h3 class="settings-section-title" style="margin:0;">⌨️ Sistema de códigos</h3>
+                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">📖 Guía completa y cursos DataVolley</button>
+                </div>
+                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:${prefs.sistemaCodigos === 'datavolley' ? '14px' : '0'};">
+                    <div>
+                        <div class="setting-label" style="font-weight:500; margin-bottom:4px;">Sintaxis de análisis por códigos</div>
+                        <div class="setting-hint" style="font-size:13px; color:var(--text-secondary);">
+                            ${prefs.sistemaCodigos === 'datavolley'
+                                ? 'DataVolley 4 activo: <code>a</code> equipo rival, <code>*</code> local, <code>E</code> colocación, compound codes con <code>.</code> (ej. <code>a4SQ1.8#6B</code>), combinaciones <code>V5/X1/CF…</code>, llamadas <code>K1/K2/K7</code>, zonas <code>1-9</code> y subzonas <code>A-D</code>.'
+                                : 'VolleyStats activo: <code>*</code> equipo rival, <code>C</code> colocación y subtipos propios de 1 letra (ej. <code>24Sj1.*21R#5B</code>), compatible también con zonas <code>1-9</code> y subzonas <code>A-D</code>.'}
+                        </div>
+                    </div>
+                    <div class="theme-toggle-group" style="display:flex; gap:8px; flex-shrink:0;">
+                        <button type="button" class="btn codigos-opt ${prefs.sistemaCodigos !== 'datavolley' ? 'btn-primary' : 'btn-secondary'}" data-codigos="volleystats">🏐 VolleyStats</button>
+                        <button type="button" class="btn codigos-opt ${prefs.sistemaCodigos === 'datavolley' ? 'btn-primary' : 'btn-secondary'}" data-codigos="datavolley">📊 DataVolley</button>
+                    </div>
+                </div>
+                ${prefs.sistemaCodigos === 'datavolley' ? `
+                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding-top:12px; border-top:1px solid var(--border);">
+                    <div>
+                        <div class="setting-label" style="font-weight:500; margin-bottom:4px;">Direcciones de ataque en DataVolley</div>
+                        <div class="setting-hint" style="font-size:13px; color:var(--text-secondary);">Zonas (1-9 y subzonas A-D, ej. <code>4V5#5A</code>) o Conos direccionales DataVolley (1-8, ej. <code>4V5#5</code>).</div>
+                    </div>
+                    <select id="dv-direccion-ataque" class="form-input" style="width:210px">
+                        <option value="zonas" ${prefs.direccionAtaqueDV !== 'conos' ? 'selected' : ''}>Zonas y subzonas (1-9 / A-D)</option>
+                        <option value="conos" ${prefs.direccionAtaqueDV === 'conos' ? 'selected' : ''}>Conos DataVolley (1-8)</option>
+                    </select>
+                </div>` : ''}
+            </div>
+
+            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
                 <h3 class="settings-section-title">🏐 Selección de jugador</h3>
                 <div class="setting-row"><div><div class="setting-label">Teclas numéricas</div><div class="setting-hint">Dorsales: escribes el dorsal. Posiciones (según el colocador, que debe ser único en pista; tras él van receptor, central, opuesto, receptor y central en orden de posición): 1 colocador/opuesto zaguero, 2 colocador/opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero, 7 líbero</div></div>
                     <select id="player-select-mode" class="form-input" style="width:140px"><option value="dorsales" ${prefs.playerSelectMode !== 'posiciones' ? 'selected' : ''}>Dorsales</option><option value="posiciones" ${prefs.playerSelectMode === 'posiciones' ? 'selected' : ''}>Posiciones</option></select></div>
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🎯 Subtipo por defecto</h3>
-                <p class="setting-hint" style="margin-bottom:12px;">Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.</p>
-                ${Object.values(LETRA_TIPO).filter(tipo => SUBTIPOS_PISTA[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA[tipo]})</div></div><select class="form-input sub-defecto" data-tipo="${tipo}" style="width:180px"><option value="">Ninguno</option>${SUBTIPOS_PISTA[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefecto?.[tipo] === sub.key ? 'selected' : ''}>${sub.label} (${sub.key})</option>`).join('')}</select></div>`).join('')}
+                <h3 class="settings-section-title">🎯 ${prefs.sistemaCodigos === 'datavolley' ? 'Tempo por defecto (DataVolley)' : 'Subtipo por defecto'}</h3>
+                <p class="setting-hint" style="margin-bottom:12px;">${prefs.sistemaCodigos === 'datavolley'
+                    ? 'Se usa en DataVolley cuando no indicas tempo ni combinación (p. ej. con Saque en M, «12S15» cuenta como «12SM15»).'
+                    : 'Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.'}</p>
+                ${prefs.sistemaCodigos === 'datavolley'
+                    ? Object.values(LETRA_TIPO_DV).filter(tipo => TEMPOS_DV[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA_DV[tipo]})</div></div><select class="form-input sub-defecto-dv" data-tipo="${tipo}" style="width:210px"><option value="">Ninguno</option>${TEMPOS_DV[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefectoDV?.[tipo] === sub.key ? 'selected' : ''}>${sub.label}</option>`).join('')}</select></div>`).join('')
+                    : Object.values(LETRA_TIPO).filter(tipo => SUBTIPOS_PISTA[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA[tipo]})</div></div><select class="form-input sub-defecto" data-tipo="${tipo}" style="width:180px"><option value="">Ninguno</option>${SUBTIPOS_PISTA[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefecto?.[tipo] === sub.key ? 'selected' : ''}>${sub.label} (${sub.key})</option>`).join('')}</select></div>`).join('')}
             </div>
 
             ${renderKeybindings('pista')}
@@ -231,12 +268,30 @@ function bindEvents(container) {
         container.querySelectorAll('.accent-swatch').forEach(b => b.classList.remove('active'));
     });
 
+    container.querySelectorAll('.codigos-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setPrefs({ sistemaCodigos: btn.dataset.codigos });
+            renderPage(container);
+            showToast(`Sistema de códigos cambiado a ${btn.dataset.codigos === 'datavolley' ? 'DataVolley 4' : 'VolleyStats'}`, 'success');
+        });
+    });
+    container.querySelector('#dv-direccion-ataque')?.addEventListener('change', e => {
+        setPrefs({ direccionAtaqueDV: e.target.value === 'conos' ? 'conos' : 'zonas' });
+        showToast('Modo de dirección de ataque actualizado', 'success');
+    });
+    container.querySelector('#btn-abrir-guia-codigos')?.addEventListener('click', () => {
+        abrirGuiaCodigos(getPrefs().sistemaCodigos);
+    });
     container.querySelector('#video-seek-seconds')?.addEventListener('change', e => setPrefs({ videoSeekSeconds: Math.max(1, Math.min(60, Number(e.target.value) || 5)) }));
     container.querySelector('#video-default-speed')?.addEventListener('change', e => setPrefs({ videoDefaultSpeed: Number(e.target.value) }));
     container.querySelector('#player-select-mode')?.addEventListener('change', e => { setPrefs({ playerSelectMode: e.target.value }); showToast('Modo de selección actualizado', 'success'); });
     container.querySelectorAll('.sub-defecto').forEach(sel => sel.addEventListener('change', () => {
         setPrefs({ subtiposPorDefecto: { ...(getPrefs().subtiposPorDefecto || {}), [sel.dataset.tipo]: sel.value } });
         showToast('Subtipo por defecto actualizado', 'success');
+    }));
+    container.querySelectorAll('.sub-defecto-dv').forEach(sel => sel.addEventListener('change', () => {
+        setPrefs({ subtiposPorDefectoDV: { ...(getPrefs().subtiposPorDefectoDV || {}), [sel.dataset.tipo]: sel.value } });
+        showToast('Tempo por defecto actualizado', 'success');
     }));
     bindKeybindings(container, 'pista', () => renderPage(container));
     montarNube(container);

@@ -1,6 +1,7 @@
 import { router } from '../../router.js';
 import { showToast, formatDate, escapeHtml } from '../../utils/helpers.js';
 import { analizarEquipo, pct } from '../../utils/estadisticas-equipo-pista.js';
+import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 
 let datos = null;
@@ -185,6 +186,8 @@ function render(container) {
         ${Object.keys(r.tiposAtaque).length ? tarjeta('Tipo de ataque', tabla(['Tipo', 'Ataques', 'Puntos', 'Error', 'Bloqueado', '% punto', 'Eficiencia'],
             Object.entries(r.tiposAtaque).sort((a, b) => b[1].total - a[1].total).map(([n, c]) => [escapeHtml(n), c.total, c.puntos, c.err, c.bloq, f0(pct(c.puntos, c.total)), f0(pct(c.puntos - c.err - c.bloq, c.total))]))) : ''}
 
+        ${tarjeta('🗺️ Mapas de zonas y direcciones (DataVolley)', '<div id="panel-mapas-zonas-equipo"></div>', 'Mapas acumulados de trayectorias y calor por zonas (1-9) y subzonas (A-D) en los partidos seleccionados.')}
+
         ${tarjeta('⏱️ Situaciones', `
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
                 ${kpi('Puntos finales (20+)', f0(pct(r.clutch.ganados, r.clutch.total)), `${r.clutch.ganados}/${r.clutch.total} · SO ${f0(pct(r.clutch.so.ganados, r.clutch.so.total))} · BP ${f0(pct(r.clutch.bp.ganados, r.clutch.bp.total))}`)}
@@ -205,6 +208,10 @@ function render(container) {
     </div>`;
 
     bind(container);
+    const contenedorZonas = container.querySelector('#panel-mapas-zonas-equipo');
+    if (contenedorZonas && incluidos.length) {
+        montarPanelMapasZonas(contenedorZonas, incluidos.flatMap(p => p.acciones || []), datos.jugadores, { idSufijo: 'eq' });
+    }
 }
 
 // El PDF se pinta en una ventana aparte sin los estilos de la app: se pasan los colores oscuros a claros.
