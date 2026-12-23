@@ -28,8 +28,8 @@ const WIZARD_PLAYA = [
 const COMMON_PISTA = [
     ['open-settings', 'Abrir ajustes', 'F10'],
     ['whistle-previous', 'Silbato anterior', 'MouseBack'], ['whistle-next', 'Siguiente silbato', 'MouseForward'],
-    ['result-point', 'Resultado: punto (#)', 'Enter'], ['result-error', 'Resultado: error (=)', '='], ['result-error-alt', 'Resultado: error (alternativo)', 'Backspace'],
-    ['result-blocked', 'Resultado: barra (/)', '/'], ['result-blocked-alt', 'Resultado: barra / (alternativo)', '8'],
+    ['result-point', 'Resultado: punto (#)', 'Enter'], ['result-error', 'Resultado: error (=)', '='],
+    ['result-blocked', 'Resultado: barra (/)', '/'],
     ['result-positive', 'Resultado: positiva (+)', '+'], ['result-negative', 'Resultado: exclamativa (!)', '!'], ['result-poor', 'Resultado: negativa (-)', '-'], ['undo', 'Deshacer última acción', 'z'],
     ['video-play', 'Vídeo: reproducir / pausar', ' '], ['video-forward', 'Vídeo: avanzar', 'ArrowRight'],
     ['video-backward', 'Vídeo: retroceder', 'ArrowLeft'], ['timeout', 'Registrar tiempo muerto', 't'],
@@ -123,18 +123,19 @@ export function resetKeybindings(mode) {
 }
 
 export function actionForKey(mode, key) {
+    if (!key) return null;
     const bindings = getKeybindings(mode);
-    const found = Object.entries(bindings).find(([, value]) => value === key);
+    const found = Object.entries(bindings).find(([, value]) => value && value === key);
     if (!found) return null;
     const [id] = found;
     if (id.startsWith('action-')) return { action: 'selectAction', value: id.slice(7) };
     const map = {
         'player-1': { action: 'selectPlayer', value: 1 }, 'player-2': { action: 'selectPlayer', value: 2 },
         'result-point': { action: 'resultPunto' }, 'result-error': { action: 'resultError' },
-        'result-blocked': { action: 'resultBloqueado' }, 'result-blocked-alt': { action: 'resultBloqueado' },
+        'result-blocked': { action: 'resultBloqueado' },
         'result-positive': { action: 'resultPositiva' },
         'result-negative': { action: 'resultNegativa' }, 'result-poor': { action: 'resultPobre' },
-        'result-error-alt': { action: 'resultError' }, 'undo': { action: 'undo' },
+        'undo': { action: 'undo' },
         'video-play': { action: 'videoPlayPause' }, 'video-forward': { action: 'videoForward' },
         'video-backward': { action: 'videoBackward' }, 'video-frame-forward': { action: 'videoFrameForward' },
         'video-slower': { action: 'videoSlower' }, 'video-faster': { action: 'videoFaster' },
@@ -147,9 +148,10 @@ export function actionForKey(mode, key) {
 }
 
 export function subtypeForKey(mode, type, key) {
+    if (!key) return null;
     const { subtypeRows } = definitions(mode);
     const bindings = getKeybindings(mode);
-    const row = subtypeRows.find(([id]) => id.startsWith(`subtype-${type}-`) && bindings[id] === key);
+    const row = subtypeRows.find(([id]) => id.startsWith(`subtype-${type}-`) && bindings[id] && bindings[id] === key);
     if (!row) return null;
     const index = Number(row[0].split('-').pop());
     const source = mode === 'pista' ? SUBTIPOS_PISTA : SUBTIPOS;
