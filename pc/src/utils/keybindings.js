@@ -28,20 +28,27 @@ const WIZARD_PLAYA = [
 const COMMON_PISTA = [
     ['open-settings', 'Abrir ajustes', 'F10'],
     ['whistle-previous', 'Silbato anterior', 'MouseBack'], ['whistle-next', 'Siguiente silbato', 'MouseForward'],
-    ['result-point', 'Resultado: punto', 'Enter'], ['result-error', 'Resultado: error', '='], ['result-error-alt', 'Resultado: error (alternativo)', 'Backspace'],
-    ['result-blocked', 'Resultado: bloqueado', '/'], ['result-blocked-alt', 'Resultado: bloqueado (alternativo)', '8'],
-    ['result-positive', 'Resultado: positiva', '+'], ['result-negative', 'Resultado: negativa', '!'], ['result-poor', 'Resultado: pobre', '-'], ['undo', 'Deshacer última acción', 'z'],
+    ['result-point', 'Resultado: punto (#)', 'Enter'], ['result-error', 'Resultado: error (=)', '='], ['result-error-alt', 'Resultado: error (alternativo)', 'Backspace'],
+    ['result-blocked', 'Resultado: barra (/)', '/'], ['result-blocked-alt', 'Resultado: barra / (alternativo)', '8'],
+    ['result-positive', 'Resultado: positiva (+)', '+'], ['result-negative', 'Resultado: exclamativa (!)', '!'], ['result-poor', 'Resultado: negativa (-)', '-'], ['undo', 'Deshacer última acción', 'z'],
     ['video-play', 'Vídeo: reproducir / pausar', ' '], ['video-forward', 'Vídeo: avanzar', 'ArrowRight'],
     ['video-backward', 'Vídeo: retroceder', 'ArrowLeft'], ['timeout', 'Registrar tiempo muerto', 't'],
     ['video-speed-3x', 'Vídeo: 3× mientras se mantiene', 'p']
 ];
 
 // Solo en el modo complejo: Shift solo (sin otra tecla) escribe el resultado #.
+// Las flechas ← y → quedan libres para mover el cursor dentro del código.
 const COMPLEJO_PISTA = [
     ['complex-perfect', 'Resultado # (doble positiva / punto)', 'Shift'],
+    ['complex-positive', 'Resultado + (positiva)', '+'],
+    ['complex-exclamative', 'Resultado ! (exclamativa)', '!'],
+    ['complex-negative', 'Resultado - (negativa)', '-'],
+    ['complex-slash', 'Resultado / (barra / vendida)', '/'],
     ['complex-error', 'Resultado = (error)', "'"],
-    ['complex-rival', 'Cambiar el código en curso al otro equipo (*)', 'º'],
-    ['complex-video-play', 'Vídeo: reproducir / pausar', 'Tab']
+    ['complex-rival', 'Cambiar el código en curso al otro equipo (* / a)', 'º'],
+    ['complex-video-play', 'Vídeo: reproducir / pausar', 'Tab'],
+    ['complex-video-backward', 'Vídeo: retroceder (modo códigos)', 'ArrowDown'],
+    ['complex-video-forward', 'Vídeo: avanzar (modo códigos)', 'ArrowUp']
 ];
 
 function definitions(mode) {
