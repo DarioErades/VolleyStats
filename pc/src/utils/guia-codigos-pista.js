@@ -1,10 +1,11 @@
 // Guía interactiva de códigos (DataVolley 4 y VolleyStats), mapa de zonas/subzonas/conos,
 // probador de códigos en tiempo real y referencias de cursos oficiales.
 import {
-  COMBINACIONES_ATAQUE_DV, LLAMADAS_COLOCADOR_DV, analizarPunto, etiquetaZona
+  obtenerCombinacionesDV, obtenerLlamadasDV, analizarPunto, etiquetaZona
 } from './codigos-pista.js';
 import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA } from './constants-pista.js';
 import { escapeHtml } from './helpers.js';
+import { getPrefs } from './theme.js';
 
 function svgDiagramaZonasGuia() {
   const zonas = [
@@ -75,56 +76,61 @@ function renderPestanaDV() {
       <div style="padding:12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
         <strong>3. Símbolos de evaluación DataVolley 4 (válidos en todos los fundamentos)</strong>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px;margin-top:8px">
-          <div><code style="color:#10b981;font-weight:800">#</code> <strong>Perfecto / Punto:</strong> Ace, ataque punto, bloqueo punto, recepción/defensa perfecta</div>
-          <div><code style="color:#3b82f6;font-weight:800">+</code> <strong>Positivo:</strong> Saque que fuerza bola alta, recepción buena, ataque peligroso, soft-block</div>
-          <div><code style="color:#06b6d4;font-weight:800">!</code> <strong>Neutro / Medio:</strong> Recepción a 3 m, bloqueo reciclado, ataque tocado y jugado</div>
-          <div><code style="color:#f59e0b;font-weight:800">/</code> <strong>Vendida / Bloqueado / Falta red:</strong> <code>S/</code> y <code>R/</code> overpass; <code>A/</code> bloqueado; <code>B/</code> red</div>
-          <div><code style="color:#a78bfa;font-weight:800">-</code> <strong>Negativo:</strong> Saque fácil (rec. rival #/+), recepción solo bola alta, ataque defendido fácil</div>
+          <div><code style="color:#10b981;font-weight:800">#</code> <strong>Doble positiva / Punto:</strong> Ace, ataque punto, bloqueo punto, recepción/defensa perfecta</div>
+          <div><code style="color:#3b82f6;font-weight:800">+</code> <strong>Positiva:</strong> Saque que fuerza bola alta, recepción buena, ataque peligroso, soft-block</div>
+          <div><code style="color:#06b6d4;font-weight:800">!</code> <strong>Exclamativa:</strong> Recepción a 3 m (sin primer tiempo o limitada), bloqueo reciclado, ataque tocado</div>
+          <div><code style="color:#a78bfa;font-weight:800">-</code> <strong>Negativa:</strong> Saque fácil (rec. rival #/+), recepción mala (solo bola alta), ataque defendido fácil</div>
+          <div><code style="color:#f59e0b;font-weight:800">/</code> <strong>Barra (/):</strong> Depende del fundamento: <code>S/</code> y <code>R/</code> vendida/overpass; <code>A/</code> bloqueado; <code>B/</code> falta de red</div>
           <div><code style="color:#ef4444;font-weight:800">=</code> <strong>Error directo:</strong> Fallo que cierra el punto para el rival (red, fuera, block-out <code>B=</code>)</div>
         </div>
       </div>
 
       <div style="padding:12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
-        <strong>4. Tempos y tipo de golpeo</strong><br>
+        <strong>4. Tempos, colocación con llamada y tipo de golpeo</strong><br>
         <span><strong>Saque / Recepción:</strong> <code>Q</code> Potente salto · <code>M</code> Flotante salto · <code>H</code> Flotante pie · <code>T</code> Topspin · <code>O</code> Otro</span><br>
         <span><strong>Juego / Ataque:</strong> <code>H</code> Alta · <code>M</code> Media · <code>Q</code> 1er tiempo · <code>T</code> Rápida/Shoot · <code>U</code> Súper · <code>N</code> Fast/Slide · <code>O</code> 2º toque/Otro</span><br>
+        <span><strong>Colocación + zona + llamada + destino:</strong> <code>a18eh3bk1f</code> (colocador #18, alta, desde Z3B, llamada K1, destino Front) o sin colocador <code>3BK1F</code> (asigna el colocador automático).</span><br>
         <span><strong>Golpeo final en ataque (opcional al final):</strong> <code>H</code> Fuerte · <code>P</code> Colocado/Suave · <code>T</code> Finta/Tip (ej. <code>4V5#5AT</code>)</span>
       </div>
 
       <div style="padding:12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
         <strong>5. Ejemplos reales de rallies completos en DataVolley 4</strong>
         <ul style="margin:6px 0 0 18px;padding:0">
-          <li><code>a4SQ1.8#6B 3EK1 10V5#5A</code> → Saque en salto de rival #4 desde Z1 a Z6B (se deduce <code>S-</code>), recepción perfecta de #8, llamada K1 de #3 y punto de ataque alto Z4 de #10 a Z5A.</li>
+          <li><code>77sq16a.12# a18eh3bk1f a23V54a7d.4D=</code> → Saque en salto #77 de Z1 a Z6A, rec. #12 perfecta, colocador rival #18 desde Z3B con llamada K1 a Front, ataque V5 de #23 desde Z4A a Z7D, error defensa #4.</li>
+          <li><code>2S16A.6# 3BK1F a5V54A7D.9D=</code> → Mismo formato sin escribir el dorsal del colocador: <code>3BK1F</code> asigna automáticamente al colocador del equipo que recibe.</li>
           <li><code>12SM15.8- a4V6/.15B#</code> → Saque flotante salto de #12 de Z1 a Z5 (se deduce <code>S+</code>), mala recepción rival #8, ataque alto Z2 de rival #4 bloqueado (<code>A/</code>) por nuestro #15 (<code>B#</code>).</li>
-          <li><code>12S/.8 7PR#</code> → Saque de #12 que fuerza recepción vendida (<code>/</code>) de rival #8 y remate directo en la red (<code>PR#</code>) de #7.</li>
         </ul>
       </div>
     </div>`;
 }
 
 function renderPestanaCombinaciones() {
-  const filasComb = Object.values(COMBINACIONES_ATAQUE_DV).map((c) => `
+  const prefs = getPrefs();
+  const combinaciones = obtenerCombinacionesDV(prefs.combinacionesAtaqueDV);
+  const llamadas = obtenerLlamadasDV(prefs.llamadasColocadorDV);
+  const filasComb = Object.values(combinaciones).map((c) => `
     <tr style="border-bottom:1px solid rgba(148,163,184,0.14)">
-      <td style="padding:5px 8px"><code><strong>${c.codigo}</strong></code></td>
+      <td style="padding:5px 8px"><code><strong>${escapeHtml(c.codigo)}</strong></code></td>
       <td style="padding:5px 8px;text-align:left">${escapeHtml(c.label)}</td>
-      <td style="padding:5px 8px"><code>${c.tempo}</code></td>
-      <td style="padding:5px 8px">Z${c.origen}${c.zaguero ? ' (Zag.)' : ''}</td>
-      <td style="padding:5px 8px"><code>4${c.codigo}#5A</code></td>
+      <td style="padding:5px 8px">${escapeHtml(c.grupo || 'Otros')}</td>
+      <td style="padding:5px 8px"><code>${escapeHtml(c.tempo)}</code></td>
+      <td style="padding:5px 8px">${c.origen ? `Z${c.origen}${c.subzonaOrigen || ''}` : '—'}${c.zaguero ? ' (Zag.)' : ''}</td>
+      <td style="padding:5px 8px"><code>4${escapeHtml(c.codigo)}#5A</code></td>
     </tr>`).join('');
 
-  const filasCalls = Object.entries(LLAMADAS_COLOCADOR_DV).map(([k, desc]) => `
+  const filasCalls = Object.entries(llamadas).map(([k, desc]) => `
     <tr style="border-bottom:1px solid rgba(148,163,184,0.14)">
-      <td style="padding:5px 8px"><code><strong>${k}</strong></code></td>
+      <td style="padding:5px 8px"><code><strong>${escapeHtml(k)}</strong></code></td>
       <td style="padding:5px 8px;text-align:left">${escapeHtml(desc)}</td>
-      <td style="padding:5px 8px"><code>${k}</code> o <code>3E${k}+</code></td>
+      <td style="padding:5px 8px"><code>3B${escapeHtml(k)}F</code> o <code>18EH3B${escapeHtml(k)}F</code></td>
     </tr>`).join('');
 
   return `
     <div style="display:grid;gap:16px;font-size:12.5px">
-      <p style="margin:0;color:var(--text-secondary)">Al escribir una combinación detrás del dorsal (p. ej. <code>10V5#6B</code>), DataVolley asigna automáticamente la acción <strong>Ataque (A)</strong>, el <strong>tempo</strong> y la <strong>zona de origen</strong>, por lo que un solo dígito detrás indica directamente la <strong>zona de destino</strong>.</p>
+      <p style="margin:0;color:var(--text-secondary)">Al escribir una combinación detrás del dorsal (p. ej. <code>10V5#6B</code> o <code>a23V54a7d</code>), DataVolley asigna automáticamente la acción <strong>Ataque (A)</strong>, el <strong>tempo</strong> y la <strong>zona de origen</strong>. Puedes personalizar estas tablas en <strong>Ajustes → Llamadas del colocador y Combinaciones</strong>.</p>
       <div style="overflow-x:auto;max-height:280px">
         <table class="data-table" style="width:100%;text-align:center;border-collapse:collapse">
-          <thead><tr style="background:rgba(255,255,255,0.05)"><th>Código</th><th style="text-align:left">Ataque</th><th>Tempo</th><th>Origen auto.</th><th>Ejemplo</th></tr></thead>
+          <thead><tr style="background:rgba(255,255,255,0.05)"><th>Código</th><th style="text-align:left">Ataque</th><th>Grupo</th><th>Tempo</th><th>Origen auto.</th><th>Ejemplo</th></tr></thead>
           <tbody>${filasComb}</tbody>
         </table>
       </div>
@@ -208,7 +214,8 @@ function renderPestanaProbador(sistemaInicial) {
             <option value="complejo">Modo: Complejo (2 equipos)</option>
             <option value="avanzado">Modo: Avanzado (1 equipo)</option>
           </select>
-          <button type="button" class="btn btn-sm btn-secondary guia-ejemplo" data-sis="datavolley" data-cod="a4SQ1.8#6B 3EK1 10V5#5AT">Ej. K1 DV4</button>
+          <button type="button" class="btn btn-sm btn-secondary guia-ejemplo" data-sis="datavolley" data-cod="77sq16a.12# a18eh3bk1f a23V54a7d.4D=">Ej. Completo DV4</button>
+          <button type="button" class="btn btn-sm btn-secondary guia-ejemplo" data-sis="datavolley" data-cod="2S16A.6# 3BK1F a5V54A7D.9D=">Ej. Sin colocador DV4</button>
           <button type="button" class="btn btn-sm btn-secondary guia-ejemplo" data-sis="datavolley" data-cod="12SM15.8- a4V6/.15B#">Ej. Bloqueo DV4</button>
           <button type="button" class="btn btn-sm btn-secondary guia-ejemplo" data-sis="volleystats" data-cod="24Sj1.*21R#5B *9Ad#46A">Ej. Zonas VS</button>
         </div>
@@ -239,7 +246,12 @@ export function abrirGuiaCodigos(sistemaInicial = 'datavolley') {
     if (!inp || !out) return;
     const sistema = overlay.querySelector('#guia-test-sistema')?.value || 'datavolley';
     const modo = overlay.querySelector('#guia-test-modo')?.value || 'complejo';
-    const p = analizarPunto(inp.value, {}, { sistema, modo, colocadores: { local: 3, rival: 9 } });
+    const prefs = getPrefs();
+    const p = analizarPunto(inp.value, {}, {
+      sistema, modo, colocadores: { local: 3, rival: 18 },
+      llamadasColocador: prefs.llamadasColocadorDV || null,
+      combinacionesAtaque: prefs.combinacionesAtaqueDV || null
+    });
     if (!p.codigos.length) {
       out.innerHTML = '<span style="color:var(--text-muted)">Escribe un código arriba para ver cómo se interpreta…</span>';
       return;
