@@ -56,7 +56,6 @@ export function registerDashboardPista() {
         moverPartido: (id, carpetaId) => window.apiPista.movePartidoPistaToCarpeta(id, carpetaId),
         actualizarPartido: (id, datos) => window.apiPista.updatePartidoPista(id, datos),
         eliminarPartido: (id) => window.apiPista.deletePartidoPista(id),
-        exportarCSV: (id) => window.apiPista.exportAccionesPistaCSV(id),
         exportarPartido: (id) => window.apiPista.exportPartidoPista(id, leerEstadoScoutingPista(id)),
         titulo: (p) => `${escapeHtml(p.equipo_nombre)} <span class="vs">vs</span> ${escapeHtml(p.rival_nombre)}`,
         textoBusqueda: (p) => `${p.equipo_nombre} ${p.rival_nombre} ${p.torneo || ''} ${p.fase || ''}`,

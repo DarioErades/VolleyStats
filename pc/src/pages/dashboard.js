@@ -52,7 +52,6 @@ export function registerDashboard() {
         moverPartido: (id, carpetaId) => window.api.movePartidoToCarpeta(id, carpetaId),
         actualizarPartido: (id, datos) => window.api.updatePartido(id, datos),
         eliminarPartido: (id) => window.api.deletePartido(id),
-        exportarCSV: (id) => window.api.exportAccionesCSV(id),
         exportarPartido: (id) => window.api.exportPartido(id, leerEstadoScoutingPlaya(id)),
         titulo: (p) => `${escapeHtml(p.jugador1_nombre)} <span class="vs">/</span> ${escapeHtml(p.jugador2_nombre)}`,
         textoBusqueda: (p) => `${p.jugador1_nombre} ${p.jugador2_nombre} ${p.torneo || ''} ${p.fase || ''}`,

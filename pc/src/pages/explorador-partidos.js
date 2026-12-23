@@ -108,7 +108,6 @@ export function crearExplorador(config) {
                     <button class="btn btn-sm ${p.finalizado ? 'btn-primary' : 'btn-secondary'}" data-accion="informe" data-id="${p.id}">Informe</button>
                     <button class="boton-icono" data-accion="alternar-finalizado" data-id="${p.id}" title="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}" aria-label="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}">${icono(p.finalizado ? 'abrir' : 'bandera')}</button>
                     ${config.exportarPartido ? `<button class="boton-icono" data-accion="exportar-partido" data-id="${p.id}" title="Exportar partido para continuar en otro PC" aria-label="Exportar partido para continuar en otro PC">${icono('transferir')}</button>` : ''}
-                    <button class="boton-icono" data-accion="csv" data-id="${p.id}" title="Exportar acciones a CSV" aria-label="Exportar acciones a CSV">${icono('exportar')}</button>
                     <button class="boton-icono peligro" data-accion="eliminar-partido" data-id="${p.id}" title="Eliminar partido" aria-label="Eliminar partido">${icono('eliminar')}</button>
                 </div>
             </article>`;
@@ -200,13 +199,6 @@ export function crearExplorador(config) {
             await recargar();
             pintarCuerpo();
             showToast(finalizado ? 'Partido marcado como finalizado' : 'Partido reabierto', 'success');
-        },
-        csv: async (id) => {
-            try {
-                if (await config.exportarCSV(id)) showToast('Acciones exportadas a CSV', 'success');
-            } catch (err) {
-                showToast(err.message || 'Error al exportar CSV', 'error');
-            }
         },
         'exportar-partido': async (id) => {
             try {
