@@ -3997,8 +3997,29 @@ function setupKeyboardShortcuts(container) {
         updateUI();
     };
 
+    const coincideTecla = (id, key) => {
+        const k = keyFor('pista', id);
+        return Boolean(k && (k === key || (k.length === 1 && key.length === 1 && k.toLowerCase() === key.toLowerCase())));
+    };
+
+    const manejarAtajoVideo = (e) => {
+        if (coincideTecla('video-speed-3x', e.key)) {
+            e.preventDefault();
+            return true;
+        }
+        const complejo = esModoComplejo();
+        const play = coincideTecla('video-play', e.key) || (complejo && coincideTecla('complex-video-play', e.key));
+        const forward = coincideTecla('video-forward', e.key) || (complejo && coincideTecla('complex-video-forward', e.key));
+        const backward = coincideTecla('video-backward', e.key) || (complejo && coincideTecla('complex-video-backward', e.key));
+        if (!play && !forward && !backward) return false;
+        e.preventDefault();
+        if (play) toggleVideoPlayPause();
+        else if (forward) seekVideo(getPrefs().videoSeekSeconds || 5);
+        else seekVideo(-(getPrefs().videoSeekSeconds || 5));
+        return true;
+    };
+
     keyHandler = async (e) => {
-        if (scoutingState.wizardModalAbierto) return;
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
 
         const key = e.key;
@@ -4006,6 +4027,11 @@ function setupKeyboardShortcuts(container) {
         if (document.fullscreenElement && (key === ',' || key === '.')) {
             e.preventDefault();
             pasarFotograma(key === '.' ? 1 : -1);
+            return;
+        }
+
+        if (scoutingState.wizardModalAbierto) {
+            if (e.target.tagName !== 'SELECT') manejarAtajoVideo(e);
             return;
         }
 
@@ -4025,14 +4051,7 @@ function setupKeyboardShortcuts(container) {
             return;
         }
 
-        // Reproductor de video
-        if (shortcut?.action === 'videoPlayPause' || shortcut?.action === 'videoBackward' || shortcut?.action === 'videoForward') {
-            e.preventDefault();
-            if (shortcut.action === 'videoPlayPause') toggleVideoPlayPause();
-            else if (shortcut.action === 'videoBackward') seekVideo(-(getPrefs().videoSeekSeconds || 5));
-            else if (shortcut.action === 'videoForward') seekVideo(getPrefs().videoSeekSeconds || 5);
-            return;
-        }
+        if (manejarAtajoVideo(e)) return;
 
         if (isRotationPending()) {
             if (shortcut?.action === 'undo') {
@@ -4129,7 +4148,7 @@ function setupKeyboardShortcuts(container) {
 
     speedHoldHandler = {
         down: (e) => {
-            if (e.key !== keyFor('pista', 'video-speed-3x')) return;
+            if (!coincideTecla('video-speed-3x', e.key)) return;
             if (e.repeat) return;
             const enCajaCodigos = e.target.id === 'codigos-input';
             if (enCajaCodigos && getPrefs().sistemaCodigos === 'datavolley') {
@@ -4138,7 +4157,7 @@ function setupKeyboardShortcuts(container) {
             }
             if (!enCajaCodigos && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
             if (router.getCurrentPage() !== 'scouting-pista') return;
-            if (!enCajaCodigos && scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion]) {
+            if (!enCajaCodigos && !isRotationPending() && !scoutingState.wizardModalAbierto && scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion]) {
                 if (subtypeForKey('pista', scoutingState.tipoAccion, e.key)) return;
             }
             const video = document.getElementById('local-video');
@@ -4150,13 +4169,13 @@ function setupKeyboardShortcuts(container) {
             }
             const iframe = document.getElementById('yt-iframe-player');
             if (iframe) {
-                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [3] }), '*');
+                setYoutubeSpeed(3);
                 const indicator = document.getElementById('speed-indicator');
                 if (indicator) indicator.textContent = '3x';
             }
         },
         up: (e) => {
-            if (e.key !== keyFor('pista', 'video-speed-3x')) return;
+            if (!coincideTecla('video-speed-3x', e.key)) return;
             if (router.getCurrentPage() !== 'scouting-pista') return;
             const video = document.getElementById('local-video');
             if (video) {
@@ -4167,7 +4186,7 @@ function setupKeyboardShortcuts(container) {
             }
             const iframe = document.getElementById('yt-iframe-player');
             if (iframe) {
-                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [scoutingState.videoSpeed || 1] }), '*');
+                setYoutubeSpeed(scoutingState.videoSpeed || 1);
                 const indicator = document.getElementById('speed-indicator');
                 if (indicator) indicator.textContent = `${scoutingState.videoSpeed || 1}x`;
             }
