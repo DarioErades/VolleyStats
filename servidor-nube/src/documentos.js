@@ -13,7 +13,7 @@ const jsonTexto = (v, def) => {
 
 const CAMPOS_ACCION = ['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival',
   'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp',
-  'zona_origen', 'zona_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'];
+  'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'];
 
 function limpiarAccion(a) {
   const x = {};
@@ -25,6 +25,8 @@ function limpiarAccion(a) {
   x.set_numero = entero(x.set_numero, 1) || 1;
   x.marcador_local = String(x.marcador_local ?? '0');
   x.marcador_rival = String(x.marcador_rival ?? '0');
+  if (x.subzona_destino !== undefined) x.subzona_destino = texto(x.subzona_destino, 4).toUpperCase();
+  if (x.cono_destino !== undefined) x.cono_destino = entero(x.cono_destino, 0);
   return x;
 }
 
@@ -59,7 +61,7 @@ export function partidoDesdeEscritorio(entrada) {
       rotaciones_iniciales: jsonTexto(p.rotaciones_iniciales, '{}'),
       calidad_ignorados: jsonTexto(p.calidad_ignorados, '[]'),
       tiempo_jugado: jsonTexto(p.tiempo_jugado, null),
-      modo_scouting: p.modo_scouting === 'complejo' ? 'complejo' : 'simple',
+      modo_scouting: ['complejo', 'avanzado'].includes(p.modo_scouting) ? p.modo_scouting : 'simple',
       rival_roster: jsonTexto(p.rival_roster, '[]'),
       rotaciones_rival: jsonTexto(p.rotaciones_rival, '{}'),
       origen_uid: texto(p.origen_uid, 80) || null

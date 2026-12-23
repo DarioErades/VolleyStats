@@ -33,6 +33,9 @@ const DEFAULT_PREFS = {
     videoDefaultSpeed: 1,
     keybindings: {},
     playerSelectMode: 'dorsales', // 'dorsales' | 'posiciones' (solo pista)
+    sistemaCodigos: 'volleystats', // 'volleystats' | 'datavolley' (solo pista)
+    direccionAtaqueDV: 'zonas', // 'zonas' | 'conos' (solo pista en modo DataVolley)
+    subtiposPorDefectoDV: {},
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

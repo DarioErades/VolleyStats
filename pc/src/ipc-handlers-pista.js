@@ -290,13 +290,13 @@ ipcMain.handle('pista:acciones:getByPartido', (_event, partidoId) => {
 // Inserta una acción calculando su número de punto y quién sacaba al empezarlo (si no vienen dados).
 function insertarAccionPista(db, data) {
   const stmt = db.prepare(`
-    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival, equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp, zona_origen, zona_destino, es_favorito, equipo, codigo, rotacion_rival)
-    VALUES (@partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival, @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp, @zona_origen, @zona_destino, @es_favorito, @equipo, @codigo, @rotacion_rival)
+    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival, equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp, zona_origen, zona_destino, subzona_destino, cono_destino, es_favorito, equipo, codigo, rotacion_rival)
+    VALUES (@partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival, @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp, @zona_origen, @zona_destino, @subzona_destino, @cono_destino, @es_favorito, @equipo, @codigo, @rotacion_rival)
   `);
   const base = {
     marcador_pre_local: data.marcador_local ?? '0', marcador_pre_rival: data.marcador_rival ?? '0',
     equipo_al_saque: data.equipo_al_saque || 'local', scouting_version: 2,
-    subtipo: '', video_timestamp: 0, zona_origen: 0, zona_destino: 0, rotacion: 1,
+    subtipo: '', video_timestamp: 0, zona_origen: 0, zona_destino: 0, subzona_destino: '', cono_destino: 0, rotacion: 1,
     equipo: 'local', codigo: '', rotacion_rival: null,
     ...data
   };
@@ -346,7 +346,7 @@ ipcMain.handle('pista:acciones:deleteBatch', (_event, ids) => {
 
 ipcMain.handle('pista:acciones:update', (_event, id, data) => {
   const db = getDBPista();
-  const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
+  const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
   const safeData = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
@@ -1160,7 +1160,7 @@ ipcMain.handle('pista:acciones:exportCSV', async (_event, partidoId) => {
   });
   if (canceled || !filePath) return null;
 
-  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'zona_origen', 'zona_destino', 'video_timestamp', 'es_favorito', 'created_at'];
+  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'equipo', 'dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'codigo', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'video_timestamp', 'es_favorito', 'created_at'];
   const escape = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

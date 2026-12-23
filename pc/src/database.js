@@ -481,6 +481,8 @@ export async function initDatabasePista() {
       video_timestamp REAL DEFAULT 0,
       zona_origen INTEGER DEFAULT 0,
       zona_destino INTEGER DEFAULT 0,
+      subzona_destino TEXT DEFAULT '',
+      cono_destino INTEGER DEFAULT 0,
       es_favorito INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (partido_id) REFERENCES partidos_pista(id) ON DELETE CASCADE
@@ -558,6 +560,10 @@ export async function initDatabasePista() {
     { table: 'acciones_pista', column: 'equipo', definition: "TEXT DEFAULT 'local'" },
     { table: 'acciones_pista', column: 'codigo', definition: "TEXT DEFAULT ''" },
     { table: 'acciones_pista', column: 'rotacion_rival', definition: 'INTEGER' }
+  ]);
+  applyMigration(8, [
+    { table: 'acciones_pista', column: 'subzona_destino', definition: "TEXT DEFAULT ''" },
+    { table: 'acciones_pista', column: 'cono_destino', definition: 'INTEGER DEFAULT 0' }
   ]);
 
   return dbPista;

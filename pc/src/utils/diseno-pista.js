@@ -13,8 +13,9 @@ export const MODULOS_PISTA = {
   estadisticas: { titulo: 'Estadísticas en vivo', icono: '📊', alto: 200 },
   // en modo complejo lleva el campo entero: el rival arriba y nuestro equipo abajo
   campo: { titulo: 'Campo y rotaciones', icono: '🏐', alto: 'auto' },
-  registro: { titulo: 'Registro', icono: '✍️', alto: 'auto', obligatorio: ['complejo'] },
-  ayuda: { titulo: 'Ayuda de códigos', icono: '❔', alto: 'auto', modos: ['complejo'] },
+  registro: { titulo: 'Registro', icono: '✍️', alto: 'auto', obligatorio: ['complejo', 'avanzado'] },
+  ayuda: { titulo: 'Ayuda de códigos', icono: '❔', alto: 'auto', modos: ['complejo', 'avanzado'] },
+  mapaZonas: { titulo: 'Mapa de zonas DataVolley', icono: '🗺️', alto: 'auto' },
   puntos: { titulo: 'Puntos del set', icono: '🔢', alto: 'auto' },
   resumenSet: { titulo: 'Resumen del set', icono: '📋', alto: 'auto' },
   rotaciones: { titulo: 'Rendimiento por rotación', icono: '🔄', alto: 'auto' },
@@ -36,7 +37,7 @@ export const modulosDisponibles = (modo) => Object.keys(MODULOS_PISTA).filter((i
 const nuevo = (id) => ({ id, alto: MODULOS_PISTA[id].alto, min: false });
 
 export function disenoPorDefecto(modo) {
-  const izq = modo === 'complejo' ? ['campo', 'registro', 'ayuda'] : ['campo', 'registro'];
+  const izq = (modo === 'complejo' || modo === 'avanzado') ? ['campo', 'registro', 'ayuda'] : ['campo', 'registro'];
   return { anchoIzq: 400, columnas: { izq: izq.map(nuevo), der: ['video', 'historial', 'estadisticas'].map(nuevo) } };
 }
 

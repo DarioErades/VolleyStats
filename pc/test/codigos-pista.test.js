@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista, trocearCodigos, tiempoCodigo, fueraDeCampo } from '../src/utils/codigos-pista.js';
+import {
+  parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista,
+  trocearCodigos, tiempoCodigo, fueraDeCampo, etiquetaZona, formatearCodigoNormalizado
+} from '../src/utils/codigos-pista.js';
 import { vistaLocal, vistaRival, girosRivalEnSet } from '../src/utils/rallies-pista.js';
 
 test('parsea códigos con equipo, subtipo y resultado', () => {
@@ -132,4 +135,80 @@ test('sin subtipo se usa el de por defecto de los ajustes', () => {
   assert.equal(parsearCodigos('24Sr', defecto)[0].subtipo, 'Potente'); // el escrito manda
   assert.equal(parsearCodigos('24S', { saque: 'x' })[0].subtipo, ''); // tecla desconocida: sin subtipo
   assert.equal(parsearCodigos('24S')[0].subtipo, '');
+});
+
+test('DataVolley 4: compound codes saque-recepción, equipos (* y a), zonas y subzonas', () => {
+  const dv = { sistema: 'datavolley' };
+  const p1 = analizarPunto('a4SQ1.8#6', {}, dv);
+  assert.equal(p1.saque, 'rival');
+  assert.deepEqual(
+    p1.codigos.map((c) => [c.equipo, c.dorsal, c.tipo, c.tempo, c.resultado, c.zonaOrigen, c.zonaDestino]),
+    [['rival', 4, 'saque', 'Q', '-', 1, 6], ['local', 8, 'recepcion', 'Q', '#', 1, 6]]
+  );
+
+  const p2 = analizarPunto('12SM15C.8+', {}, dv);
+  assert.equal(p2.saque, 'local');
+  assert.deepEqual(
+    p2.codigos.map((c) => [c.equipo, c.tipo, c.resultado, c.zonaOrigen, c.zonaDestino, c.subzonaDestino]),
+    [['local', 'saque', '-', 1, 5, 'C'], ['rival', 'recepcion', '+', 1, 5, 'C']]
+  );
+
+  const p3 = analizarPunto('*19SM+~78A', {}, dv);
+  assert.deepEqual([p3.codigos[0].equipo, p3.codigos[0].dorsal, p3.codigos[0].zonaOrigen, p3.codigos[0].zonaDestino, p3.codigos[0].subzonaDestino], ['local', 19, 7, 8, 'A']);
+  assert.equal(etiquetaZona(p3.codigos[0]), 'Z7→Z8A');
+});
+
+test('DataVolley 4: combinaciones de ataque, llamadas K, ataque/defensa implícitos y conos', () => {
+  const dv = { sistema: 'datavolley', colocadores: { local: 3 } };
+  const p = analizarPunto('8R#6B K1 4V5#5AT', {}, dv);
+  assert.equal(p.ganador, 'local');
+  assert.deepEqual(
+    p.codigos.map((c) => [c.dorsal, c.tipo, c.combinacion || c.llamada || '', c.zonaOrigen, c.zonaDestino, c.subzonaDestino, c.tipoGolpe || '']),
+    [[8, 'recepcion', '', 0, 6, 'B', ''], [3, 'colocacion', 'K1', 0, 0, '', ''], [4, 'ataque', 'V5', 4, 5, 'A', 'T']]
+  );
+  assert.equal(formatearCodigoNormalizado(p.codigos[2]), '4V5#5AT');
+
+  // Ataque implícito (sin letra A) y compound ataque -> defensa implícita
+  const q = analizarPunto('6S! a8R! a4+46.5- a10X1#', {}, dv);
+  assert.equal(q.ganador, 'rival');
+  assert.deepEqual(q.codigos.map((c) => [c.equipo, c.tipo, c.resultado]), [
+    ['local', 'saque', '!'],
+    ['rival', 'recepcion', '!'],
+    ['rival', 'ataque', '+'],
+    ['local', 'defensa', '-'],
+    ['rival', 'ataque', '#']
+  ]);
+  assert.equal(q.codigos[3].zonaDestino, 6);
+
+  // S/ <-> R/ (overpass) y B/ (invasión de bloqueo)
+  const ov = analizarPunto('12S/.8 3PR#', {}, dv);
+  assert.deepEqual(ov.codigos.map((c) => [c.equipo, c.tipo, c.resultado]), [['local', 'saque', '/'], ['rival', 'recepcion', '/'], ['local', 'ataque', '#']]);
+  const inv = analizarPunto('4V5.12B/', {}, dv);
+  assert.equal(inv.ganador, 'local');
+  assert.equal(inv.codigos[0].resultado, '#');
+
+  // Conos de ataque en DataVolley (1-8)
+  const conConos = analizarPunto('4V5#5', {}, { sistema: 'datavolley', direccionAtaque: 'conos' });
+  assert.deepEqual([conConos.codigos[0].zonaOrigen, conConos.codigos[0].conoDestino, etiquetaZona(conConos.codigos[0])], [4, 5, 'Z4→C5']);
+});
+
+test('DataVolley 4 y VolleyStats: estadoEscritura y modo avanzado (solo un equipo)', () => {
+  const dv = { sistema: 'datavolley' };
+  assert.equal(estadoEscritura('12SM1.', dv).equipo, 'rival');
+  assert.equal(estadoEscritura('12SM1.', dv).accionImplicita, 'recepcion');
+  assert.equal(estadoEscritura('12SM1.8# ', dv).equipo, 'rival');
+  assert.equal(estadoEscritura('12SM1.8#.', dv).equipo, 'local');
+  assert.equal(estadoEscritura('a4SQ1.', dv).equipo, 'local');
+
+  // Modo avanzado (1 equipo): rechaza códigos de jugadores rivales pero acepta punto rival (*p / ap)
+  assert.equal(analizarPunto('10R#6B 4V5#5A', {}, { sistema: 'datavolley', modo: 'avanzado' }).ganador, 'local');
+  assert.equal(analizarPunto('12SM-15 ap', {}, { sistema: 'datavolley', modo: 'avanzado' }).ganador, 'rival');
+  assert.equal(parsearCodigos('a8R#', {}, { sistema: 'datavolley', modo: 'avanzado' })[0].valido, false);
+  assert.equal(parsearCodigos('*21R#', {}, { sistema: 'volleystats', modo: 'avanzado' })[0].valido, false);
+  assert.equal(analizarPunto('24Sj+15 *p', {}, { sistema: 'volleystats', modo: 'avanzado' }).ganador, 'rival');
+
+  // Zonas en VolleyStats
+  const vsZ = analizarPunto('24Sj1.*21R#5B *9Ad#46A');
+  assert.deepEqual([vsZ.codigos[0].zonaOrigen, vsZ.codigos[0].zonaDestino, vsZ.codigos[0].subzonaDestino], [1, 5, 'B']);
+  assert.deepEqual([vsZ.codigos[2].zonaOrigen, vsZ.codigos[2].zonaDestino, vsZ.codigos[2].subzonaDestino], [4, 6, 'A']);
 });

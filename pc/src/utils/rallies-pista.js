@@ -19,7 +19,7 @@ export function ganadorAccion(a) {
   if (!a || SIN_RALLY.includes(a.tipo_accion)) return null;
   if (a.tipo_accion === 'rival') return a.resultado === '=' || a.subtipo === 'Error Rival' ? 'local' : 'rival';
   if (a.tipo_accion === 'error_general') return 'rival';
-  if (a.resultado === '/' && a.tipo_accion === 'ataque') return 'rival';
+  if (a.resultado === '/' && (a.tipo_accion === 'ataque' || a.tipo_accion === 'bloqueo')) return 'rival';
   if (a.resultado === '=') return 'rival';
   if (a.resultado === '#' && ['ataque', 'saque', 'bloqueo'].includes(a.tipo_accion)) return 'local';
   return null;

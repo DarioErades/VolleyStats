@@ -42,7 +42,7 @@ export function cambiarDorsalPartido(doc, tablet, de, en, nombre) {
   (doc.roster || []).forEach((j) => { if (Number(j.dorsal) === de) j.dorsal = en; });
   (doc.acciones || []).filter(esLocal).forEach((a) => {
     if (Number(a.dorsal) === de) a.dorsal = en;
-    if (a.codigo && new RegExp(`^${de}(?=\\D)`).test(a.codigo)) a.codigo = a.codigo.replace(new RegExp(`^${de}`), String(en));
+    if (a.codigo && new RegExp(`^\\*?0?${de}(?=\\D)`).test(a.codigo)) a.codigo = a.codigo.replace(new RegExp(`^(\\*?)0?${de}`), `$1${en}`);
     if (a.subtipo && /Entra #\d+, Sale #\d+/.test(a.subtipo)) a.subtipo = a.subtipo.replace(new RegExp(`#${de}(?!\\d)`, 'g'), `#${en}`);
   });
   const p = doc.partido || {};

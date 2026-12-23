@@ -6,8 +6,11 @@ const ids = (d, col) => d.columnas[col].map((m) => m.id);
 
 test('el diseño por defecto depende del modo', () => {
   assert.deepEqual(ids(disenoPorDefecto('simple'), 'izq'), ['campo', 'registro']);
+  assert.deepEqual(ids(disenoPorDefecto('avanzado'), 'izq'), ['campo', 'registro', 'ayuda']);
   assert.deepEqual(ids(disenoPorDefecto('complejo'), 'izq'), ['campo', 'registro', 'ayuda']);
   assert.ok(!modulosDisponibles('simple').includes('estadisticasRival'));
+  assert.ok(!modulosDisponibles('avanzado').includes('estadisticasRival'));
+  assert.ok(modulosDisponibles('avanzado').includes('mapaZonas'));
   assert.ok(modulosDisponibles('complejo').includes('estadisticasRival'));
 });
 
