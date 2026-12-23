@@ -1049,6 +1049,43 @@ export function rotacionDeColocador(lineup, colocador) {
   return p || null;
 }
 
+export function resolverColocadorEnPista({ lineupActual = {}, roster = [], colocadorActivo = null, rotacionActual = 1 }) {
+  const posDe = (d) => {
+    const p = Object.keys(lineupActual).map(Number).find((pos) => Number(lineupActual[pos]) === Number(d));
+    return p || null;
+  };
+  const dorsales = Object.values(lineupActual).map(Number).filter(Number.isFinite);
+  if (colocadorActivo != null && dorsales.includes(Number(colocadorActivo))) {
+    return { dorsal: Number(colocadorActivo), pos: posDe(colocadorActivo), ambiguo: false };
+  }
+  const colocadores = dorsales.filter((d) => {
+    const j = roster.find((r) => Number(r.dorsal) === d);
+    return j?.posicion && j.posicion.trim().toLowerCase() === 'colocador';
+  });
+  if (colocadores.length === 1) {
+    return { dorsal: colocadores[0], pos: posDe(colocadores[0]), ambiguo: false };
+  }
+  const posFallback = Number(rotacionActual) || 1;
+  const dorsalFallback = lineupActual[posFallback] != null
+    ? Number(lineupActual[posFallback])
+    : (colocadores[0] ?? null);
+  return { dorsal: dorsalFallback, pos: posFallback, ambiguo: true, colocadores };
+}
+
+export function dorsalPorTeclaLocal(n, { lineupActual = {}, roster = [], colocadorActivo = null, rotacionActual = 1 }) {
+  const def = TECLAS_POSICION[n];
+  if (!def || !Object.keys(lineupActual).length) return null;
+  const { pos: posColocador } = resolverColocadorEnPista({ lineupActual, roster, colocadorActivo, rotacionActual });
+  if (!posColocador) return null;
+  for (let posNum = 1; posNum <= 6; posNum++) {
+    const rol = ROLES_DESDE_COLOCADOR[(posNum - posColocador + 6) % 6];
+    if (ES_ZAGUERO(posNum) === def.zaguero && def.roles.includes(rol)) {
+      return lineupActual[posNum] ?? null;
+    }
+  }
+  return null;
+}
+
 export function leerRosterRival(partido) {
   let lista = [];
   try { lista = JSON.parse(partido?.rival_roster || '[]'); } catch { lista = []; }

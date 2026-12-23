@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parsearCodigos, analizarPunto, estadoEscritura, dorsalPorTecla, lineupTrasGiros, rolesEnPista,
-  trocearCodigos, tiempoCodigo, fueraDeCampo, etiquetaZona, formatearCodigoNormalizado, zonaOrigenAtaquePorRol
+  trocearCodigos, tiempoCodigo, fueraDeCampo, etiquetaZona, formatearCodigoNormalizado, zonaOrigenAtaquePorRol,
+  resolverColocadorEnPista, dorsalPorTeclaLocal
 } from '../src/utils/codigos-pista.js';
 import { vistaLocal, vistaRival, girosRivalEnSet } from '../src/utils/rallies-pista.js';
 
@@ -312,4 +313,40 @@ test('DataVolley 4: todas las llamadas del colocador, combinaciones nuevas y per
   assert.equal(custom.codigos[1].llamada, 'KZ');
   assert.equal(custom.codigos[2].valido, true);
   assert.equal(custom.codigos[2].combinacion, 'ZZ');
+});
+
+test('dos colocadores en pista no rompen las teclas de posición 1-6', () => {
+  const lineupActual = { 1: 3, 2: 7, 3: 8, 4: 12, 5: 9, 6: 10 };
+  const roster = [
+    { dorsal: 3, posicion: 'Colocador' },
+    { dorsal: 7, posicion: 'Receptor' },
+    { dorsal: 8, posicion: 'Central' },
+    { dorsal: 12, posicion: 'Colocador' },
+    { dorsal: 9, posicion: 'Receptor' },
+    { dorsal: 10, posicion: 'Central' }
+  ];
+
+  const sinElegir = resolverColocadorEnPista({ lineupActual, roster, colocadorActivo: null, rotacionActual: 1 });
+  assert.equal(sinElegir.pos, 1);
+  assert.equal(sinElegir.dorsal, 3);
+  assert.equal(sinElegir.ambiguo, true);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((k) => dorsalPorTeclaLocal(k, { lineupActual, roster, colocadorActivo: null, rotacionActual: 1 })),
+    [3, 12, 8, 7, 10, 9]
+  );
+
+  // si el nuevo colocador (#12 en P4) pasa a ser el colocador activo, se recalculan los roles desde P4
+  const nuevoCol = resolverColocadorEnPista({ lineupActual, roster, colocadorActivo: 12, rotacionActual: 1 });
+  assert.equal(nuevoCol.pos, 4);
+  assert.equal(nuevoCol.dorsal, 12);
+  assert.equal(nuevoCol.ambiguo, false);
+  assert.equal(dorsalPorTeclaLocal(2, { lineupActual, roster, colocadorActivo: 12, rotacionActual: 1 }), 12);
+  assert.equal(dorsalPorTeclaLocal(1, { lineupActual, roster, colocadorActivo: 12, rotacionActual: 1 }), 3);
+
+  // con cero colocadores en pista también sigue funcionando usando rotacionActual
+  const rosterSinCol = roster.map((j) => ({ ...j, posicion: 'Receptor' }));
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((k) => dorsalPorTeclaLocal(k, { lineupActual, roster: rosterSinCol, colocadorActivo: null, rotacionActual: 1 })),
+    [3, 12, 8, 7, 10, 9]
+  );
 });

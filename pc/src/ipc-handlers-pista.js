@@ -360,15 +360,29 @@ ipcMain.handle('pista:acciones:deleteBatch', (_event, ids) => {
   })();
 });
 
-ipcMain.handle('pista:acciones:update', (_event, id, data) => {
-  const db = getDBPista();
-  const allowed = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
-  const safeData = Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
+const ACCION_PISTA_ALLOWED = new Set(['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival']);
+
+function actualizarAccionPista(db, id, data) {
+  const safeData = Object.fromEntries(Object.entries(data || {}).filter(([key]) => ACCION_PISTA_ALLOWED.has(key)));
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
   const sets = campos.map(c => `${c} = @${c}`).join(', ');
   const stmt = db.prepare(`UPDATE acciones_pista SET ${sets} WHERE id = @id`);
   return stmt.run({ ...safeData, id });
+}
+
+ipcMain.handle('pista:acciones:update', (_event, id, data) => {
+  return actualizarAccionPista(getDBPista(), id, data);
+});
+
+ipcMain.handle('pista:acciones:updateBatch', (_event, lista) => {
+  const db = getDBPista();
+  const items = Array.isArray(lista) ? lista : [];
+  if (!items.length) return true;
+  return db.transaction(() => {
+    items.forEach(({ id, data }) => actualizarAccionPista(db, id, data));
+    return true;
+  })();
 });
 
 ipcMain.handle('pista:acciones:delete', (_event, id) => {
