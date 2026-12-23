@@ -5,17 +5,21 @@ import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA } from './constants-pista.js';
 import { TECLAS_ANTIGUAS } from './codigos-pista.js';
 
 const COMMON_PLAYA = [
-    ['open-settings', 'Abrir ajustes', 'F10'],
     ['whistle-previous', 'Silbato anterior', 'MouseBack'], ['whistle-next', 'Siguiente silbato', 'MouseForward'],
     ['player-1', 'Jugador 1', '1'], ['player-2', 'Jugador 2', '2'],
     ['result-point', 'Resultado: punto', 'Enter'], ['result-error', 'Resultado: error', 'Backspace'],
     ['result-blocked', 'Resultado: bloqueado', '7'], ['result-positive', 'Resultado: positiva', '+'],
     ['result-negative', 'Resultado: negativa', '!'], ['undo', 'Deshacer última acción', 'z'],
     ['video-play', 'Vídeo: reproducir / pausar', ' '], ['video-forward', 'Vídeo: avanzar', 'ArrowRight'],
-    ['video-backward', 'Vídeo: retroceder', 'ArrowLeft'], ['video-frame-forward', 'Vídeo: avanzar fotograma', '.'],
-    ['video-slower', 'Vídeo: bajar velocidad', '['], ['video-faster', 'Vídeo: subir velocidad', ']'],
-    ['video-fullscreen', 'Vídeo: pantalla completa', 'f'], ['video-speed-3x', 'Vídeo: 3× mientras se mantiene', 'p'],
-    ['video-reverse', 'Vídeo: reversa', 'l']
+    ['video-backward', 'Vídeo: retroceder', 'ArrowLeft'],
+    ['video-fullscreen', 'Vídeo: pantalla completa', 'f'], ['video-speed-3x', 'Vídeo: 3× mientras se mantiene', 'p']
+];
+const ESPECIALES_PLAYA = [
+    ['open-settings', 'Abrir ajustes', ''],
+    ['video-frame-forward', 'Vídeo: avanzar fotograma', ''],
+    ['video-slower', 'Vídeo: bajar velocidad', ''],
+    ['video-faster', 'Vídeo: subir velocidad', ''],
+    ['video-reverse', 'Vídeo: reversa', '']
 ];
 const WIZARD_PLAYA = [
     ['wizard-attack', 'Asistente de ataque: ataque', 'a'], ['wizard-touch', 'Asistente de ataque: toque', 't'],
@@ -26,7 +30,6 @@ const WIZARD_PLAYA = [
 ];
 
 const COMMON_PISTA = [
-    ['open-settings', 'Abrir ajustes', 'F10'],
     ['whistle-previous', 'Silbato anterior', 'MouseBack'], ['whistle-next', 'Siguiente silbato', 'MouseForward'],
     ['result-point', 'Resultado: punto (#)', 'Enter'], ['result-error', 'Resultado: error (=)', '='],
     ['result-blocked', 'Resultado: barra (/)', '/'],
@@ -35,6 +38,13 @@ const COMMON_PISTA = [
     ['video-backward', 'Vídeo: retroceder', 'ArrowLeft'], ['timeout', 'Registrar tiempo muerto', 't'],
     ['video-speed-3x', 'Vídeo: 3× mientras se mantiene', 'p']
 ];
+const ESPECIALES_PISTA = [
+    ['open-settings', 'Abrir ajustes', '']
+];
+const SUBTIPOS_ESPECIALES = {
+    pista: new Set(['defensa', 'recepcion', 'colocacion', 'bloqueo', 'error_general']),
+    playa: new Set(['saque', 'colocacion', 'ataque', 'bloqueo'])
+};
 
 // Solo en el modo complejo: Shift solo (sin otra tecla) escribe el resultado #.
 // Las flechas ← y → quedan libres para mover el cursor dentro del código.
@@ -55,13 +65,27 @@ function definitions(mode) {
     const types = mode === 'pista' ? TIPOS_ACCION_PISTA : TIPOS_ACCION;
     const subtypes = mode === 'pista' ? SUBTIPOS_PISTA : SUBTIPOS;
     const common = mode === 'pista' ? COMMON_PISTA : COMMON_PLAYA;
+    const especialesTipo = SUBTIPOS_ESPECIALES[mode] || new Set();
     const actions = Object.entries(types)
         .filter(([id]) => !['cambio', 'tiempo_muerto'].includes(id))
         .map(([id, value]) => [`action-${id}`, `Acción: ${value.label}`, value.key]);
-    const subtypeRows = Object.entries(subtypes).flatMap(([type, entries]) =>
-        entries.map((entry, index) => [`subtype-${type}-${index}`, `${types[type]?.label || type}: ${entry.label}`, entry.key])
-    );
-    return { actions, common: mode === 'playa' ? [...common, ...WIZARD_PLAYA] : common, subtypeRows, complejo: mode === 'pista' ? COMPLEJO_PISTA : [] };
+    const subtypeRows = [];
+    const especialesSub = [];
+    Object.entries(subtypes).forEach(([type, entries]) => {
+        const esEspecial = especialesTipo.has(type);
+        entries.forEach((entry, index) => {
+            const fila = [`subtype-${type}-${index}`, `${types[type]?.label || type}: ${entry.label}`, esEspecial ? '' : entry.key];
+            (esEspecial ? especialesSub : subtypeRows).push(fila);
+        });
+    });
+    const especiales = [...(mode === 'pista' ? ESPECIALES_PISTA : ESPECIALES_PLAYA), ...especialesSub];
+    return {
+        actions,
+        common: mode === 'playa' ? [...common, ...WIZARD_PLAYA] : common,
+        subtypeRows,
+        complejo: mode === 'pista' ? COMPLEJO_PISTA : [],
+        especiales
+    };
 }
 
 export function getKeybindingDefinitions(mode) {
@@ -149,9 +173,9 @@ export function actionForKey(mode, key) {
 
 export function subtypeForKey(mode, type, key) {
     if (!key) return null;
-    const { subtypeRows } = definitions(mode);
+    const { subtypeRows, especiales } = definitions(mode);
     const bindings = getKeybindings(mode);
-    const row = subtypeRows.find(([id]) => id.startsWith(`subtype-${type}-`) && bindings[id] && bindings[id] === key);
+    const row = [...subtypeRows, ...especiales].find(([id]) => id.startsWith(`subtype-${type}-`) && bindings[id] && bindings[id] === key);
     if (!row) return null;
     const index = Number(row[0].split('-').pop());
     const source = mode === 'pista' ? SUBTIPOS_PISTA : SUBTIPOS;

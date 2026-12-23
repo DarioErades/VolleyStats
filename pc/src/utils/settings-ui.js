@@ -1,13 +1,19 @@
 import { getKeybindingDefinitions, getKeybindings, resetKeybindings, saveKeybindings } from './keybindings.js';
 import { showToast } from './helpers.js';
 
-const groups = [['actions', 'Acciones'], ['common', 'Resultados, jugadores y vídeo'], ['subtypeRows', 'Subtipos'], ['complejo', 'Modo complejo (códigos)']];
+const groups = [
+    ['actions', 'Acciones'],
+    ['common', 'Resultados, jugadores y vídeo'],
+    ['subtypeRows', 'Subtipos'],
+    ['complejo', 'Modo complejo (códigos)'],
+    ['especiales', 'Opciones especiales']
+];
 const keyLabel = (key) => ({ ' ': 'Espacio', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante', Shift: 'Shift (sola)', Tab: 'Tabulador', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Enter: 'Intro', Backspace: 'Retroceso' }[key] || key || 'Sin asignar');
 
 export function renderKeybindings(mode) {
     const definitions = getKeybindingDefinitions(mode);
     const values = getKeybindings(mode);
-    return `<div class="card settings-card keybindings-card"><div class="settings-heading-row"><div><h3 class="settings-section-title">⌨️ Atajos de teclado</h3><p class="setting-hint">Pulsa una tecla en un campo para reasignarla o Escape para eliminarla. Los atajos son independientes para ${mode === 'pista' ? 'Pista' : 'Playa'}.</p></div><button class="btn btn-secondary btn-sm" id="btn-reset-keybindings">↺ Atajos predeterminados</button></div><div class="keybindings-groups">${groups.filter(([id]) => definitions[id]?.length).map(([id, title]) => `<details class="keybinding-group" ${id !== 'subtypeRows' ? 'open' : ''}><summary>${title} <span>${definitions[id].length}</span></summary><div class="keybinding-list">${definitions[id].map(([bindId, label]) => `<label class="keybinding-row"><span>${label}</span><input class="form-input key-capture" data-binding="${bindId}" value="${keyLabel(values[bindId])}" readonly aria-label="Atajo para ${label}"></label>`).join('')}</div></details>`).join('')}</div></div>`;
+    return `<div class="card settings-card keybindings-card"><div class="settings-heading-row"><div><h3 class="settings-section-title">⌨️ Atajos de teclado</h3><p class="setting-hint">Pulsa una tecla en un campo para reasignarla o Escape para eliminarla. Los atajos son independientes para ${mode === 'pista' ? 'Pista' : 'Playa'}.</p></div><button class="btn btn-secondary btn-sm" id="btn-reset-keybindings">↺ Atajos predeterminados</button></div><div class="keybindings-groups">${groups.filter(([id]) => definitions[id]?.length).map(([id, title]) => `<details class="keybinding-group" ${!['subtypeRows', 'especiales'].includes(id) ? 'open' : ''}><summary>${title} <span>${definitions[id].length}</span></summary><div class="keybinding-list">${definitions[id].map(([bindId, label]) => `<label class="keybinding-row"><span>${label}</span><input class="form-input key-capture" data-binding="${bindId}" value="${keyLabel(values[bindId])}" readonly aria-label="Atajo para ${label}"></label>`).join('')}</div></details>`).join('')}</div></div>`;
 }
 
 export function bindKeybindings(container, mode, rerender) {
