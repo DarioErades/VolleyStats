@@ -74,15 +74,11 @@ async function menu(partido, contenido) {
         { valor: 'informe', texto: 'Ver informe' },
         { valor: 'finalizar', texto: partido.finalizado ? 'Reabrir partido' : 'Marcar como finalizado' },
         { valor: 'carpeta', texto: 'Mover a una carpeta' },
-        { valor: 'csv', texto: 'Exportar acciones (CSV)' },
         { valor: 'eliminar', texto: 'Eliminar', clase: 'peligro' }
     ]);
     if (accion === 'scouting' || accion === 'informe') return router.navigate(accion, { partidoId: partido.id });
     if (accion === 'finalizar') await window.api.updatePartido(partido.id, { finalizado: partido.finalizado ? 0 : 1 });
     if (accion === 'carpeta') await moverACarpeta(partido);
-    if (accion === 'csv') {
-        try { await window.api.exportAccionesCSV(partido.id); } catch (error) { showToast(error.message, 'error'); }
-    }
     if (accion === 'eliminar' && await confirmar('¿Eliminar el partido?', 'Se borran también todas sus acciones. No se puede deshacer.', 'Eliminar')) {
         await window.api.deletePartido(partido.id);
     }

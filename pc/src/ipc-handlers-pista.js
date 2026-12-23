@@ -17,6 +17,7 @@ import {
   resumenMarcadorPista,
   serializarPartidoPista
 } from './utils/partido-transfer.js';
+import { decodificarDVW, esContenidoDVW, parsearDVW } from './utils/dvw-import.js';
 import { randomUUID } from 'node:crypto';
 
 const execAsync = promisify(exec);
@@ -670,48 +671,72 @@ ipcMain.handle('pista:partidos:exportPartido', async (_event, partidoId, estadoS
   return true;
 });
 
+function crearResolverEquipoPista(db, ctx) {
+  return ({ nombre, uid, roster, soloExistente = false }) => {
+    const nombreLimpio = cleanPistaText(nombre || 'Equipo importado', 160) || 'Equipo importado';
+    const uidLimpio = cleanPistaText(uid, 80);
+    const entrante = {
+      uid: uidLimpio,
+      nombre: nombreLimpio,
+      roster: (roster || []).map((j) => ({ dorsal: Number(j.dorsal), nombre: [j.nombre, j.apellidos].filter(Boolean).join(' ') }))
+    };
+    const coincidencia = buscarEquipoCoincidente(ctx.equipos, ctx.vinculos, entrante);
+    let equipo = coincidencia?.equipo || null;
+    if (!equipo) {
+      if (soloExistente) return null;
+      const r = db.prepare('INSERT INTO equipos_pista (nombre) VALUES (?)').run(nombreLimpio);
+      equipo = { id: r.lastInsertRowid, nombre: nombreLimpio, jugadores: [] };
+      const insJug = db.prepare('INSERT OR IGNORE INTO jugadores_pista (equipo_id, dorsal, nombre, apellidos, posicion, es_libero) VALUES (?, ?, ?, ?, ?, ?)');
+      (roster || []).forEach((j) => {
+        const d = Number(j.dorsal);
+        if (!Number.isInteger(d) || d < 0 || d > 99) return;
+        insJug.run(equipo.id, d, cleanPistaText(j.nombre, 80), cleanPistaText(j.apellidos, 80), cleanPistaText(j.posicion, 60), j.es_libero ? 1 : 0);
+      });
+      ctx.equipos.push(equipo);
+    }
+    vincularEquipo(db, ctx, uidLimpio, equipo.id);
+    return equipo;
+  };
+}
+
 ipcMain.handle('pista:partidos:importPartido', async () => {
   const result = await dialog.showOpenDialog({
-    title: 'Importar partido (PC o VolleyStats Tablet)',
-    filters: [{ name: 'Partido VolleyStats (JSON)', extensions: ['json'] }],
+    title: 'Importar partido (PC, Tablet o DataVolley)',
+    filters: [
+      { name: 'Partidos compatibles (JSON, DVW)', extensions: ['json', 'dvw'] },
+      { name: 'DataVolley (DVW)', extensions: ['dvw'] },
+      { name: 'VolleyStats (JSON)', extensions: ['json'] }
+    ],
     properties: ['openFile']
   });
   if (result.canceled || result.filePaths.length === 0) return null;
 
-  const payload = leerJson(result.filePaths[0]);
-  if (!payload) throw new Error('El archivo no es un JSON válido.');
-
+  const ruta = result.filePaths[0];
   const db = getDBPista();
-  if (esPartidoPistaExportado(payload)) {
+  const esDvwPorExt = ruta.toLowerCase().endsWith('.dvw');
+  const rawBuf = esDvwPorExt ? fs.readFileSync(ruta) : null;
+  const payloadJson = esDvwPorExt ? null : leerJson(ruta);
+
+  if (esDvwPorExt || (!payloadJson && esContenidoDVW(decodificarDVW(fs.readFileSync(ruta))))) {
+    const payloadDvw = parsearDVW(rawBuf || fs.readFileSync(ruta));
     return db.transaction(() => {
       const ctx = contextoImportacion(db);
-      const resolverEquipo = ({ nombre, uid, roster, soloExistente = false }) => {
-        const nombreLimpio = cleanPistaText(nombre || 'Equipo importado', 160) || 'Equipo importado';
-        const uidLimpio = cleanPistaText(uid, 80);
-        const entrante = {
-          uid: uidLimpio,
-          nombre: nombreLimpio,
-          roster: (roster || []).map((j) => ({ dorsal: Number(j.dorsal), nombre: [j.nombre, j.apellidos].filter(Boolean).join(' ') }))
-        };
-        const coincidencia = buscarEquipoCoincidente(ctx.equipos, ctx.vinculos, entrante);
-        let equipo = coincidencia?.equipo || null;
-        if (!equipo) {
-          if (soloExistente) return null;
-          const r = db.prepare('INSERT INTO equipos_pista (nombre) VALUES (?)').run(nombreLimpio);
-          equipo = { id: r.lastInsertRowid, nombre: nombreLimpio, jugadores: [] };
-          const insJug = db.prepare('INSERT OR IGNORE INTO jugadores_pista (equipo_id, dorsal, nombre, apellidos, posicion, es_libero) VALUES (?, ?, ?, ?, ?, ?)');
-          (roster || []).forEach((j) => {
-            const d = Number(j.dorsal);
-            if (!Number.isInteger(d) || d < 0 || d > 99) return;
-            insJug.run(equipo.id, d, cleanPistaText(j.nombre, 80), cleanPistaText(j.apellidos, 80), cleanPistaText(j.posicion, 60), j.es_libero ? 1 : 0);
-          });
-          ctx.equipos.push(equipo);
-        }
-        vincularEquipo(db, ctx, uidLimpio, equipo.id);
-        return equipo;
-      };
-      const res = importarPartidoPista(db, payload, {
-        resolverEquipo,
+      const res = importarPartidoPista(db, payloadDvw, {
+        resolverEquipo: crearResolverEquipoPista(db, ctx),
+        insertarAccion: insertarAccionPista,
+        videoExiste: () => false
+      });
+      return { tipo: 'dvw', ...res };
+    })();
+  }
+
+  if (!payloadJson) throw new Error('El archivo no es un JSON ni un .dvw válido.');
+
+  if (esPartidoPistaExportado(payloadJson)) {
+    return db.transaction(() => {
+      const ctx = contextoImportacion(db);
+      const res = importarPartidoPista(db, payloadJson, {
+        resolverEquipo: crearResolverEquipoPista(db, ctx),
         insertarAccion: insertarAccionPista,
         videoExiste: (u) => Boolean(u && fs.existsSync(u))
       });
@@ -719,12 +744,12 @@ ipcMain.handle('pista:partidos:importPartido', async () => {
     })();
   }
 
-  if (esPartidoTablet(payload)) {
-    const partidoId = db.transaction(() => importarPartidoTablet(db, payload, contextoImportacion(db)).partidoId)();
+  if (esPartidoTablet(payloadJson)) {
+    const partidoId = db.transaction(() => importarPartidoTablet(db, payloadJson, contextoImportacion(db)).partidoId)();
     return { tipo: 'tablet', partidoId, finalizado: true, videoDesconectado: false, estadoScouting: null };
   }
 
-  throw new Error('Ese archivo no es un partido de pista exportado desde VolleyStats (PC o Tablet).');
+  throw new Error('Ese archivo no es un partido válido (VolleyStats JSON o DataVolley .dvw).');
 });
 
 // Importación masiva: acepta uno o varios archivos (p. ej. de dos tablets) con todos los partidos.

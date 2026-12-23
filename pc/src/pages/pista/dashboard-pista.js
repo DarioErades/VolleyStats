@@ -32,6 +32,11 @@ async function importarPartido() {
             showToast('Partido de tablet importado. Añádele el vídeo desde sus ajustes para completar el informe.', 'success');
             return;
         }
+        if (res.tipo === 'dvw') {
+            restaurarEstadoScoutingPista(res.partidoId, res.estadoScouting);
+            showToast('Partido DataVolley (.dvw) importado. Añádele el vídeo desde Ajustes si quieres vincularlo.', 'success');
+            return;
+        }
         restaurarEstadoScoutingPista(res.partidoId, res.estadoScouting);
         const avisoVideo = res.videoDesconectado ? ' Recuerda vincular el vídeo local desde Ajustes.' : '';
         const msg = res.finalizado
@@ -56,10 +61,9 @@ export function registerDashboardPista() {
         moverPartido: (id, carpetaId) => window.apiPista.movePartidoPistaToCarpeta(id, carpetaId),
         actualizarPartido: (id, datos) => window.apiPista.updatePartidoPista(id, datos),
         eliminarPartido: (id) => window.apiPista.deletePartidoPista(id),
-        exportarCSV: (id) => window.apiPista.exportAccionesPistaCSV(id),
         exportarPartido: (id) => window.apiPista.exportPartidoPista(id, leerEstadoScoutingPista(id)),
         titulo: (p) => `${escapeHtml(p.equipo_nombre)} <span class="vs">vs</span> ${escapeHtml(p.rival_nombre)}`,
         textoBusqueda: (p) => `${p.equipo_nombre} ${p.rival_nombre} ${p.torneo || ''} ${p.fase || ''}`,
-        importar: { etiqueta: 'Importar partido', ayuda: 'Importar un partido de otro PC o de VolleyStats Tablet', accion: importarPartido }
+        importar: { etiqueta: 'Importar partido', ayuda: 'Importar un partido de otro PC, VolleyStats Tablet o DataVolley (.dvw)', accion: importarPartido }
     }));
 }
