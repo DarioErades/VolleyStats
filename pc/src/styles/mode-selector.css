@@ -1,312 +1,145 @@
 /* ============================
    PANTALLA DE SELECCIÓN DE MODALIDAD
+   Dos mitades a pantalla completa. El texto va siempre sobre la foto oscurecida,
+   así que los colores son fijos y no dependen del tema claro/oscuro.
    ============================ */
 
 .mode-selector-screen {
+    --mode-footer: 64px;
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: var(--bg-primary);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 32px 24px 24px;
-    box-sizing: border-box;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #060a12;
+    color: #fff;
     z-index: 9999;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden;
 }
 
-/* fondo animado con gradientes */
-.mode-selector-screen::before {
-    content: '';
-    /* fixed: al ser absolute y del 200% generaba scroll en la pantalla */
-    position: fixed;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background:
-        radial-gradient(ellipse at 20% 50%, rgba(245, 158, 11, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 20%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
-        radial-gradient(ellipse at 50% 80%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
-    animation: mode-bg-drift 20s ease-in-out infinite alternate;
-    pointer-events: none;
-}
-
-@keyframes mode-bg-drift {
-    0% { transform: translate(0, 0) rotate(0deg); }
-    100% { transform: translate(-5%, 3%) rotate(3deg); }
-}
-
-/* formas decorativas flotantes */
-.mode-selector-screen .floating-shape {
-    position: absolute;
-    border-radius: 50%;
-    opacity: 0.04;
-    pointer-events: none;
-}
-
-.mode-selector-screen .floating-shape:nth-child(1) {
-    width: 300px;
-    height: 300px;
-    background: var(--accent-primary);
-    top: 10%;
-    left: 5%;
-    animation: float-shape 15s ease-in-out infinite;
-}
-
-.mode-selector-screen .floating-shape:nth-child(2) {
-    width: 200px;
-    height: 200px;
-    background: var(--accent-secondary);
-    bottom: 15%;
-    right: 10%;
-    animation: float-shape 18s ease-in-out infinite reverse;
-}
-
-.mode-selector-screen .floating-shape:nth-child(3) {
-    width: 150px;
-    height: 150px;
-    background: var(--accent-success);
-    top: 60%;
-    left: 70%;
-    animation: float-shape 12s ease-in-out infinite 2s;
-}
-
-@keyframes float-shape {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    25% { transform: translate(20px, -30px) scale(1.1); }
-    50% { transform: translate(-10px, 20px) scale(0.95); }
-    75% { transform: translate(15px, 10px) scale(1.05); }
-}
-
-/* cabecera del selector */
-.mode-selector-header {
-    text-align: center;
-    margin-top: auto;
-    margin-bottom: 40px;
+.mode-half {
     position: relative;
-    z-index: 1;
-    animation: mode-header-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    opacity: 0;
-    transform: translateY(-20px);
-}
-
-@keyframes mode-header-enter {
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.mode-selector-logo {
-    width: 88px;
-    height: 88px;
-    margin: 0 auto 12px;
-    display: block;
-    filter: drop-shadow(0 4px 20px rgba(245, 158, 11, 0.3));
-}
-
-.mode-selector-title {
-    font-size: 42px;
-    font-weight: 800;
-    background: linear-gradient(135deg, var(--accent-primary), #fbbf24, var(--accent-primary));
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    animation: mode-title-shimmer 3s ease-in-out infinite;
-    letter-spacing: -1px;
-    margin-bottom: 8px;
-}
-
-@keyframes mode-title-shimmer {
-    0%, 100% { background-position: 0% center; }
-    50% { background-position: 200% center; }
-}
-
-.mode-selector-subtitle {
-    font-size: 16px;
-    color: var(--text-muted);
-    font-weight: 400;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-/* contenedor de las cards */
-.mode-cards-container {
+    min-width: 0;
+    min-height: 0;
     display: flex;
-    gap: 32px;
-    position: relative;
-    z-index: 1;
-    flex-shrink: 0;
-}
-
-/* card de modalidad */
-.mode-card {
-    width: 380px;
-    border-radius: 20px;
-    overflow: hidden;
+    align-items: flex-end;
+    padding: 0 clamp(28px, 4vw, 80px) calc(var(--mode-footer) + clamp(24px, 4vh, 48px));
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    text-align: left;
     cursor: pointer;
-    position: relative;
-    background: var(--bg-card);
-    border: 1px solid var(--glass-border);
-    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-    animation: mode-card-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    opacity: 0;
-    transform: translateY(40px);
-}
-
-.mode-card:nth-child(1) { animation-delay: 0.2s; }
-.mode-card:nth-child(2) { animation-delay: 0.4s; }
-
-@keyframes mode-card-enter {
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.mode-card:hover {
-    transform: translateY(-8px) scale(1.02);
-    border-color: var(--accent-primary);
-    box-shadow:
-        0 20px 60px rgba(0, 0, 0, 0.4),
-        0 0 40px rgba(245, 158, 11, 0.15);
-}
-
-.mode-card:active {
-    transform: translateY(-4px) scale(1.01);
-    transition-duration: 0.1s;
-}
-
-/* imagen de la card */
-.mode-card-image {
-    width: 100%;
-    height: 200px;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.mode-card:hover .mode-card-image {
-    transform: scale(1.08);
-}
-
-.mode-card-image-wrapper {
     overflow: hidden;
-    position: relative;
 }
 
-.mode-card-image-wrapper::after {
+.mode-half-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* encuadre: las dos caras de cada foto quedan dentro de la mitad */
+.mode-half[data-mode="playa"] .mode-half-image { object-position: 50% 0; }
+.mode-half[data-mode="pista"] .mode-half-image { object-position: 69% 0; }
+@media (max-aspect-ratio: 17/10) {
+    .mode-half[data-mode="pista"] .mode-half-image { object-position: 66% 0; }
+}
+
+.mode-half::before {
     content: '';
     position: absolute;
-    bottom: 0;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(to top, rgba(6, 10, 18, 0.96) 0%, rgba(6, 10, 18, 0.82) 28%, rgba(6, 10, 18, 0.25) 52%, rgba(6, 10, 18, 0) 68%);
+}
+
+/* la mitad que no se está señalando se apaga un poco */
+.mode-half::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #060a12;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.mode-half:hover .mode-half-image,
+.mode-half:focus-visible .mode-half-image { transform: scale(1.03); }
+.mode-selector-screen:has(.mode-half:hover) .mode-half:not(:hover)::after { opacity: 0.4; }
+
+.mode-half:focus-visible { outline: 3px solid var(--mode-accent); outline-offset: -3px; }
+
+.mode-half-content {
+    position: relative;
+    z-index: 2;
+    display: block;
+    max-width: 520px;
+}
+
+.mode-half-title {
+    display: block;
+    font-size: clamp(38px, 4.2vw, 76px);
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+}
+
+.mode-half-description {
+    display: block;
+    margin-top: 14px;
+    font-size: clamp(14px, 1vw, 18px);
+    line-height: 1.55;
+    color: #d5deec;
+}
+
+.mode-half-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 24px;
+    padding: 12px 22px;
+    border-radius: 8px;
+    background: var(--mode-accent);
+    color: #060a12;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.mode-half-cta .icono { transform: scaleX(-1); }
+
+/* marca: una franja sobre las fotos, común a las dos mitades */
+.mode-selector-footer {
+    position: absolute;
     left: 0;
     right: 0;
-    height: 80px;
-    background: linear-gradient(to top, var(--bg-card), transparent);
+    bottom: 0;
+    z-index: 3;
+    height: var(--mode-footer);
+    padding: 0 clamp(28px, 4vw, 80px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 13px;
+    color: #b4c1d6;
     pointer-events: none;
 }
 
-/* contenido de la card */
-.mode-card-content {
-    padding: 24px 28px 28px;
-}
-
-.mode-card-emoji {
-    font-size: 36px;
-    margin-bottom: 12px;
-    display: block;
-}
-
-.mode-card-title {
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 4px;
-    transition: color 0.3s ease;
-}
-
-.mode-card:hover .mode-card-title {
-    color: var(--accent-primary);
-}
-
-.mode-card-label {
-    font-size: 13px;
-    color: var(--text-muted);
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    margin-bottom: 12px;
-}
-
-.mode-card-description {
-    font-size: 14px;
-    color: var(--text-secondary);
-    line-height: 1.6;
-    margin-bottom: 20px;
-}
-
-.mode-card-features {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.mode-card-feature {
-    font-size: 11px;
-    padding: 4px 10px;
-    border-radius: 100px;
-    background: var(--bg-hover);
-    color: var(--text-secondary);
-    border: 1px solid var(--border);
-    font-weight: 500;
-}
-
-/* indicador de flecha */
-.mode-card-arrow {
-    position: absolute;
-    bottom: 24px;
-    right: 24px;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--bg-hover);
+.mode-selector-brand {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 12px;
     font-size: 18px;
-    color: var(--accent-primary);
-    opacity: 0;
-    transform: translateX(-10px);
-    transition: all 0.3s ease;
+    font-weight: 700;
+    color: #fff;
 }
 
-.mode-card:hover .mode-card-arrow,
-.mode-card:focus-visible .mode-card-arrow {
-    opacity: 1;
-    transform: translateX(0);
-}
-
-/* footer del selector: en el flujo para que nunca se monte sobre las cards */
-.mode-selector-footer {
-    position: relative;
-    margin-top: auto;
-    padding-top: 24px;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 12px;
-    z-index: 1;
-    animation: mode-header-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards;
-    opacity: 0;
-}
-
-.mode-selector-footer a {
-    color: var(--text-secondary);
-    text-decoration: none;
-}
-
-.mode-selector-footer a:hover {
-    color: var(--accent-primary);
-}
+.mode-selector-brand img { width: 34px; height: 34px; display: block; }
 
 /* boton volver al selector en sidebar */
 .btn-back-to-selector {
@@ -332,28 +165,9 @@
     border-color: rgba(245, 158, 11, 0.3);
 }
 
-/* pantallas bajas (portátiles 768-810 px, escalado de Windows) */
-@media (max-height: 820px) {
-    .mode-selector-header { margin-bottom: 24px; }
-    .mode-selector-logo { width: 64px; height: 64px; margin-bottom: 6px; }
-    .mode-selector-title { font-size: 34px; margin-bottom: 4px; }
-    .mode-card-image { height: 140px; }
-    .mode-card-content { padding: 16px 24px 20px; }
-    .mode-card-emoji { font-size: 28px; margin-bottom: 6px; }
-    .mode-card-label { margin-bottom: 6px; }
-    .mode-card-description { margin-bottom: 14px; }
-}
-
-/* responsive */
-@media (max-width: 840px) {
-    .mode-cards-container {
-        flex-direction: column;
-        gap: 20px;
-    }
-    .mode-card {
-        width: 340px;
-    }
-    .mode-selector-title {
-        font-size: 32px;
-    }
+/* ventanas bajas (portátiles, escalado de Windows) */
+@media (max-height: 720px) {
+    .mode-selector-screen { --mode-footer: 52px; }
+    .mode-half-description { margin-top: 10px; }
+    .mode-half-cta { margin-top: 16px; padding: 10px 18px; }
 }

@@ -174,3 +174,14 @@
     visibility: hidden !important;
     display: block !important;
 }
+
+.informe-tabla { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+.informe-tabla th, .informe-tabla td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); color: var(--text-primary); }
+.informe-tabla th { font-size: 12px; color: var(--text-secondary); }
+.tabla-golpes tr.detalle td:first-child { padding-left: 28px; }
+.tabla-golpes tr.detalle td { padding-block: 6px; color: var(--text-secondary); }
+.tabla-golpes tr.grupo td:first-child { font-weight: 700; }
+.tabla-golpes .eficacia.good { color: var(--accent-success); }
+.tabla-golpes .eficacia.average { color: var(--accent-primary); }
+.tabla-golpes .eficacia.bad { color: var(--accent-error); }
+.informe-modo { justify-content: flex-end; margin-bottom: 12px; }

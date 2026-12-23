@@ -31,6 +31,21 @@ const DEFAULT_PREFS = {
     reduceMotion: false,
     videoSeekSeconds: 5,
     videoDefaultSpeed: 1,
+    // scouting de playa
+    modoEstadisticas: 'simple', // 'simple' | 'avanzado' (ver modos-playa.js)
+    selectoresPantallaCompleta: true,
+    avisarPrimerToque: true, // el punto debe empezar por saque o recepción
+    confirmarBorrado: true,
+    pasarAlOtroJugador: true, // tras una recepción o colocación que no es error
+    avisarFinSet: true,
+    puntosSet: 21,
+    puntosSetDecisivo: 15,
+    saqueInicial: 'local', // 'local' | 'rival'
+    // valores de partida del generador de vídeos de playa
+    clipAntes: 3,
+    clipDespues: 1,
+    clipMarcador: true,
+    clipAcciones: false,
     keybindings: {},
     playerSelectMode: 'dorsales', // 'dorsales' | 'posiciones' (solo pista)
     sistemaCodigos: 'volleystats', // 'volleystats' | 'datavolley' (solo pista)
@@ -38,6 +53,15 @@ const DEFAULT_PREFS = {
     subtiposPorDefectoDV: {},
     keyAtaque: 'a',
     keyAcelerada: 'q'
+};
+
+// Lo que vuelve a su valor original al restablecer los ajustes de playa
+const CLAVES_PLAYA = ['uiStyle', 'theme', 'density', 'fontScale', 'reduceMotion', 'videoSeekSeconds', 'videoDefaultSpeed',
+    'selectoresPantallaCompleta', 'avisarPrimerToque', 'pasarAlOtroJugador', 'confirmarBorrado', 'avisarFinSet', 'puntosSet', 'puntosSetDecisivo',
+    'saqueInicial', 'clipAntes', 'clipDespues', 'clipMarcador', 'clipAcciones'];
+export const PREFS_PLAYA = {
+    ...Object.fromEntries(CLAVES_PLAYA.map(clave => [clave, DEFAULT_PREFS[clave]])),
+    accent: DEFAULT_PREFS.accentPlaya
 };
 
 export function getPrefs() {
@@ -128,6 +152,16 @@ export function applyPrefs(prefs = getPrefs()) {
     root.style.setProperty('--shadow-glow', `0 0 20px rgba(${r}, ${g}, ${b}, 0.15)`);
 }
 
+// El modo simple es para quien instala la app por primera vez: quien ya la usaba sigue con el
+// avanzado, que es lo que tenía. Se decide una sola vez, al arrancar.
+function fijarModoInicial() {
+    const guardadas = localStorage.getItem(CLAVE_PREFS) || localStorage.getItem(CLAVE_PREFS_HEREDADA);
+    if (guardadas?.includes('"modoEstadisticas"')) return;
+    const yaLaUsaba = guardadas || localStorage.getItem('volleystats_marcador_playa');
+    savePrefs({ modoEstadisticas: yaLaUsaba ? 'avanzado' : 'simple' });
+}
+
 export function initTheme() {
+    fijarModoInicial();
     applyPrefs(getPrefs());
 }

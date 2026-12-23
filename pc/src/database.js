@@ -302,6 +302,15 @@ export async function initDatabase() {
     db.prepare('INSERT INTO schema_migrations_playa (version) VALUES (?)').run(3);
   }
 
+  applyMigration(4, [
+    { table: 'acciones', column: 'tipo_saque', definition: "TEXT DEFAULT ''" },
+    // lado del jugador 1: '2' (derecha), '4' (izquierda) o '' sin indicar; el jugador 2 va en el otro
+    { table: 'partidos', column: 'jugador1_lado', definition: "TEXT DEFAULT ''" }
+  ]);
+
+  // cómo queda la acción: «En sistema», «Buena»... (ver utils/modos-playa.js)
+  applyMigration(5, [{ table: 'acciones', column: 'detalle', definition: "TEXT DEFAULT ''" }]);
+
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_acciones_partido ON acciones(partido_id);
     CREATE INDEX IF NOT EXISTS idx_acciones_jugador ON acciones(jugador_nombre);

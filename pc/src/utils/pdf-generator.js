@@ -1,6 +1,26 @@
-import { formatDate } from './helpers.js';
+import { escapeHtml, formatDate } from './helpers.js';
+import { resumenSets } from './marcador-playa.js';
+import { eficacia, porcentaje } from './modos-playa.js';
 
-export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accionesFiltradas) {
+export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accionesFiltradas, reglas, modo = 'avanzado') {
+    const avanzado = modo === 'avanzado';
+    const parcial = ({ local, rival }) => `${local}-${rival}`;
+    const filasSets = resumenSets(accionesFiltradas, reglas).map(s => `
+            <tr>
+                <td class="col-label">Set ${s.set}</td>
+                <td class="col-val">${parcial(s.final)}</td>
+                <td class="col-val">${s.tramos.map(t => parcial(t.parcial)).join(' · ') || '–'}</td>
+                <td class="col-val">${parcial(s.campoInicial)}</td>
+                <td class="col-val">${parcial(s.otroCampo)}</td>
+            </tr>`).join('');
+    const filasSaque = [[j1Nombre, stats.jugador1], [j2Nombre, stats.jugador2]].flatMap(([nombre, j]) => Object.entries(j.saquesPorTipo).map(([tipo, d]) => `
+            <tr>
+                <td class="col-label">${escapeHtml(nombre)} · ${escapeHtml(tipo)}</td>
+                <td class="col-val">${d.total}</td>
+                <td class="col-val">${d.puntos}</td>
+                <td class="col-val">${d.errores}</td>
+                <td class="col-val">${d.fueraSistema}</td>
+            </tr>`)).join('');
 
     // calculamos resultado del partido
     let resultadoCalculado = partido.resultado || '–';
@@ -92,6 +112,24 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
                 </div>
             </div>`;
         }).join('');
+    };
+
+    const tablaGolpes = ({ golpes, direcciones }) => {
+        if (!golpes.length) return '<p class="empty">Sin datos</p>';
+        const filaGolpe = (g, margen = '') => `<tr><td class="col-label">${margen}${g.nombre}</td><td>${g.total}</td><td>${g.puntos}</td><td>${g.errores}</td><td>${g.bloqueados}</td>${avanzado ? `<td>${g.enSistema}</td><td>${g.fueraSistema}</td><td>${g.bloqueadoSigue}</td>` : ''}<td class="highlight"><strong>${eficacia(g)}%</strong></td></tr>`;
+        return `
+            <table>
+                <thead><tr><th class="th-left">Golpe</th><th>Ataques</th><th>Puntos</th><th>Errores</th><th>Bloq.</th>${avanzado ? '<th>Sigue en sist.</th><th>Sigue fuera</th><th>Bloq. y sigue</th>' : ''}<th>Eficacia</th></tr></thead>
+                <tbody>
+                    ${golpes.map(g => filaGolpe(g) + (avanzado ? g.direcciones.map(d => filaGolpe(d, '&nbsp;&nbsp;&nbsp;')).join('') : '')).join('')}
+                    ${avanzado ? '' : direcciones.map(d => filaGolpe(d, 'Direccion: ')).join('')}
+                </tbody>
+            </table>`;
+    };
+
+    const filaCalidad = (etiqueta, clave) => {
+        const valor = ({ [clave]: c }) => (c.total ? `${porcentaje(c.buenas, c.total)}% (${c.buenas}/${c.total})` : '–');
+        return fila(etiqueta, valor(j1), valor(j2));
     };
 
     const notas = partido.notas
@@ -383,14 +421,14 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
             <div class="bs-sub">${j1.erroresAtaque} · ${j2.erroresAtaque}</div>
         </div>
         <div class="big-stat">
-            <div class="bs-val">${j1SoPct}%</div>
-            <div class="bs-label">Side-Out ${j1Nombre}</div>
-            <div class="bs-sub">${j1.puntosK1}/${j1.totalK1} K1</div>
+            <div class="bs-val">${avanzado ? j1SoPct : j1.eficaciaAtaque}%</div>
+            <div class="bs-label">${avanzado ? 'Side-Out' : 'Eficacia Ataque'} ${j1Nombre}</div>
+            <div class="bs-sub">${avanzado ? `${j1.puntosK1}/${j1.totalK1} K1` : `${j1.totalAtaques} ataques`}</div>
         </div>
         <div class="big-stat">
-            <div class="bs-val">${j2SoPct}%</div>
-            <div class="bs-label">Side-Out ${j2Nombre}</div>
-            <div class="bs-sub">${j2.puntosK1}/${j2.totalK1} K1</div>
+            <div class="bs-val">${avanzado ? j2SoPct : j2.eficaciaAtaque}%</div>
+            <div class="bs-label">${avanzado ? 'Side-Out' : 'Eficacia Ataque'} ${j2Nombre}</div>
+            <div class="bs-sub">${avanzado ? `${j2.puntosK1}/${j2.totalK1} K1` : `${j2.totalAtaques} ataques`}</div>
         </div>
     </div>
     <div class="big-stat-grid" style="margin-top: 10px;">
@@ -429,10 +467,13 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
             ${fila('Kills (puntos de ataque)', `<span class="ok">${j1.killsAtaque}</span>`, `<span class="ok">${j2.killsAtaque}</span>`)}
             ${fila('Errores de ataque', `<span class="bad">${j1.erroresAtaque}</span>`, `<span class="bad">${j2.erroresAtaque}</span>`)}
             ${fila('Eficacia de ataque (Kills-Err / Total)', `<span class="${j1.eficaciaAtaque >= 0 ? 'ok' : 'bad'}">${j1.eficaciaAtaque}%</span>`, `<span class="${j2.eficaciaAtaque >= 0 ? 'ok' : 'bad'}">${j2.eficaciaAtaque}%</span>`)}
-            ${fila('Side-Out general (K1)', `<span class="highlight">${j1SoPct}% (${j1.puntosK1}/${j1.totalK1})</span>`, `<span class="highlight">${j2SoPct}% (${j2.puntosK1}/${j2.totalK1})</span>`)}
-            ${fila('Side-Out a la primera (FBSO)', `${j1.sideOutFirstPct}% (${j1.fbsoPuntos}/${j1.fbsoOportunidades})`, `${j2.sideOutFirstPct}% (${j2.fbsoPuntos}/${j2.fbsoOportunidades})`)}
+            ${avanzado ? `${fila('Side-Out general (K1)', `<span class="highlight">${j1SoPct}% (${j1.puntosK1}/${j1.totalK1})</span>`, `<span class="highlight">${j2SoPct}% (${j2.puntosK1}/${j2.totalK1})</span>`)}
+            ${fila('Side-Out a la primera (FBSO)', `${j1.sideOutFirstPct}% (${j1.fbsoPuntos}/${j1.fbsoOportunidades})`, `${j2.sideOutFirstPct}% (${j2.fbsoPuntos}/${j2.fbsoOportunidades})`)}` : ''}
             ${fila('Recepciones totales', j1.totalRecepciones, j2.totalRecepciones)}
             ${fila('Calidad media de recepcion (/10)', j1.recepcionPromedio, j2.recepcionPromedio)}
+            ${fila('Recepciones en sistema', `${j1.recepcionEnSistemaPct}% (${j1.recepcionesEnSistema}/${j1.totalRecepciones})`, `${j2.recepcionEnSistemaPct}% (${j2.recepcionesEnSistema}/${j2.totalRecepciones})`)}
+            ${filaCalidad('Colocaciones buenas', 'colocacion')}
+            ${filaCalidad('Defensas buenas', 'defensa')}
             ${fila('Bloqueos totales', j1.totalBloqueos, j2.totalBloqueos)}
             ${fila('Puntos directos', `<span class="ok">${j1.puntosDirectos}</span>`, `<span class="ok">${j2.puntosDirectos}</span>`)}
             ${fila('Errores propios', `<span class="bad">${j1.erroresPropios}</span>`, `<span class="bad">${j2.erroresPropios}</span>`)}
@@ -440,7 +481,14 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
     </table>
 </div>
 
-<!-- ====== SIDE-OUT ====== -->
+<!-- ====== GOLPES Y DIRECCIONES ====== -->
+<div class="section" data-pdf-sec="eficaciaGolpes">
+    <div class="section-title">Eficacia por Golpe y Direccion</div>
+    <div class="card"><div class="card-title">${j1Nombre}</div>${tablaGolpes(j1.golpes)}</div>
+    <div class="card" style="margin-top: 10px;"><div class="card-title">${j2Nombre}</div>${tablaGolpes(j2.golpes)}</div>
+</div>
+
+${avanzado ? `<!-- ====== SIDE-OUT ====== -->
 <div class="section" data-pdf-sec="sideout">
     <div class="section-title">Analisis de Side-Out (K1)</div>
     <div class="two-col">
@@ -529,6 +577,17 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
     </div>
 </div>
 
+` : ''}
+
+<!-- ====== SETS Y CAMBIOS DE CAMPO ====== -->
+<div class="section" data-pdf-sec="sets">
+    <div class="section-title">Sets y Cambios de Campo</div>
+    <table>
+        <thead><tr><th class="th-left">Set</th><th>Final</th><th>Parciales entre cambios de campo</th><th>Campo inicial</th><th>Otro campo</th></tr></thead>
+        <tbody>${filasSets}</tbody>
+    </table>
+</div>
+
 <!-- ====== SAQUES ====== -->
 <div class="section" data-pdf-sec="saque">
     <div class="section-title">Rendimiento de Saque</div>
@@ -542,6 +601,10 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
             ${barras(j2.distribucionSaques)}
         </div>
     </div>
+    ${avanzado && filasSaque ? `<table>
+        <thead><tr><th class="th-left">Tipo de saque</th><th>Saques</th><th>Aces</th><th>Errores</th><th>Rival fuera de sistema</th></tr></thead>
+        <tbody>${filasSaque}</tbody>
+    </table>` : ''}
     <div class="legend">
         <div class="leg"><div class="leg-box" style="background:#16a34a"></div> Aces</div>
         <div class="leg"><div class="leg-box" style="background:#ca8a04"></div> En juego</div>
@@ -566,7 +629,7 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
     </div>
 </div>
 
-<!-- ====== TOP GOLPES ====== -->
+${avanzado ? `<!-- ====== TOP GOLPES ====== -->
 <div class="section" data-pdf-sec="golpes">
     <div class="section-title">Top Golpes de Ataque (General)</div>
     <div class="two-col">
@@ -580,6 +643,8 @@ export function generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accion
         </div>
     </div>
 </div>
+
+` : ''}
 
 <!-- ====== BLOQUEOS ====== -->
 <div class="section" data-pdf-sec="bloqueos">

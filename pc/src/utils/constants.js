@@ -11,6 +11,13 @@ export const TIPOS_ACCION = {
     error_general: { label: 'Error General', key: '' }
 };
 
+// El tipo de saque se recuerda por jugador hasta que se cambia; el primero es el de partida
+export const TIPOS_SAQUE = [
+    { label: 'Flotante', atajo: 'wizard-serve-float' },
+    { label: 'Rosca', atajo: 'wizard-serve-spin' }
+];
+
+// La defensa y el resto de pasos del asistente están en modos-playa.js
 export const SUBTIPOS = {
     saque: [
         { label: 'Flotante', key: 'f' },
@@ -21,7 +28,7 @@ export const SUBTIPOS = {
     recepcion: [
         { label: 'Perfecta (3)', key: '3' },
         { label: 'Buena (2)', key: '2' },
-        { label: 'Mala (1)', key: '1' },
+        { label: 'Fuera de sistema (1)', key: '1' },
         { label: 'Error (0)', key: '0' }
     ],
     colocacion: [
@@ -42,20 +49,6 @@ export const SUBTIPOS = {
         { label: 'Touch', key: 't' },
         { label: 'Split', key: 'p' },
         { label: 'Peel', key: 'l' }
-    ],
-    defensa: [
-        { label: 'Defensa (1)', key: '1' },
-        { label: 'Defensa (2)', key: '2' },
-        { label: 'Defensa (3)', key: '3' },
-        { label: 'Defensa (4)', key: '4' },
-        { label: 'Defensa (5)', key: '5' },
-        { label: 'Defensa (6)', key: '6' },
-        { label: 'Defensa (7)', key: '7' },
-        { label: 'Defensa (8)', key: '8' },
-        { label: 'Defensa (9)', key: '9' },
-        { label: 'Defensa (10)', key: '0' },
-        { label: 'Error (-)', key: '-' },
-        { label: 'Neutra', key: ',' }
     ]
 };
 

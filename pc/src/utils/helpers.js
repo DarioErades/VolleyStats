@@ -32,6 +32,13 @@ export function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+// "por 4" / "por 2" para el jugador 1 o 2 de la pareja; '' si no se indicó
+export function ladoJugador(partido, numero) {
+    const lado = String(partido.jugador1_lado || '');
+    if (!['2', '4'].includes(lado)) return '';
+    return `por ${numero === 1 ? lado : (lado === '4' ? '2' : '4')}`;
+}
+
 export function formatTimestamp(seconds) {
     if (!seconds && seconds !== 0) return '00:00';
     const mins = Math.floor(seconds / 60);

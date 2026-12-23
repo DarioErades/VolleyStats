@@ -1,12 +1,15 @@
 // pantalla de scouting en vivo - la mas importante de la app
 
 import { router } from '../router.js';
-import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../utils/helpers.js';
-import { TIPOS_ACCION, SUBTIPOS, RESULTADOS } from '../utils/constants.js';
+import { showToast, formatTimestamp, getYoutubeId, escapeHtml, ladoJugador } from '../utils/helpers.js';
+import { TIPOS_ACCION, TIPOS_SAQUE, SUBTIPOS, RESULTADOS } from '../utils/constants.js';
 import { calcularStats } from '../utils/stats-calculator.js';
-import { getPrefs } from '../utils/theme.js';
-import { actionForKey, keyFor, subtypeForKey } from '../utils/keybindings.js';
+import { getPrefs, savePrefs } from '../utils/theme.js';
+import { actionForKey, keyFor } from '../utils/keybindings.js';
+import { CALIDADES, DETALLES, pasoAsistente, porcentaje, subtiposEditables } from '../utils/modos-playa.js';
+import { htmlPanel, htmlColumnas, setupPaneles } from './paneles-playa.js';
 import { applyScoreDelta, scoreDeltaForResult } from '../utils/scoring.js';
+import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultadoPartido, saqueTrasAcciones, setsGanados, setTerminado } from '../utils/marcador-playa.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
 
 let scoutingState = null;
@@ -15,6 +18,9 @@ let processSubtypeKey = null;
 let speedHoldHandler = null;
 let whistleTimestamps = [];
 let mouseWhistleHandler = null;
+// segundo del vídeo por el que iba cada partido, para seguir ahí al volver de Ajustes o del informe
+const tiemposVideo = new Map();
+const CLAVE_MARCADOR = 'volleystats_marcador_playa';
 
 export function registerScouting() {
     router.register('scouting', async (container, params) => {
@@ -36,33 +42,22 @@ export function registerScouting() {
             equipoAlSaque: 'local', // 'local' o 'rival'
             tipoAccion: null,
             subtipo: null,
+            detalle: null,
+            saques: {}, // tipo de saque elegido para cada jugador
             setActual: 1,
             marcadorLocal: 0,
             marcadorRival: 0,
             videoSpeed: getPrefs().videoDefaultSpeed || 1,
             wizardModalAbierto: false,
             wizardActionType: null,
-            attackWizard: { step: 1, type: null, dir: null, result: null },
-            allowFullscreenSelectors: true,
+            elegido: {}, // lo elegido en los pasos ya dados del asistente
+            allowFullscreenSelectors: getPrefs().selectoresPantallaCompleta,
             enterTimer: null,
             backspaceTimer: null,
             reverseInterval: null
         };
 
-        // si hay acciones previas, cogemos el ultimo set
-        if (acciones.length > 0) {
-            const ultima = acciones[acciones.length - 1];
-            scoutingState.setActual = ultima.set_numero;
-        }
-
-        // El marcador real final de la sesión está en partido.resultado
-        if (partido.resultado) {
-            const parts = partido.resultado.split('-');
-            if (parts.length === 2) {
-                scoutingState.marcadorLocal = parseInt(parts[0]) || 0;
-                scoutingState.marcadorRival = parseInt(parts[1]) || 0;
-            }
-        }
+        restaurarMarcador();
 
         container.style.padding = '16px';
         renderScoutingUI(container);
@@ -72,6 +67,154 @@ export function registerScouting() {
         refreshTimelineAndStats();
     });
 }
+
+const reglasSet = () => {
+    const { puntosSet, puntosSetDecisivo } = getPrefs();
+    return { puntos: puntosSet, puntosDecisivo: puntosSetDecisivo };
+};
+
+const estadoMarcador = () => ({ set: scoutingState.setActual, local: scoutingState.marcadorLocal, rival: scoutingState.marcadorRival });
+
+const idUltimaAccion = () => scoutingState.acciones[scoutingState.acciones.length - 1]?.id ?? null;
+
+function leerMarcadoresGuardados() {
+    try { return JSON.parse(localStorage.getItem(CLAVE_MARCADOR)) || {}; } catch { return {}; }
+}
+
+// El saque y los puntos sumados a mano después de la última acción no están en las acciones:
+// se recuerdan aparte para que al reabrir el partido todo siga igual.
+function recordarMarcador() {
+    const todos = leerMarcadoresGuardados();
+    delete todos[scoutingState.partidoId];
+    const recientes = Object.entries(todos).sort((a, b) => (a[1].cuando || 0) - (b[1].cuando || 0)).slice(-49);
+    localStorage.setItem(CLAVE_MARCADOR, JSON.stringify({
+        ...Object.fromEntries(recientes),
+        [scoutingState.partidoId]: { ...estadoMarcador(), saque: scoutingState.equipoAlSaque, saques: scoutingState.saques, ultima: idUltimaAccion(), cuando: Date.now() }
+    }));
+}
+
+function restaurarMarcador() {
+    const { acciones, partido, partidoId } = scoutingState;
+    const recordado = leerMarcadoresGuardados()[partidoId];
+    const estado = estadoTrasAcciones(acciones);
+    let saque = saqueTrasAcciones(acciones) || getPrefs().saqueInicial;
+
+    if (recordado && recordado.ultima === idUltimaAccion()) {
+        Object.assign(estado, { set: recordado.set, local: recordado.local, rival: recordado.rival });
+        saque = recordado.saque;
+    } else if (!acciones.some(esFinSet)) {
+        // partidos de antes de recordar el marcador: con un solo set, el resultado son sus puntos
+        const puntos = String(partido.resultado || '').match(/^(\d+)-(\d+)$/);
+        if (puntos) Object.assign(estado, { local: Number(puntos[1]), rival: Number(puntos[2]) });
+    }
+    scoutingState.setActual = estado.set;
+    scoutingState.marcadorLocal = estado.local;
+    scoutingState.marcadorRival = estado.rival;
+    scoutingState.equipoAlSaque = saque;
+    // el último tipo de saque de cada jugador
+    acciones.forEach(a => { if (a.tipo_saque) scoutingState.saques[a.jugador_nombre] = a.tipo_saque; });
+    Object.assign(scoutingState.saques, recordado?.saques);
+}
+
+// Borra o edita acciones ya registradas y pone al día el marcador, en pantalla y en la base de datos.
+async function modificarAcciones({ borrar = [], cambios = {} }) {
+    const antes = scoutingState.acciones;
+    const ultima = antes[antes.length - 1];
+    const { acciones, estado, modificadas } = aplicarCambios(antes, estadoMarcador(), { borrar, cambios });
+
+    for (const id of borrar) await window.api.deleteAccion(id);
+    for (const { id, datos } of modificadas) await window.api.updateAccion(id, datos);
+
+    scoutingState.acciones = acciones;
+    scoutingState.setActual = estado.set;
+    scoutingState.marcadorLocal = estado.local;
+    scoutingState.marcadorRival = estado.rival;
+    // si la última acción sigue igual, el saque que hay en pantalla también vale
+    const nueva = acciones[acciones.length - 1];
+    if (nueva?.id !== ultima?.id || nueva?.resultado !== ultima?.resultado) {
+        let saqueDeLaBorrada = null;
+        if (ultima && nueva?.id !== ultima.id) {
+            // el último punto de un set lo hace quien lo gana
+            saqueDeLaBorrada = esFinSet(ultima) ? ultima.resultado : (ultima.complejo === 'K1' ? 'rival' : 'local');
+        }
+        setServer(saqueDeLaBorrada || saqueTrasAcciones(acciones) || getPrefs().saqueInicial);
+    }
+    updateScoreUI();
+    refreshTimelineAndStats();
+    updateCurrentActionText();
+    await guardarPartido();
+}
+
+// Puntos que no son de un jugador concreto: acierto o error del rival y error general nuestro.
+async function registrarPuntoSuelto(tipo, subtipo, resultado, mensaje) {
+    const data = {
+        partido_id: scoutingState.partidoId,
+        jugador_nombre: scoutingState.partido.jugador1_nombre,
+        complejo: scoutingState.equipoAlSaque === 'rival' ? 'K1' : 'K2',
+        tipo_accion: tipo,
+        subtipo,
+        resultado,
+        set_numero: scoutingState.setActual,
+        marcador_local: scoutingState.marcadorLocal.toString(),
+        marcador_rival: scoutingState.marcadorRival.toString(),
+        video_timestamp: getVideoTimestamp(),
+        zona_campo: ''
+    };
+    data.id = await window.api.createAccion(data);
+    scoutingState.acciones.push(data);
+    sumarPunto(resultado);
+    guardarPartido();
+    destellarPanel();
+    refreshTimelineAndStats();
+    showToast(mensaje, resultado === 'punto' ? 'success' : 'info');
+}
+
+// Suma el punto que corresponde al resultado, guarda y avisa si el set ya está ganado.
+function sumarPunto(resultado) {
+    const punto = scoreDeltaForResult(resultado);
+    if (!punto.local && !punto.rival) return;
+    updateScore(punto.local ? 'local' : 'rival', 1);
+    if (getPrefs().avisarFinSet && setTerminado(estadoMarcador(), reglasSet())) {
+        showToast(`Set ${scoutingState.setActual} ganado ${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}. Pulsa «🏁 Set» para cerrarlo.`, 'warning');
+    }
+}
+
+function destellarPanel() {
+    const panel = document.querySelector('.action-panel');
+    panel.classList.add('action-flash');
+    setTimeout(() => panel.classList.remove('action-flash'), 500);
+}
+
+function seleccionarJugador(nombre) {
+    scoutingState.jugadorSeleccionado = nombre;
+    document.querySelectorAll('.player-btn').forEach(b => b.classList.toggle('active', b.dataset.player === nombre));
+    updateCurrentActionText();
+    if (asistenteSimple()) renderWizardModal(); // el título lleva el nombre del jugador
+}
+
+const companeroDe = (nombre) => {
+    const { jugador1_nombre: j1, jugador2_nombre: j2 } = scoutingState.partido;
+    return nombre === j1 ? j2 : j1;
+};
+
+const tipoSaqueDe = (nombre) => scoutingState.saques[nombre] || TIPOS_SAQUE[0].label;
+
+function elegirTipoSaque(tipo) {
+    scoutingState.saques[scoutingState.jugadorSeleccionado] = tipo;
+    recordarMarcador();
+    renderWizardModal();
+}
+
+function limpiarSeleccion() {
+    scoutingState.tipoAccion = null;
+    scoutingState.subtipo = null;
+    scoutingState.detalle = null;
+    document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
+    ocultarAsistente();
+    updateCurrentActionText();
+}
+
+const confirmarBorrado = (mensaje) => !getPrefs().confirmarBorrado || confirm(mensaje);
 
 async function setupWhistleMouseNavigation(videoPath = scoutingState.partido.video_url) {
     whistleTimestamps = [];
@@ -100,144 +243,110 @@ async function setupWhistleMouseNavigation(videoPath = scoutingState.partido.vid
 
 function renderScoutingUI(container) {
     const { partido } = scoutingState;
-    const j1Nombre = partido.jugador1_nombre;
-    const j2Nombre = partido.jugador2_nombre;
-
     const hasVideo = partido.video_tipo && partido.video_url;
+    const torneoFase = [partido.torneo || 'Sin torneo', partido.fase].filter(Boolean).join(' · ');
+
+    const panelRegistro = `
+        <div class="action-panel">
+            <!-- seleccion de jugador -->
+            <div>
+                <div class="form-label">Jugador</div>
+                <div class="player-selector">
+                    <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador1_nombre ? 'active' : ''}"
+                            data-player="${escapeHtml(partido.jugador1_nombre)}" id="player-btn-1">
+                        ${escapeHtml(partido.jugador1_nombre)}
+                        <span class="player-shortcut">${[`Tecla: ${keyFor('playa', 'player-1')}`, ladoJugador(partido, 1)].filter(Boolean).join(' · ')}</span>
+                    </button>
+                    <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador2_nombre ? 'active' : ''}"
+                            data-player="${escapeHtml(partido.jugador2_nombre)}" id="player-btn-2">
+                        ${escapeHtml(partido.jugador2_nombre)}
+                        <span class="player-shortcut">${[`Tecla: ${keyFor('playa', 'player-2')}`, ladoJugador(partido, 2)].filter(Boolean).join(' · ')}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- tipo de accion -->
+            <div>
+                <div class="form-label">Tipo de Acción</div>
+                <div class="action-buttons">
+                    ${Object.entries(TIPOS_ACCION).map(([key, config]) => `
+                        <button class="action-btn ${scoutingState.tipoAccion === key ? 'selected' : ''}"
+                                data-action="${key}">
+                            ${config.label}
+                            <span class="shortcut-hint">${keyFor('playa', `action-${key}`).toUpperCase()}</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <!-- accion actual -->
+            <div class="current-action" id="current-action">
+                <div class="current-action-label">Acción Actual</div>
+                <div class="current-action-value" id="current-action-text">Selecciona jugador y acción</div>
+            </div>
+
+            <!-- registrar y deshacer -->
+            <div class="registro-botones">
+                <button class="btn btn-sm btn-secondary" id="btn-undo" title="Deshacer la última acción">
+                    ↩️ Deshacer (Z)
+                </button>
+            </div>
+
+            <label class="opcion-selectores">
+                <span>Abrir las opciones de cada acción en pantalla</span>
+                <span class="toggle-switch">
+                    <input type="checkbox" id="switch-fullscreen" ${scoutingState.allowFullscreenSelectors ? 'checked' : ''}>
+                    <span class="toggle-slider"></span>
+                </span>
+            </label>
+        </div>`;
+
+    // asistente de todas las acciones: a pantalla completa o cubriendo solo el panel de registro
+    const asistente = `
+        <div class="attack-modal ${scoutingState.allowFullscreenSelectors ? '' : 'inline-modal'}" id="attack-modal" style="display: none;">
+            <div class="attack-modal-content" id="attack-modal-content"></div>
+        </div>`;
+
+    const paneles = [
+        htmlPanel('registro', panelRegistro, { fuera: asistente }),
+        hasVideo ? htmlPanel('video', `<div class="video-container" id="video-container">${renderVideoPlayer()}</div>`) : '',
+        htmlPanel('historial', `<div class="timeline-container" id="timeline-container"><div class="timeline-items" id="timeline-items">${renderTimeline()}</div></div>`, {
+            botones: '<button class="modulo-btn" id="btn-fullscreen-timeline" title="Ampliar el historial">⛶</button>'
+        }),
+        htmlPanel('estadisticas', `<div class="live-stats" id="live-stats">${renderLiveStats()}</div>`)
+    ].join('');
 
     container.innerHTML = `
-        <div class="scouting-layout ${!hasVideo ? 'no-video' : ''} ${partido.video_tipo === 'youtube' ? 'youtube-choice-active' : ''}">
+        <div class="scouting-layout con-modulos scouting-playa">
             <!-- cabecera del partido -->
             <div class="scouting-header">
-                <div class="match-info">
-                    <div>
-                        <div class="match-info-label">Torneo</div>
-                        <div class="match-info-value">${escapeHtml(partido.torneo || 'Sin torneo')}</div>
-                    </div>
-                    <div>
-                        <div class="match-info-label">Fase</div>
-                        <div class="match-info-value">${partido.fase || '-'}</div>
-                    </div>
-                    <div>
-                        <div class="match-info-label">Rivales</div>
-                        <div class="match-info-value">${j1Nombre} / ${j2Nombre}</div>
+                <div class="partido-resumen">
+                    <div class="partido-resumen-pareja" title="${escapeHtml(partido.jugador1_nombre)} / ${escapeHtml(partido.jugador2_nombre)}">${escapeHtml(partido.jugador1_nombre)} / ${escapeHtml(partido.jugador2_nombre)}</div>
+                    <div class="partido-resumen-torneo" title="${escapeHtml(torneoFase)}">${escapeHtml(torneoFase)}</div>
+                </div>
+                <div class="scoreboard-controls">
+                    <div class="scoreboard">
+                        <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">🏐</div>
+                        <span class="set-label" id="set-label">${textoSet()}</span>
+                        <span class="score" id="score-local" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorLocal}</span>
+                        <span class="score-separator">-</span>
+                        <span class="score" id="score-rival" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorRival}</span>
+                        <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">🏐</div>
                     </div>
                 </div>
-                <div class="flex gap-12 items-center">
-                    <label class="switch-container" style="display:flex; align-items:center; gap:8px; margin-right:16px; cursor:pointer;">
-                        <span class="form-label" style="margin:0; font-size:12px;">Pantalla Completa</span>
-                        <div class="toggle-switch">
-                            <input type="checkbox" id="switch-fullscreen" ${scoutingState.allowFullscreenSelectors ? 'checked' : ''}>
-                            <span class="toggle-slider"></span>
-                        </div>
-                    </label>
-                    <div class="scoreboard-controls">
-                        <div class="scoreboard">
-                            <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">🏐</div>
-                            <span class="set-label" id="set-label">SET ${scoutingState.setActual}</span>
-                            <span class="score" id="score-local" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorLocal}</span>
-                            <span class="score-separator">-</span>
-                            <span class="score" id="score-rival" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorRival}</span>
-                            <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">🏐</div>
-                        </div>
-                    </div>
-                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set">🏁 Finalizar Set</button>
+                <div class="scouting-botones">
+                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar el set actual y pasar al siguiente">🏁 Set</button>
                     <button class="btn btn-sm btn-secondary" id="btn-notas-partido">📝 Notas</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido">⚙️ Ajustes</button>
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">💾 Guardar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>🎬 Vídeos</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe">📊 Informe</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">↺ Paneles</button>
                     <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
                 </div>
             </div>
 
-            <!-- reproductor de video -->
-            <div class="video-container" id="video-container">
-                ${renderVideoPlayer()}
-            </div>
-
-            <!-- panel de acciones -->
-            <div class="action-panel">
-                <div class="action-panel-title">Panel de Registro</div>
-
-                <!-- seleccion de jugador -->
-                <div>
-                    <div class="form-label">Jugador</div>
-                    <div class="player-selector">
-                        <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador1_nombre ? 'active' : ''}"
-                                data-player="${escapeHtml(partido.jugador1_nombre)}" id="player-btn-1">
-                            ${escapeHtml(partido.jugador1_nombre)}
-                            <span class="player-shortcut">Tecla: 1</span>
-                        </button>
-                        <button class="player-btn ${scoutingState.jugadorSeleccionado === partido.jugador2_nombre ? 'active' : ''}"
-                                data-player="${escapeHtml(partido.jugador2_nombre)}" id="player-btn-2">
-                            ${escapeHtml(partido.jugador2_nombre)}
-                            <span class="player-shortcut">Tecla: 2</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- tipo de accion -->
-                <div>
-                    <div class="form-label">Tipo de Acción</div>
-                    <div class="action-buttons">
-                        ${Object.entries(TIPOS_ACCION).map(([key, config]) => `
-                            <button class="action-btn ${scoutingState.tipoAccion === key ? 'selected' : ''}"
-                                    data-action="${key}">
-                                ${config.label}
-                                <span class="shortcut-hint">${config.key.toUpperCase()}</span>
-                            </button>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <!-- subtipos (se muestran segun la accion seleccionada) -->
-                <div id="subtipo-container" style="${scoutingState.tipoAccion && scoutingState.tipoAccion !== 'ataque' ? '' : 'display:none;'}">
-                    <div class="form-label">Subtipo (Pulsa la tecla para registrar)</div>
-                    <div class="subtype-buttons" id="subtype-buttons">
-                        ${renderSubtipos()}
-                    </div>
-                </div>
-
-                <!-- accion actual -->
-                <div class="current-action" id="current-action">
-                    <div class="current-action-label">Acción Actual</div>
-                    <div class="current-action-value" id="current-action-text">Selecciona jugador y acción</div>
-                </div>
-
-                <!-- boton confirmar -->
-                <button class="confirm-action-btn" id="btn-confirmar">
-                    📝 Registrar Acción
-                </button>
-
-                <!-- deshacer -->
-                <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%; margin-top: 4px;">
-                    ↩️ Deshacer Última (Z)
-                </button>
-            </div>
-
-            <!-- timeline de acciones -->
-            <div class="timeline-container" id="timeline-container">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div class="timeline-title" style="margin-bottom: 0;">Historial de Acciones (${scoutingState.acciones.length})</div>
-                    <button class="btn btn-sm btn-secondary" id="btn-fullscreen-timeline" title="Alternar pantalla completa" style="padding: 4px 8px;">⛶</button>
-                </div>
-                <div class="timeline-items" id="timeline-items">
-                    ${renderTimeline()}
-                </div>
-            </div>
-
-            <!-- estadisticas en vivo -->
-            <div class="live-stats" id="live-stats">
-                ${renderLiveStats()}
-            </div>
-
-            <!-- modal de ataque gigante (wizard) -->
-            <div class="attack-modal ${scoutingState.allowFullscreenSelectors ? '' : 'inline-modal'}" id="attack-modal" style="display: none;">
-                <div class="attack-modal-content" id="attack-modal-content">
-                    <!-- Se rellena dinamicamente -->
-                </div>
-            </div>
+            ${htmlColumnas(paneles)}
         </div>
 
         <!-- modal de notas del partido -->
@@ -329,23 +438,24 @@ function renderScoutingUI(container) {
                                 <option value="">Todos los sets</option>
                                 <option value="1">Primer set</option>
                                 <option value="2">Segundo set</option>
+                                <option value="3">Tercer set</option>
                             </select>
                         </div>
                         <div style="flex: 1;">
                             <label class="form-label">Margen Antes (s)</label>
-                            <input type="number" id="vid-margin-pre" class="form-input" value="3" min="0" max="10">
+                            <input type="number" id="vid-margin-pre" class="form-input" value="${getPrefs().clipAntes}" min="0" max="10">
                         </div>
                         <div style="flex: 1;">
                             <label class="form-label">Margen Después (s)</label>
-                            <input type="number" id="vid-margin-post" class="form-input" value="1" min="0" max="10">
+                            <input type="number" id="vid-margin-post" class="form-input" value="${getPrefs().clipDespues}" min="0" max="10">
                         </div>
                     </div>
                     <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 0.9rem; padding: 8px 0;">
-                        <input type="checkbox" id="vid-mostrar-acciones" style="width: 16px; height: 16px; accent-color: #38bdf8;">
+                        <input type="checkbox" id="vid-mostrar-acciones" ${getPrefs().clipAcciones ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #38bdf8;">
                         🃏 Mostrar tarjeta con las acciones de cada punto en el vídeo
                     </label>
                     <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 0.9rem; padding: 8px 0; margin-top: -8px;">
-                        <input type="checkbox" id="vid-con-marcador" checked style="width: 16px; height: 16px; accent-color: #38bdf8;">
+                        <input type="checkbox" id="vid-con-marcador" ${getPrefs().clipMarcador ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #38bdf8;">
                         💯 Incluir marcador en el vídeo
                     </label>
                     <div id="vid-progress-container" style="display: none; margin-top: 8px;">
@@ -394,6 +504,17 @@ function renderScoutingUI(container) {
                         <label class="form-label">Subtipo (Detalle)</label>
                         <select id="edit-subtipo" class="form-input"></select>
                     </div>
+                    <div id="edit-grupo-detalle">
+                        <label class="form-label">Cómo Queda</label>
+                        <select id="edit-detalle" class="form-input"></select>
+                    </div>
+                    <div id="edit-grupo-saque">
+                        <label class="form-label">Tipo de Saque</label>
+                        <select id="edit-tipo-saque" class="form-input">
+                            <option value="">Sin anotar</option>
+                            ${TIPOS_SAQUE.map(t => `<option value="${t.label}">${t.label}</option>`).join('')}
+                        </select>
+                    </div>
                     <div>
                         <label class="form-label">Tiempo del Vídeo (segundos)</label>
                         <input type="number" id="edit-tiempo" class="form-input" step="0.01" min="0">
@@ -405,6 +526,7 @@ function renderScoutingUI(container) {
                             <option value="error">Error</option>
                             <option value="continuidad">Continuidad</option>
                             <option value="bloqueado">Bloqueado</option>
+                            <option value="neutra">Neutra</option>
                         </select>
                     </div>
                 </div>
@@ -438,6 +560,15 @@ function renderScoutingUI(container) {
                             <option value="Semifinal">Semifinal</option>
                             <option value="Partido por el Bronce">Partido por el Bronce</option>
                             <option value="Final">Final</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Lado de cada jugador</label>
+                        <select id="ajustes-lado" class="form-input" style="width: 100%; height: 38px;">
+                            <option value="">Sin indicar</option>
+                            <option value="4">${escapeHtml(partido.jugador1_nombre)} por 4 · ${escapeHtml(partido.jugador2_nombre)} por 2</option>
+                            <option value="2">${escapeHtml(partido.jugador1_nombre)} por 2 · ${escapeHtml(partido.jugador2_nombre)} por 4</option>
                         </select>
                     </div>
 
@@ -479,6 +610,11 @@ function renderScoutingUI(container) {
         </div>
     `;
 
+    const restablecerPaneles = setupPaneles(Boolean(hasVideo));
+    document.getElementById('btn-restablecer-paneles').addEventListener('click', () => {
+        restablecerPaneles();
+        showToast('Paneles en su tamaño y posición originales', 'info');
+    });
     setupActionPanelEvents(container);
     setupNotesEvents();
     setupEditActionEvents();
@@ -592,8 +728,8 @@ function setupEditActionEvents() {
         if (setNum) filters.set_numero = parseInt(setNum, 10);
         if (mostrarAcciones) filters.mostrar_acciones = true;
         filters.con_marcador = conMarcador;
-        filters.pre_margin = mPre ? parseFloat(mPre) : 3;
-        filters.post_margin = mPost ? parseFloat(mPost) : 1;
+        filters.pre_margin = mPre ? parseFloat(mPre) : getPrefs().clipAntes;
+        filters.post_margin = mPost ? parseFloat(mPost) : getPrefs().clipDespues;
 
         btnRun.disabled = true;
         btnRun.textContent = '⏳ Generando...';
@@ -625,6 +761,14 @@ function setupEditActionEvents() {
     const tipoSelect = document.getElementById('edit-tipo');
     tipoSelect.addEventListener('change', (e) => {
         populateEditSubtipo(e.target.value, '');
+        populateEditDetalle(e.target.value, '');
+        document.getElementById('edit-grupo-saque').hidden = e.target.value !== 'saque';
+    });
+
+    // en defensa y colocación, cómo queda decide el resultado
+    document.getElementById('edit-detalle').addEventListener('change', (e) => {
+        const calidad = CALIDADES[tipoSelect.value]?.find(c => c.detalle === e.target.value);
+        if (calidad) document.getElementById('edit-resultado').value = calidad.resultado;
     });
 
     btnSave.addEventListener('click', async () => {
@@ -634,24 +778,18 @@ function setupEditActionEvents() {
             jugador_nombre: document.getElementById('edit-jugador').value,
             tipo_accion: document.getElementById('edit-tipo').value,
             subtipo: document.getElementById('edit-subtipo').value,
+            detalle: document.getElementById('edit-detalle').value,
             resultado: document.getElementById('edit-resultado').value,
+            tipo_saque: document.getElementById('edit-tipo').value === 'saque' ? document.getElementById('edit-tipo-saque').value : '',
             video_timestamp: parseFloat(document.getElementById('edit-tiempo').value) || 0
         };
 
-        await window.api.updateAccion(scoutingState.editingActionId, updatedData);
-        
-        // update local state
-        const idx = scoutingState.acciones.findIndex(a => a.id === scoutingState.editingActionId);
-        if (idx !== -1) {
-            scoutingState.acciones[idx] = { ...scoutingState.acciones[idx], ...updatedData };
-        }
+        await modificarAcciones({ cambios: { [scoutingState.editingActionId]: updatedData } });
 
         showToast('Acción actualizada', 'success');
         modal.style.display = 'none';
         scoutingState.wizardModalAbierto = false;
         scoutingState.editingActionId = null;
-        
-        refreshTimelineAndStats();
     });
 }
 
@@ -726,7 +864,6 @@ function setupVideoPlayer(container) {
             const ytId = getYoutubeId(scoutingState.partido.video_url);
             const videoContainer = document.getElementById('video-container');
             if (videoContainer && ytId) {
-                document.querySelector('.scouting-layout')?.classList.remove('youtube-choice-active');
                 videoContainer.innerHTML = `
                     <div style="position:relative; width:100%; height:100%; aspect-ratio:16/9; background:#000;">
                         <iframe id="yt-iframe-player" src="${ytEmbedUrl(ytId)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%; height:100%; border:none;"></iframe>
@@ -740,7 +877,6 @@ function setupVideoPlayer(container) {
         });
 
         btnDownload.addEventListener('click', () => {
-            document.querySelector('.scouting-layout')?.classList.remove('youtube-choice-active');
             showToast('Preparando vídeo y análisis local de silbatos…', 'info');
             setupYoutubeDownload(container);
         });
@@ -749,6 +885,14 @@ function setupVideoPlayer(container) {
 
     const video = document.getElementById('local-video');
     if (!video) return;
+
+    // seguimos por donde iba y a la velocidad elegida en Ajustes
+    video.addEventListener('loadedmetadata', () => {
+        const previo = tiemposVideo.get(scoutingState.partidoId);
+        if (previo?.url === scoutingState.partido.video_url) video.currentTime = previo.segundo;
+        video.playbackRate = scoutingState.videoSpeed;
+        document.getElementById('speed-indicator').textContent = `${scoutingState.videoSpeed}x`;
+    }, { once: true });
 
     const progressBar = document.getElementById('video-progress-bar');
     const timeDisplay = document.getElementById('video-time');
@@ -878,10 +1022,7 @@ function setupActionPanelEvents(container) {
     // selector de jugador
     document.querySelectorAll('.player-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            scoutingState.jugadorSeleccionado = btn.dataset.player;
-            document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            updateCurrentActionText();
+            seleccionarJugador(btn.dataset.player);
         });
     });
 
@@ -890,6 +1031,8 @@ function setupActionPanelEvents(container) {
     if (switchFullscreen) {
         switchFullscreen.addEventListener('change', (e) => {
             scoutingState.allowFullscreenSelectors = e.target.checked;
+            savePrefs({ selectoresPantallaCompleta: e.target.checked });
+            e.target.blur(); // con el foco en la casilla los atajos no funcionan
             const modal = document.getElementById('attack-modal');
             if (scoutingState.allowFullscreenSelectors) {
                 modal.classList.remove('inline-modal');
@@ -910,26 +1053,25 @@ function setupActionPanelEvents(container) {
     const scoreLocal = document.getElementById('score-local');
     const scoreRival = document.getElementById('score-rival');
 
-    scoreLocal.addEventListener('click', () => updateScore('local', 1));
+    scoreLocal.addEventListener('click', () => { updateScore('local', 1); guardarPartido(); });
     scoreLocal.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         updateScore('local', -1);
+        guardarPartido();
     });
 
-    scoreRival.addEventListener('click', () => updateScore('rival', 1));
+    scoreRival.addEventListener('click', () => { updateScore('rival', 1); guardarPartido(); });
     scoreRival.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         updateScore('rival', -1);
+        guardarPartido();
     });
 
     // cambiar saque manual si se clica en el indicador
-    document.getElementById('server-local').addEventListener('click', () => setServer('local'));
-    document.getElementById('server-rival').addEventListener('click', () => setServer('rival'));
+    document.getElementById('server-local').addEventListener('click', () => { setServer('local'); recordarMarcador(); updateCurrentActionText(); });
+    document.getElementById('server-rival').addEventListener('click', () => { setServer('rival'); recordarMarcador(); updateCurrentActionText(); });
 
     // Ya no hacemos setup inicial del modal de ataque aqui, se hace en renderAttackModal()
-    // boton confirmar manual
-    document.getElementById('btn-confirmar').addEventListener('click', registrarAccion);
-
     // boton deshacer
     document.getElementById('btn-undo').addEventListener('click', deshacerUltimaAccion);
 
@@ -945,8 +1087,8 @@ function setupActionPanelEvents(container) {
         if (!confirm(`¿Finalizar el set ${scoutingState.setActual}?\n\nVictoria para: ${nombreGanador} (${scoutingState.marcadorLocal}-${scoutingState.marcadorRival})`)) {
             return;
         }
-        // registramos el final de set en bbdd
-        await window.api.createAccion({
+        // registramos el final de set, también en el historial para poder deshacerlo
+        const finSet = {
             partido_id: scoutingState.partidoId,
             jugador_nombre: scoutingState.partido.jugador1_nombre,
             complejo: 'K1',
@@ -958,15 +1100,19 @@ function setupActionPanelEvents(container) {
             marcador_rival: scoutingState.marcadorRival.toString(),
             video_timestamp: getVideoTimestamp(),
             zona_campo: ''
-        });
+        };
+        finSet.id = await window.api.createAccion(finSet);
+        scoutingState.acciones.push(finSet);
 
         // pasamos al siguiente set
         scoutingState.setActual++;
         scoutingState.marcadorLocal = 0;
         scoutingState.marcadorRival = 0;
-        scoutingState.equipoAlSaque = 'local';
+        setServer(getPrefs().saqueInicial);
         updateScoreUI();
+        updateCurrentActionText();
         refreshTimelineAndStats();
+        await guardarPartido();
         showToast(`Set finalizado. ¡Comienza el set ${scoutingState.setActual}!`, 'success');
     });
 
@@ -989,17 +1135,13 @@ function setupActionPanelEvents(container) {
 
     // pantalla completa historial
     document.getElementById('btn-fullscreen-timeline').addEventListener('click', () => {
-        const tc = document.getElementById('timeline-container');
-        tc.classList.toggle('fullscreen-mode');
-        // Quitar o poner el body overflow si queremos bloquear el scroll de fondo
-        if (tc.classList.contains('fullscreen-mode')) {
-            document.getElementById('btn-fullscreen-timeline').textContent = '✖ Cerrar';
-        } else {
-            document.getElementById('btn-fullscreen-timeline').textContent = '⛶';
-        }
+        const ampliado = document.querySelector('.modulo[data-modulo="historial"]').classList.toggle('modulo-ampliado');
+        document.getElementById('btn-fullscreen-timeline').textContent = ampliado ? '✖ Cerrar' : '⛶';
     });
 
     router.registerDestroy(() => {
+        const video = document.getElementById('local-video');
+        if (video?.currentTime) tiemposVideo.set(scoutingState.partidoId, { url: scoutingState.partido.video_url, segundo: video.currentTime });
         limpiarShortcuts();
         if (mouseWhistleHandler) document.removeEventListener('mousedown', mouseWhistleHandler);
         mouseWhistleHandler = null;
@@ -1015,8 +1157,9 @@ function setupKeyboardShortcuts(container) {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
         if (router.getCurrentPage() !== 'scouting') return;
 
-        // Si el modal wizard está abierto, ignoramos los atajos globales para no interferir
-        if (scoutingState.wizardModalAbierto && e.key !== 'Escape') return;
+        // Con el asistente abierto mandan sus teclas (las trata processSubtypeKey). El resto de atajos
+        // solo siguen activos en algunas acciones: cambiar de jugador o de acción, marcar el resultado o mover el vídeo
+        if (scoutingState.wizardModalAbierto && e.key !== 'Escape' && (opcionPorTecla(e.key) || !asistenteSimple())) return;
 
         // ignorar si tiene modificadores para permitir ctrl+c, ctrl+v, etc
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1026,17 +1169,8 @@ function setupKeyboardShortcuts(container) {
 
         if (!shortcut) return;
 
-        // Si es 1 o 2 y estamos en recepcion/defensa, IGNORAMOS el atajo global
-        // para que processSubtypeKey pueda procesarlo (y no llamamos a preventDefault)
-        if (shortcut.action === 'selectPlayer' && (scoutingState.tipoAccion === 'recepcion' || scoutingState.tipoAccion === 'defensa')) {
-            return;
-        }
-
-        // Un subtipo activo tiene prioridad sobre cualquier atajo global.
-        if (scoutingState.tipoAccion) {
-            const sub = subtypeForKey('playa', scoutingState.tipoAccion, key);
-            if (sub) return;
-        }
+        // estas acciones no son de ningún jugador
+        if (shortcut.action === 'selectPlayer' && ['rival', 'error_general'].includes(scoutingState.tipoAccion)) return;
 
         e.preventDefault();
 
@@ -1045,10 +1179,7 @@ function setupKeyboardShortcuts(container) {
                 const playerName = shortcut.value === 1
                     ? scoutingState.partido.jugador1_nombre
                     : scoutingState.partido.jugador2_nombre;
-                scoutingState.jugadorSeleccionado = playerName;
-                document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
-                document.querySelector(`[data-player="${playerName}"]`)?.classList.add('active');
-                updateCurrentActionText();
+                seleccionarJugador(playerName);
                 break;
 
             case 'selectAction':
@@ -1065,33 +1196,7 @@ function setupKeyboardShortcuts(container) {
                     // Double Enter
                     clearTimeout(scoutingState.enterTimer);
                     scoutingState.enterTimer = null;
-                    
-                    const data = {
-                        partido_id: scoutingState.partidoId,
-                        jugador_nombre: scoutingState.partido.jugador1_nombre,
-                        complejo: scoutingState.equipoAlSaque === 'rival' ? 'K1' : 'K2',
-                        tipo_accion: 'rival',
-                        subtipo: 'Acierto Rival',
-                        resultado: 'error',
-                        set_numero: scoutingState.setActual,
-                        marcador_local: scoutingState.marcadorLocal.toString(),
-                        marcador_rival: scoutingState.marcadorRival.toString(),
-                        video_timestamp: getVideoTimestamp(),
-                        zona_campo: ''
-                    };
-                    
-                    window.api.createAccion(data).then(id => {
-                        data.id = id;
-                        scoutingState.acciones.push(data);
-                        updateScore('rival', 1);
-                        
-                        const panel = document.querySelector('.action-panel');
-                        panel.classList.add('action-flash');
-                        setTimeout(() => panel.classList.remove('action-flash'), 500);
-                        
-                        refreshTimelineAndStats();
-                        showToast('Acierto del rival registrado', 'info');
-                    });
+                    registrarPuntoSuelto('rival', 'Acierto Rival', 'error', 'Acierto del rival registrado');
                 } else {
                     scoutingState.enterTimer = setTimeout(() => {
                         scoutingState.enterTimer = null;
@@ -1109,64 +1214,12 @@ function setupKeyboardShortcuts(container) {
                     // Double Backspace -> Error Rival
                     clearTimeout(scoutingState.backspaceTimer);
                     scoutingState.backspaceTimer = null;
-                    
-                    const data = {
-                        partido_id: scoutingState.partidoId,
-                        jugador_nombre: scoutingState.partido.jugador1_nombre,
-                        complejo: scoutingState.equipoAlSaque === 'rival' ? 'K1' : 'K2',
-                        tipo_accion: 'rival',
-                        subtipo: 'Error Rival',
-                        resultado: 'punto', // Error del rival = Punto nuestro
-                        set_numero: scoutingState.setActual,
-                        marcador_local: scoutingState.marcadorLocal.toString(),
-                        marcador_rival: scoutingState.marcadorRival.toString(),
-                        video_timestamp: getVideoTimestamp(),
-                        zona_campo: ''
-                    };
-                    
-                    window.api.createAccion(data).then(id => {
-                        data.id = id;
-                        scoutingState.acciones.push(data);
-                        updateScore('local', 1); // Punto para nosotros
-                        
-                        const panel = document.querySelector('.action-panel');
-                        panel.classList.add('action-flash');
-                        setTimeout(() => panel.classList.remove('action-flash'), 500);
-                        
-                        refreshTimelineAndStats();
-                        showToast('Error del Rival registrado (punto a favor)', 'success');
-                    });
+                    registrarPuntoSuelto('rival', 'Error Rival', 'punto', 'Error del rival registrado (punto a favor)');
                 } else {
                     scoutingState.backspaceTimer = setTimeout(() => {
                         // Single Backspace -> Error General
                         scoutingState.backspaceTimer = null;
-                        
-                        const data = {
-                            partido_id: scoutingState.partidoId,
-                            jugador_nombre: scoutingState.partido.jugador1_nombre,
-                            complejo: scoutingState.equipoAlSaque === 'rival' ? 'K1' : 'K2',
-                            tipo_accion: 'error_general',
-                            subtipo: 'Error',
-                            resultado: 'error', // Error nuestro = Punto rival
-                            set_numero: scoutingState.setActual,
-                            marcador_local: scoutingState.marcadorLocal.toString(),
-                            marcador_rival: scoutingState.marcadorRival.toString(),
-                            video_timestamp: getVideoTimestamp(),
-                            zona_campo: ''
-                        };
-                        
-                        window.api.createAccion(data).then(id => {
-                            data.id = id;
-                            scoutingState.acciones.push(data);
-                            updateScore('rival', 1); // Punto para el rival
-                            
-                            const panel = document.querySelector('.action-panel');
-                            panel.classList.add('action-flash');
-                            setTimeout(() => panel.classList.remove('action-flash'), 500);
-                            
-                            refreshTimelineAndStats();
-                            showToast('Error General registrado (punto rival)', 'error');
-                        });
+                        registrarPuntoSuelto('error_general', 'Error', 'error', 'Error general registrado (punto rival)');
                     }, 300);
                 }
                 break;
@@ -1239,36 +1292,15 @@ function setupKeyboardShortcuts(container) {
         
         if (e.key === 'Escape') {
             if (scoutingState.wizardModalAbierto) {
-                closeWizardModal();
+                limpiarSeleccion();
                 return;
             } else if (scoutingState.tipoAccion) {
-                scoutingState.tipoAccion = null;
-                scoutingState.subtipo = null;
-                document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
-                document.getElementById('subtipo-container').style.display = 'none';
-                updateCurrentActionText();
+                limpiarSeleccion();
                 return;
             }
         }
 
-        if (scoutingState.wizardModalAbierto) {
-            handleWizardKey(e.key.toLowerCase());
-            return;
-        }
-
-        // si hay una accion seleccionada, buscamos si la tecla coincide con un subtipo
-        if (scoutingState.tipoAccion) {
-            const subs = SUBTIPOS[scoutingState.tipoAccion];
-            if (subs) {
-                const sub = subtypeForKey('playa', scoutingState.tipoAccion, e.key);
-                if (sub) {
-                    e.preventDefault();
-                    scoutingState.subtipo = sub.label;
-                    if (scoutingState.ataqueModalAbierto) closeAttackModal();
-                    registrarAccion();
-                }
-            }
-        }
+        if (scoutingState.wizardModalAbierto) handleWizardKey(e);
     };
 
     document.addEventListener('keydown', keyHandler);
@@ -1281,9 +1313,7 @@ function setupKeyboardShortcuts(container) {
             if (e.repeat) return; // ignoramos el autorepeat del SO
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
             if (router.getCurrentPage() !== 'scouting') return;
-            if (scoutingState.tipoAccion) {
-                if (subtypeForKey('playa', scoutingState.tipoAccion, e.key)) return;
-            }
+            if (opcionPorTecla(e.key)) return;
             const video = document.getElementById('local-video');
             if (video) {
                 video.playbackRate = 3;
@@ -1346,227 +1376,118 @@ function limpiarShortcuts() {
 function selectActionType(action) {
     scoutingState.tipoAccion = action;
     scoutingState.subtipo = null;
+    scoutingState.detalle = null;
     
     document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
     document.querySelector(`[data-action="${action}"]`)?.classList.add('selected');
 
-    if (action === 'ataque' || action === 'bloqueo' || action === 'saque') {
-        openWizardModal(action);
-        document.getElementById('subtipo-container').style.display = 'none';
-    } else {
-        const subtipoContainer = document.getElementById('subtipo-container');
-        subtipoContainer.style.display = '';
-        document.getElementById('subtype-buttons').innerHTML = renderSubtipos();
-        
-        // click events
-        document.querySelectorAll('.subtype-btn').forEach(sb => {
-            sb.addEventListener('click', () => {
-                scoutingState.subtipo = sb.dataset.subtype;
-                registrarAccion();
-            });
-        });
-    }
+    openWizardModal(action);
     updateCurrentActionText();
+}
+
+const esAvanzado = () => getPrefs().modoEstadisticas === 'avanzado';
+
+// Acciones con las que siguen activos los demás atajos mientras se elige
+const asistenteSimple = () => scoutingState.wizardModalAbierto
+    && ['recepcion', 'colocacion', 'defensa', 'rival', 'error_general'].includes(scoutingState.wizardActionType);
+
+function pasoActual() {
+    const tipo = scoutingState.wizardActionType;
+    if (!tipo) return null;
+    if (tipo === 'rival') return { opciones: [{ label: 'Acierto del rival (Punto Rival)', key: '1', resultado: 'error' }, { label: 'Error del rival (Punto nuestro)', key: '2', resultado: 'punto' }] };
+    if (tipo === 'error_general') return { opciones: [{ label: 'Error (Punto Rival)', key: '1', resultado: 'error' }] };
+    if (tipo === 'recepcion') {
+        return {
+            opciones: SUBTIPOS.recepcion.map(({ label }, i) => ({
+                label, key: keyFor('playa', `subtype-recepcion-${i}`), subtipo: label, resultado: label === 'Error (0)' ? 'error' : 'continuidad'
+            })),
+            sinDetallar: esAvanzado()
+        };
+    }
+    const paso = pasoAsistente(tipo, esAvanzado() ? 'avanzado' : 'simple', scoutingState.elegido);
+    return { ...paso, opciones: paso.opciones.map(o => (o.atajo ? { ...o, key: keyFor('playa', o.atajo) } : o)) };
+}
+
+const opcionPorTecla = (tecla) => scoutingState.wizardModalAbierto
+    && pasoActual()?.opciones.find(o => o.key.toLowerCase() === tecla.toLowerCase());
+
+// Guarda lo elegido y registra la acción, o pasa al paso siguiente si falta algo
+function elegirOpcion({ golpe, subtipo, detalle, resultado }) {
+    const { elegido } = scoutingState;
+    if (golpe) elegido.golpe = golpe;
+    if (subtipo) elegido.subtipo = scoutingState.subtipo = subtipo;
+    if (detalle) scoutingState.detalle = detalle;
+    if (resultado) return registrarAccion(resultado);
+    renderWizardModal();
 }
 
 function openWizardModal(actionType) {
     scoutingState.wizardModalAbierto = true;
     scoutingState.wizardActionType = actionType;
-    scoutingState.attackWizard = { step: 1, type: null, dir: null, result: null };
+    scoutingState.elegido = {};
     document.getElementById('attack-modal').style.display = 'flex';
     renderWizardModal();
 }
 
-function closeWizardModal() {
+function ocultarAsistente() {
     scoutingState.wizardModalAbierto = false;
+    scoutingState.wizardActionType = null;
     document.getElementById('attack-modal').style.display = 'none';
-    
-    if ((scoutingState.tipoAccion === 'ataque' || scoutingState.tipoAccion === 'bloqueo' || scoutingState.tipoAccion === 'saque') && !scoutingState.subtipo) {
-        // cancelado
-        scoutingState.tipoAccion = null;
-        document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
-        updateCurrentActionText();
-    }
 }
-
-const getAttackTypes = () => {
-    return [
-        { label: 'Ataque', key: keyFor('playa', 'wizard-attack') },
-        { label: 'Toque', key: keyFor('playa', 'wizard-touch') },
-        { label: 'Acelerada', key: keyFor('playa', 'wizard-accelerated') },
-        { label: 'Rejuego', key: keyFor('playa', 'wizard-replay') },
-        { label: 'Lucha', key: keyFor('playa', 'wizard-fight') }
-    ];
-};
-const ATTACK_DIRS_FULL = [
-    { label: 'Línea Larga', key: '1' },
-    { label: 'Línea Corta', key: '2' },
-    { label: 'Diago Larga', key: '3' },
-    { label: 'Diago Corta', key: '4' },
-    { label: 'Centro / Medio', key: '5' }
-];
-const ATTACK_DIRS_SIMPLE = [
-    { label: 'Línea', key: '1' },
-    { label: 'Diagonal', key: '2' },
-    { label: 'Centro / Medio', key: '3' }
-];
-const ATTACK_RESULTS = [
-    { label: 'Punto', key: '1', result: 'punto' },
-    { label: 'Error', key: '2', result: 'error' },
-    { label: 'Continuidad (En sistema)', key: '3', result: 'continuidad' },
-    { label: 'Continuidad (Fuera de sistema)', key: '4', result: 'continuidad' },
-    { label: 'Bloqueado (Punto Rival)', key: '5', result: 'bloqueado' },
-    { label: 'Bloqueado (Sigue en juego)', key: '6', result: 'continuidad' }
-];
-const SAQUE_RESULTS = [
-    { label: 'Punto (Ace)', key: '1', result: 'punto' },
-    { label: 'Error', key: '2', result: 'error' },
-    { label: 'En Sistema', key: '3', result: 'continuidad' },
-    { label: 'Fuera de Sistema', key: '4', result: 'continuidad' }
-];
-const BLOQUEO_RESULTS = [
-    { label: 'Punto (Bloqueo)', key: '1', result: 'punto' },
-    { label: 'Error', key: '2', result: 'error' },
-    { label: 'Continuidad', key: '3', result: 'continuidad' }
-];
-const LUCHA_RESULTS = [
-    { label: 'Punto', key: '1', result: 'punto' },
-    { label: 'Error', key: '2', result: 'error' },
-    { label: 'Sigue en juego', key: '3', result: 'continuidad' }
-];
 
 function renderWizardModal() {
     const container = document.getElementById('attack-modal-content');
-    const wiz = scoutingState.attackWizard;
-    const actionType = scoutingState.wizardActionType; // 'ataque' o 'bloqueo'
-    let title = '';
-    let options = [];
-
-    if (actionType === 'ataque') {
-        if (wiz.step === 1) {
-            title = '1. Tipo de Golpe';
-            options = getAttackTypes();
-        } else if (wiz.step === 2) {
-            if (wiz.type.label === 'Lucha') {
-                title = `Resultado (Lucha)`;
-                options = LUCHA_RESULTS;
-            } else {
-                title = `2. Dirección (${wiz.type.label})`;
-                options = wiz.type.label === 'Ataque' ? ATTACK_DIRS_SIMPLE : ATTACK_DIRS_FULL;
-            }
-        } else if (wiz.step === 3) {
-            title = `3. Resultado (${wiz.type.label} > ${wiz.dir.label})`;
-            options = ATTACK_RESULTS;
-        }
-    } else if (actionType === 'bloqueo') {
-        if (wiz.step === 1) {
-            title = 'Resultado del Bloqueo';
-            options = BLOQUEO_RESULTS;
-        }
-    } else if (actionType === 'saque') {
-        if (wiz.step === 1) {
-            title = 'Resultado del Saque';
-            options = SAQUE_RESULTS;
-        }
-    }
+    const actionType = scoutingState.wizardActionType;
+    const { elegido } = scoutingState;
+    const { titulo, opciones, saltar, sinDetallar } = pasoActual();
+    const deUnJugador = !['rival', 'error_general'].includes(actionType);
+    const camino = [elegido.subtipo || elegido.golpe, titulo].filter(Boolean).join(' › ');
 
     container.innerHTML = `
-        <h2>${title}</h2>
+        <h2>${TIPOS_ACCION[actionType].label}${deUnJugador ? ` de ${escapeHtml(scoutingState.jugadorSeleccionado)}` : ''}</h2>
+        ${camino ? `<div class="asistente-camino">${camino}</div>` : ''}
+        ${actionType === 'saque' && esAvanzado() ? `
+            <div class="tipos-saque" role="group" aria-label="Tipo de saque">
+                ${TIPOS_SAQUE.map(({ label, atajo }) => {
+                    const activo = tipoSaqueDe(scoutingState.jugadorSeleccionado) === label;
+                    return `<button class="ajuste-opt ${activo ? 'active' : ''}" aria-pressed="${activo}" data-tipo-saque="${label}">${label} (${keyFor('playa', atajo).toUpperCase()})</button>`;
+                }).join('')}
+            </div>` : ''}
         <div class="attack-grid">
-            ${options.map(opt => `
-                <button class="attack-option-btn wizard-btn" data-key="${opt.key}">
+            ${opciones.map((opt, i) => `
+                <button class="attack-option-btn wizard-btn" data-opcion="${i}">
                     ${opt.label}
                     <span class="attack-shortcut">${opt.key.toUpperCase()}</span>
                 </button>
             `).join('')}
         </div>
         <div class="attack-hint">Pulsa la tecla correspondiente para seleccionar</div>
-        <button class="btn btn-secondary mt-16" id="btn-close-attack">Cancelar (Esc)</button>
+        <div class="asistente-pie">
+            ${saltar ? '<button class="btn btn-secondary mt-16" id="btn-saltar">Saltar este paso</button>' : ''}
+            ${sinDetallar ? '<button class="btn btn-secondary mt-16" id="btn-sin-detallar">Registrar sin detallar</button>' : ''}
+            <button class="btn btn-secondary mt-16" id="btn-close-attack">Cancelar (Esc)</button>
+        </div>
     `;
 
-    document.getElementById('btn-close-attack').addEventListener('click', closeWizardModal);
-    document.querySelectorAll('.wizard-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            handleWizardKey(btn.dataset.key);
-        });
+    document.getElementById('btn-close-attack').addEventListener('click', limpiarSeleccion);
+    document.getElementById('btn-sin-detallar')?.addEventListener('click', () => registrarAccion());
+    document.getElementById('btn-saltar')?.addEventListener('click', () => {
+        elegido.saltado = true;
+        renderWizardModal();
     });
+    container.querySelectorAll('[data-tipo-saque]').forEach(btn => btn.addEventListener('click', () => elegirTipoSaque(btn.dataset.tipoSaque)));
+    container.querySelectorAll('.wizard-btn').forEach(btn => btn.addEventListener('click', () => elegirOpcion(opciones[btn.dataset.opcion])));
 }
 
-function handleWizardKey(key) {
-    const wiz = scoutingState.attackWizard;
-    const actionType = scoutingState.wizardActionType;
-    
-    if (actionType === 'ataque') {
-        if (wiz.step === 1) {
-            const opt = getAttackTypes().find(o => o.key === key);
-            if (opt) {
-                wiz.type = opt;
-                if (opt.label === 'Rejuego') {
-                    // si es rejuego cortamos directo y mandamos continuidad
-                    scoutingState.subtipo = 'Rejuego';
-                    closeWizardModal();
-                    registrarAccion('continuidad');
-                } else {
-                    wiz.step = 2;
-                    renderWizardModal();
-                }
-            }
-        } else if (wiz.step === 2) {
-            if (wiz.type.label === 'Lucha') {
-                const opt = LUCHA_RESULTS.find(o => o.key === key);
-                if (opt) {
-                    wiz.result = opt;
-                    scoutingState.subtipo = 'Lucha';
-                    const res = wiz.result.result;
-                    closeWizardModal();
-                    registrarAccion(res);
-                }
-            } else {
-                const validOpts = wiz.type.label === 'Ataque' ? ATTACK_DIRS_SIMPLE : ATTACK_DIRS_FULL;
-                const opt = validOpts.find(o => o.key === key);
-                if (opt) {
-                    wiz.dir = opt;
-                    wiz.step = 3;
-                    renderWizardModal();
-                }
-            }
-        } else if (wiz.step === 3) {
-            const opt = ATTACK_RESULTS.find(o => o.key === key);
-            if (opt) {
-                wiz.result = opt;
-                scoutingState.subtipo = `${wiz.type.label} - ${wiz.dir.label}`;
-                const res = wiz.result.result;
-                closeWizardModal();
-                registrarAccion(res);
-            }
-        }
-    } else if (actionType === 'bloqueo') {
-        if (wiz.step === 1) {
-            const opt = BLOQUEO_RESULTS.find(o => o.key === key);
-            if (opt) {
-                wiz.result = opt;
-                scoutingState.subtipo = opt.label;
-                const res = wiz.result.result;
-                closeWizardModal();
-                registrarAccion(res);
-            }
-        }
-    } else if (actionType === 'saque') {
-        if (wiz.step === 1) {
-            const opt = SAQUE_RESULTS.find(o => o.key === key);
-            if (opt) {
-                wiz.result = opt;
-                if (opt.label === 'En Sistema' || opt.label === 'Fuera de Sistema') {
-                    scoutingState.subtipo = opt.label;
-                } else {
-                    scoutingState.subtipo = opt.label;
-                }
-                const res = wiz.result.result;
-                closeWizardModal();
-                registrarAccion(res);
-            }
-        }
+function handleWizardKey(e) {
+    if (scoutingState.wizardActionType === 'saque' && esAvanzado()) {
+        const tipo = TIPOS_SAQUE.find(t => keyFor('playa', t.atajo).toLowerCase() === e.key.toLowerCase());
+        if (tipo) return elegirTipoSaque(tipo.label);
     }
+    const opcion = opcionPorTecla(e.key);
+    if (!opcion) return;
+    e.preventDefault();
+    elegirOpcion(opcion);
 }
 
 // control del marcador
@@ -1579,6 +1500,7 @@ function updateScore(team, delta) {
     scoutingState.marcadorRival = score.rival;
     if (delta > 0) setServer(team);
     updateScoreUI();
+    updateCurrentActionText();
 }
 
 function setServer(team) {
@@ -1587,10 +1509,16 @@ function setServer(team) {
     document.getElementById('server-rival').classList.toggle('active', team === 'rival');
 }
 
+function textoSet() {
+    const sets = setsGanados(scoutingState.acciones);
+    return `SET ${scoutingState.setActual}${sets.local || sets.rival ? ` · ${sets.local}-${sets.rival}` : ''}`;
+}
+
 function updateScoreUI() {
     document.getElementById('score-local').textContent = scoutingState.marcadorLocal;
     document.getElementById('score-rival').textContent = scoutingState.marcadorRival;
-    document.getElementById('set-label').textContent = `SET ${scoutingState.setActual}`;
+    document.getElementById('set-label').textContent = textoSet();
+    document.getElementById('btn-finalizar-set').classList.toggle('set-ganado', setTerminado(estadoMarcador(), reglasSet()));
 }
 
 // funciones de video
@@ -1703,21 +1631,29 @@ async function registrarAccion(forceResult = null) {
         showToast('Selecciona un tipo de acción', 'error');
         return;
     }
+    ocultarAsistente();
+
+    // «Acierto Rival» y «Error General» son siempre un punto, no una acción que continúa
+    if (scoutingState.tipoAccion === 'rival' || scoutingState.tipoAccion === 'error_general') {
+        const esRival = scoutingState.tipoAccion === 'rival';
+        const aFavor = esRival && forceResult === 'punto';
+        limpiarSeleccion();
+        if (aFavor) return registrarPuntoSuelto('rival', 'Error Rival', 'punto', 'Error del rival registrado (punto a favor)');
+        return esRival
+            ? registrarPuntoSuelto('rival', 'Acierto Rival', 'error', 'Acierto del rival registrado')
+            : registrarPuntoSuelto('error_general', 'Error', 'error', 'Error general registrado (punto rival)');
+    }
 
     // validacion de inicio de rally
     const isFirstOfRally = scoutingState.acciones.length === 0 || 
+                           esFinSet(scoutingState.acciones[scoutingState.acciones.length - 1]) ||
                            ['punto', 'error', 'bloqueado'].includes(scoutingState.acciones[scoutingState.acciones.length - 1].resultado);
     
-    if (isFirstOfRally && scoutingState.tipoAccion !== 'rival' && scoutingState.tipoAccion !== 'error_general') {
+    if (getPrefs().avisarPrimerToque && isFirstOfRally) {
         const expectedAction = scoutingState.equipoAlSaque === 'local' ? 'saque' : 'recepcion';
         if (scoutingState.tipoAccion !== expectedAction) {
             if (!confirm(`⚠️ ALERTA: El equipo ${scoutingState.equipoAlSaque} tiene el saque. El primer toque de este punto debería ser "${expectedAction.toUpperCase()}".\n\n¿Ignorar y añadir de todos modos?`)) {
-                // reset estado y abortar
-                scoutingState.tipoAccion = null;
-                scoutingState.subtipo = null;
-                document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
-                document.getElementById('subtipo-container').style.display = 'none';
-                updateCurrentActionText();
+                limpiarSeleccion();
                 return;
             }
         }
@@ -1730,15 +1666,8 @@ async function registrarAccion(forceResult = null) {
     // por defecto todo es continuidad a menos que le demos a enter/backspace despues
     let res = (typeof forceResult === 'string') ? forceResult : 'continuidad';
 
-    // chequeo automatico de errores: si pulsamos el subtipo de error, lo marcamos como error
-    if (scoutingState.subtipo === 'Error (0)' || scoutingState.subtipo === 'Error de Ataque' || scoutingState.subtipo === 'Error (-)') {
-        res = 'error';
-    }
-
-    // defensa neutra no cuenta como punto ni como error
-    if (scoutingState.subtipo === 'Neutra') {
-        res = 'neutra';
-    }
+    // error marcado con la tecla de resultado: también es como ha quedado la defensa o la colocación
+    if (res === 'error' && CALIDADES[scoutingState.tipoAccion]) scoutingState.detalle = 'Error';
 
     // Detector de Ataque de Segundo Toque
     if (scoutingState.tipoAccion === 'ataque') {
@@ -1773,54 +1702,40 @@ async function registrarAccion(forceResult = null) {
         marcador_local: scoutingState.marcadorLocal.toString(),
         marcador_rival: scoutingState.marcadorRival.toString(),
         video_timestamp: getVideoTimestamp(),
-        zona_campo: '' // quitado por req
+        zona_campo: '', // quitado por req
+        // en el modo simple no se pregunta: se deja sin anotar
+        tipo_saque: scoutingState.tipoAccion === 'saque' && esAvanzado() ? tipoSaqueDe(scoutingState.jugadorSeleccionado) : '',
+        detalle: scoutingState.detalle || ''
     };
 
     const accionId = await window.api.createAccion(data);
     data.id = accionId;
     scoutingState.acciones.push(data);
 
-    // auto-sumar punto al equipo correcto
-    const scoreDelta = scoreDeltaForResult(res);
-    if (scoreDelta.local) {
-        updateScore('local', scoreDelta.local); // Nuestro jugador hace punto
-        guardarPartido(); // auto save score
-    } else if (scoreDelta.rival) {
-        updateScore('rival', scoreDelta.rival); // Nuestro jugador falla o es bloqueado, punto para el rival
-        guardarPartido(); // auto save score
-    }
-
-    // flash visual
-    const panel = document.querySelector('.action-panel');
-    panel.classList.add('action-flash');
-    setTimeout(() => panel.classList.remove('action-flash'), 500);
-
+    sumarPunto(res);
+    guardarPartido();
+    destellarPanel();
     refreshTimelineAndStats();
-
-    // reset parcial del estado
-    scoutingState.tipoAccion = null;
-    scoutingState.subtipo = null;
-    document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
-    document.getElementById('subtipo-container').style.display = 'none';
-
-    updateCurrentActionText();
-    showToast(`Acción guardada (J${data.jugador_id} - ${data.tipo_accion})`, 'success');
+    limpiarSeleccion();
+    // el siguiente toque es del compañero
+    if (getPrefs().pasarAlOtroJugador && ['recepcion', 'colocacion'].includes(data.tipo_accion) && res === 'continuidad') {
+        seleccionarJugador(companeroDe(data.jugador_nombre));
+    }
+    showToast(`${data.jugador_nombre}: ${TIPOS_ACCION[data.tipo_accion]?.label || data.tipo_accion}${[data.subtipo, data.detalle].filter(Boolean).map(t => ` · ${t}`).join('')}`, 'success');
 }
 
 function refreshTimelineAndStats() {
     const timelineItems = document.getElementById('timeline-items');
     const timelineTitle = document.querySelector('.timeline-title');
-    timelineTitle.textContent = `Historial de Acciones (${scoutingState.acciones.length})`;
+    timelineTitle.textContent = `Historial de Acciones (${scoutingState.acciones.filter(a => !esFinSet(a)).length})`;
     timelineItems.innerHTML = renderTimeline();
     
     // vincular eventos de eliminación
     timelineItems.querySelectorAll('.btn-delete-action').forEach(btn => {
         btn.addEventListener('click', async () => {
             const id = parseInt(btn.dataset.actionId, 10);
-            if (!confirm('¿Seguro que quieres eliminar esta acción?')) return;
-            await window.api.deleteAccion(id);
-            scoutingState.acciones = scoutingState.acciones.filter(a => a.id !== id);
-            refreshTimelineAndStats();
+            if (!confirmarBorrado('¿Seguro que quieres eliminar esta acción? El marcador se recalculará.')) return;
+            await modificarAcciones({ borrar: [id] });
         });
     });
 
@@ -1835,6 +1750,9 @@ function refreshTimelineAndStats() {
             document.getElementById('edit-jugador').value = action.jugador_nombre;
             document.getElementById('edit-tipo').value = action.tipo_accion;
             populateEditSubtipo(action.tipo_accion, action.subtipo || '');
+            populateEditDetalle(action.tipo_accion, action.detalle);
+            document.getElementById('edit-tipo-saque').value = action.tipo_saque || '';
+            document.getElementById('edit-grupo-saque').hidden = action.tipo_accion !== 'saque';
             document.getElementById('edit-resultado').value = action.resultado || 'continuidad';
             
             const tiempoInput = document.getElementById('edit-tiempo');
@@ -1868,12 +1786,8 @@ function refreshTimelineAndStats() {
             const idsStr = btn.dataset.rallyIds;
             if (!idsStr) return;
             const ids = idsStr.split(',').map(n => parseInt(n, 10));
-            if (!confirm('¿Seguro que quieres eliminar todas las acciones de este punto?')) return;
-            for (const id of ids) {
-                await window.api.deleteAccion(id);
-            }
-            scoutingState.acciones = scoutingState.acciones.filter(a => !ids.includes(a.id));
-            refreshTimelineAndStats();
+            if (!confirmarBorrado('¿Seguro que quieres eliminar todas las acciones de este punto? El marcador se recalculará.')) return;
+            await modificarAcciones({ borrar: ids });
         });
     });
 
@@ -1898,53 +1812,37 @@ async function deshacerUltimaAccion() {
     }
 
     const ultima = scoutingState.acciones[scoutingState.acciones.length - 1];
-    
-    // Si la accion deshecha tenia un resultado que sumaba punto, restarlo
-    if (ultima.resultado === 'punto') {
-        if (ultima.tipo_accion === 'error_general' || ultima.tipo_accion === 'rival') {
-            updateScore('local', -1);
-        } else {
-            updateScore('local', -1);
-        }
-    } else if (ultima.resultado === 'error' || ultima.resultado === 'bloqueado') {
-        if (ultima.tipo_accion === 'error_general' || ultima.tipo_accion === 'rival') {
-            updateScore('rival', -1);
-        } else {
-            updateScore('rival', -1);
-        }
+    await modificarAcciones({ borrar: [ultima.id] });
+    if (esFinSet(ultima)) {
+        showToast(`Set ${ultima.set_numero} reabierto`, 'info');
+        return;
     }
-
-    await window.api.undoLastAccion(scoutingState.partidoId);
-    scoutingState.acciones.pop();
-
-    refreshTimelineAndStats();
+    if (!['rival', 'error_general'].includes(ultima.tipo_accion)) seleccionarJugador(ultima.jugador_nombre);
     showToast('Última acción deshecha', 'info');
 }
 
 async function guardarPartido() {
-    const resultado = `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`;
+    const resultado = resultadoPartido(scoutingState.acciones, estadoMarcador(), reglasSet());
     scoutingState.partido.resultado = resultado;
+    recordarMarcador();
     await window.api.updatePartido(scoutingState.partidoId, { resultado });
 }
 
 // renders parciales
-function renderSubtipos() {
-    if (!scoutingState.tipoAccion) return '';
-    const subtipos = SUBTIPOS[scoutingState.tipoAccion] || [];
-    return subtipos.map(sub => `
-        <button class="subtype-btn ${scoutingState.subtipo === sub.label ? 'selected' : ''}" data-subtype="${sub.label}">
-            ${sub.label} <span class="shortcut-hint">${sub.key.toUpperCase()}</span>
-        </button>
-    `).join('');
-}
-
 function renderTimeline() {
     const rallies = [];
     let currentRally = [];
     const { acciones } = scoutingState;
+    const cambios = new Map(cambiosDeCampo(acciones, reglasSet()).map(c => [c.tras, c]));
 
     for (let i = 0; i < acciones.length; i++) {
         const a = acciones[i];
+        if (esFinSet(a)) {
+            if (currentRally.length) rallies.push({ marcador_local: currentRally[0].marcador_local, marcador_rival: currentRally[0].marcador_rival, acciones: currentRally });
+            currentRally = [];
+            rallies.push({ finSet: a });
+            continue;
+        }
         currentRally.push(a);
 
         const isPointOrError = ['punto', 'error', 'bloqueado'].includes(a.resultado);
@@ -1967,6 +1865,7 @@ function renderTimeline() {
                 acciones: currentRally
             });
             currentRally = [];
+            if (cambios.has(a.id)) rallies.push({ cambio: cambios.get(a.id) });
         }
     }
 
@@ -1979,6 +1878,12 @@ function renderTimeline() {
     }
 
     return rallies.reverse().map(rally => {
+        if (rally.cambio) return `<div class="cambio-campo-linea">🔄 Cambio de campo · ${rally.cambio.local}-${rally.cambio.rival}</div>`;
+        if (rally.finSet) {
+            const f = rally.finSet;
+            return `<div class="fin-set-linea">🏁 Set ${f.set_numero}: ${f.marcador_local}-${f.marcador_rival} · ${f.resultado === 'local' ? 'ganado' : 'perdido'}
+                <button class="btn-delete-action" data-action-id="${f.id}" title="Quitar este fin de set">×</button></div>`;
+        }
         const rallyIds = rally.acciones.map(a => a.id).join(',');
         const isFav = rally.acciones.length > 0 && rally.acciones.every(a => a.es_favorito);
         const header = `<div class="rally-header">
@@ -2006,7 +1911,9 @@ function renderTimeline() {
                     <span class="complex-badge">${labelComplejo}</span>
                     <strong>${playerTag}</strong>
                     ${(a.tipo_accion !== 'rival' && a.tipo_accion !== 'error_general') ? tipoLabel : ''}
+                    ${a.tipo_saque ? `· ${a.tipo_saque}` : ''}
                     ${a.subtipo ? `· ${a.subtipo}` : ''}
+                    ${a.detalle ? `· ${a.detalle}` : ''}
                     ${RESULTADOS[resultado]?.icon || ''}
                     <div style="margin-left: auto; display: flex; gap: 4px;">
                         <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción">✏️</button>
@@ -2022,32 +1929,25 @@ function renderTimeline() {
 
 function renderLiveStats() {
     const { acciones, partido } = scoutingState;
-    const stats = calcularStats(acciones, partido.jugador1_nombre, partido.jugador2_nombre);
+    const { jugador1: j1, jugador2: j2 } = calcularStats(acciones, partido.jugador1_nombre, partido.jugador2_nombre);
+    const jugadores = [[j1, escapeHtml(partido.jugador1_nombre)], [j2, escapeHtml(partido.jugador2_nombre)]];
 
-    const j1 = stats.jugador1;
-    const j2 = stats.jugador2;
+    const tarjeta = (titulo, etiqueta, pct, parte, clase = '') => `
+        <div class="live-stat-card" title="${titulo}">
+            <div class="live-stat-value ${clase}" style="font-size: 20px;">${pct}% <span style="font-size: 14px; opacity: 0.7;">(${parte})</span></div>
+            <div class="live-stat-label">${etiqueta}</div>
+        </div>`;
+
+    const porJugador = esAvanzado() ? [
+        ...jugadores.map(([j, nombre]) => tarjeta('Puntos con 1 ataque / recepciones', `FBSO ${nombre}`, j.sideOutFirstPct, `${j.fbsoPuntos}/${j.totalK1}`, 'text-accent')),
+        ...jugadores.map(([j, nombre]) => tarjeta('Puntos ganados / recepciones', `K1 General ${nombre}`, porcentaje(j.puntosK1, j.totalK1), `${j.puntosK1}/${j.totalK1}`))
+    ] : [
+        ...jugadores.map(([j, nombre]) => tarjeta('Puntos menos errores, entre los ataques. Entre paréntesis, los ataques', `Eficacia ataque ${nombre}`, j.eficaciaAtaque, j.totalAtaques, 'text-accent')),
+        ...jugadores.map(([j, nombre]) => tarjeta('Recepciones perfectas o buenas / recepciones', `Recepción en sistema ${nombre}`, j.recepcionEnSistemaPct, `${j.recepcionesEnSistema}/${j.totalRecepciones}`))
+    ];
 
     return `
-        <div class="live-stat-card">
-            <div class="live-stat-value text-accent" style="font-size: 20px;">${j1.sideOutFirstPct}% <span style="font-size: 14px; opacity: 0.7;">(${j1.fbsoPuntos}/${j1.totalK1})</span></div>
-            <div class="live-stat-label">FBSO ${escapeHtml(partido.jugador1_nombre)}</div>
-            <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos con 1 ataque / recepciones</div>
-        </div>
-        <div class="live-stat-card">
-            <div class="live-stat-value text-accent" style="font-size: 20px;">${j2.sideOutFirstPct}% <span style="font-size: 14px; opacity: 0.7;">(${j2.fbsoPuntos}/${j2.totalK1})</span></div>
-            <div class="live-stat-label">FBSO ${escapeHtml(partido.jugador2_nombre)}</div>
-            <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos con 1 ataque / recepciones</div>
-        </div>
-        <div class="live-stat-card">
-            <div class="live-stat-value" style="font-size: 20px;">${j1.totalK1 > 0 ? Math.round((j1.puntosK1 / j1.totalK1) * 100) : 0}% <span style="font-size: 14px; opacity: 0.7;">(${j1.puntosK1}/${j1.totalK1})</span></div>
-            <div class="live-stat-label">K1 General ${escapeHtml(partido.jugador1_nombre)}</div>
-            <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos ganados / recepciones</div>
-        </div>
-        <div class="live-stat-card">
-            <div class="live-stat-value" style="font-size: 20px;">${j2.totalK1 > 0 ? Math.round((j2.puntosK1 / j2.totalK1) * 100) : 0}% <span style="font-size: 14px; opacity: 0.7;">(${j2.puntosK1}/${j2.totalK1})</span></div>
-            <div class="live-stat-label">K1 General ${escapeHtml(partido.jugador2_nombre)}</div>
-            <div style="font-size: 10px; opacity: 0.5; margin-top: 2px;">Puntos ganados / recepciones</div>
-        </div>
+        ${porJugador.join('')}
         <div class="live-stat-card">
             <div class="live-stat-value" style="color: var(--accent-success)">${j1.killsAtaque + j2.killsAtaque}</div>
             <div class="live-stat-label">Ataques Ganadores</div>
@@ -2086,49 +1986,21 @@ function updateCurrentActionText() {
     text.textContent = parts.join(' → ');
 }
 
-function populateEditSubtipo(tipo, currentValue) {
-    const subtipoSelect = document.getElementById('edit-subtipo');
-    if (!subtipoSelect) return;
-    subtipoSelect.innerHTML = '<option value="">Sin definir</option>';
-    
-    if (SUBTIPOS[tipo]) {
-        SUBTIPOS[tipo].forEach(sub => {
-            const opt = document.createElement('option');
-            opt.value = sub.label;
-            opt.textContent = sub.label;
-            subtipoSelect.appendChild(opt);
-        });
-        
-        // Agregar las opciones del wizard de saque
-        if (tipo === 'saque') {
-            const extraSaque = ['En Sistema', 'Fuera de Sistema', 'Punto (Ace)', 'Error'];
-            extraSaque.forEach(lbl => {
-                if (!Array.from(subtipoSelect.options).some(o => o.value === lbl)) {
-                    const opt = document.createElement('option');
-                    opt.value = lbl;
-                    opt.textContent = lbl;
-                    subtipoSelect.appendChild(opt);
-                }
-            });
-        }
-    }
+function rellenarSelect(select, valores, actual) {
+    // un valor que ya no se ofrece (partidos antiguos) se conserva tal cual
+    const todos = actual && !valores.includes(actual) ? [...valores, actual] : valores;
+    select.innerHTML = '<option value="">Sin definir</option>'
+        + todos.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}${valores.includes(v) ? '' : ' (Original)'}</option>`).join('');
+    select.value = actual || '';
+}
 
-    if (currentValue) {
-        if (Array.from(subtipoSelect.options).some(o => o.value === currentValue)) {
-            subtipoSelect.value = currentValue;
-        } else {
-            const baseType = currentValue.split(' - ')[0];
-            if (Array.from(subtipoSelect.options).some(o => o.value === baseType)) {
-                subtipoSelect.value = baseType;
-            } else {
-                const opt = document.createElement('option');
-                opt.value = currentValue;
-                opt.textContent = currentValue + ' (Original)';
-                subtipoSelect.appendChild(opt);
-                subtipoSelect.value = currentValue;
-            }
-        }
-    }
+function populateEditSubtipo(tipo, actual) {
+    rellenarSelect(document.getElementById('edit-subtipo'), subtiposEditables(tipo) || (SUBTIPOS[tipo] || []).map(s => s.label), actual);
+}
+
+function populateEditDetalle(tipo, actual) {
+    document.getElementById('edit-grupo-detalle').hidden = !DETALLES[tipo];
+    rellenarSelect(document.getElementById('edit-detalle'), DETALLES[tipo] || [], actual);
 }
 
 function setupAjustesEvents() {
@@ -2180,6 +2052,7 @@ function setupAjustesEvents() {
                 
                 if (inputTorneo) inputTorneo.value = p.torneo || '';
                 if (selectFase) selectFase.value = p.fase || '';
+                document.getElementById('ajustes-lado').value = p.jugador1_lado || '';
                 
                 const tipo = p.video_tipo || 'ninguno';
                 console.log("[Ajustes] Tipo de vídeo del partido actual:", tipo);
@@ -2266,7 +2139,7 @@ function setupAjustesEvents() {
                 video_url = inputLocalPath ? inputLocalPath.value.trim() : '';
             }
 
-            const data = { torneo, fase, video_tipo, video_url };
+            const data = { torneo, fase, video_tipo, video_url, jugador1_lado: document.getElementById('ajustes-lado').value };
             console.log("[Ajustes] Guardando datos del partido:", data);
             await window.api.updatePartido(scoutingState.partidoId, data);
             

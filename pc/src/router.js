@@ -5,6 +5,8 @@ class Router {
         this.routes = {};
         this.currentPage = null;
         this.currentDestroy = null;
+        this.currentParams = {};
+        this.anterior = null; // página de la que se viene: { page, params }
     }
 
     register(name, renderFn) {
@@ -34,7 +36,9 @@ class Router {
             link.classList.toggle('active', link.dataset.page === pageName);
         });
 
+        if (this.currentPage !== pageName) this.anterior = { page: this.currentPage, params: this.currentParams };
         this.currentPage = pageName;
+        this.currentParams = params;
 
         // renderizamos la pagina
         await this.routes[pageName](content, params);

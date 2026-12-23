@@ -1,8 +1,10 @@
 // calculador de estadísticas
+import { porcentaje, prepararAcciones, resumenCalidad, resumenGolpes } from './modos-playa.js';
 
-export function calcularStats(accionesOriginales, jugador1Nombre, jugador2Nombre) {
-    // Clonar acciones para no mutar el estado global
-    const acciones = accionesOriginales.map(a => ({...a}));
+// `modo` decide con qué detalle se agrupan los golpes: 'simple' o 'avanzado'
+export function calcularStats(accionesOriginales, jugador1Nombre, jugador2Nombre, modo = 'avanzado') {
+    // copia de las acciones, para no mutar el estado global
+    const acciones = prepararAcciones(accionesOriginales, modo);
     
     const stats = {
         jugador1: calcularStatsJugador(acciones, jugador1Nombre),
@@ -125,6 +127,17 @@ function calcularStatsJugador(acciones, jugadorNombre) {
         if (a.resultado === 'error') distribucionSaques[sub].errores++;
     });
 
+    // rendimiento según el tipo de saque (los partidos antiguos no lo tienen anotado)
+    const saquesPorTipo = {};
+    saques.forEach(a => {
+        const tipo = a.tipo_saque || 'Sin anotar';
+        const datos = saquesPorTipo[tipo] ||= { total: 0, puntos: 0, errores: 0, fueraSistema: 0 };
+        datos.total++;
+        if (a.resultado === 'punto') datos.puntos++;
+        if (a.resultado === 'error') datos.errores++;
+        if (a.subtipo === 'Fuera de Sistema') datos.fueraSistema++;
+    });
+
     // calidad de recepcion promedio
     const recepciones = accionesJugador.filter(a => a.tipo_accion === 'recepcion');
     let calidadRecepcion = 0;
@@ -138,6 +151,8 @@ function calcularStatsJugador(acciones, jugadorNombre) {
         const match = (a.subtipo || '').match(/\((\d+)\)/);
         if (match) calidadRecepcion += parseInt(match[1]);
     });
+    // en sistema: perfectas y buenas
+    const recepcionesEnSistema = recepciones.filter(a => ['Perfecta (3)', 'Buena (2)'].includes(a.subtipo)).length;
     // Sacamos la media sobre 10 (asumiendo que 3 es la nota máxima por acción)
     const recepcionPromedio = totalRecepciones > 0 ? ((calidadRecepcion / totalRecepciones) * (10 / 3)).toFixed(1) : '0.0';
 
@@ -217,9 +232,16 @@ function calcularStatsJugador(acciones, jugadorNombre) {
         distribucionAtaquesK1,
         distribucionAtaquesK2,
         distribucionSaques,
+        saquesPorTipo,
         recepcionPromedio: parseFloat(recepcionPromedio),
         totalRecepciones: recepciones.length,
         distribucionRecepcion,
+        recepcionesEnSistema,
+        recepcionEnSistemaPct: porcentaje(recepcionesEnSistema, totalRecepciones),
+        golpes: resumenGolpes(ataques),
+        defensa: resumenCalidad(accionesJugador, 'defensa'),
+        colocacion: resumenCalidad(accionesJugador, 'colocacion'),
+        defensasPuntuadas,
         eficaciaAtaque,
         totalAtaques: ataques.length,
         killsAtaque,
@@ -232,7 +254,7 @@ function calcularStatsJugador(acciones, jugadorNombre) {
         golpesMasRepetidosK1: golpesOrdenadosK1,
         golpesMasRepetidosK2: golpesOrdenadosK2,
         puntosDirectos: accionesJugador.filter(a => a.resultado === 'punto' && ['ataque', 'saque', 'bloqueo'].includes(a.tipo_accion)).length,
-        erroresPropios: accionesJugador.filter(a => (a.resultado === 'error' || a.resultado === 'bloqueado') && ['ataque', 'saque', 'recepcion', 'defensa', 'colocacion'].includes(a.tipo_accion)).length
+        erroresPropios: accionesJugador.filter(a => (a.resultado === 'error' || a.resultado === 'bloqueado') && ['ataque', 'saque', 'recepcion', 'defensa', 'colocacion', 'bloqueo'].includes(a.tipo_accion)).length
     };
 }
 
@@ -276,7 +298,7 @@ function calcularStatsGenerales(acciones) {
     // Contamos cualquier acción propia con resultado error/bloqueado
     const erroresPropiosEquipo = acciones.filter(a => 
         (a.resultado === 'error' || a.resultado === 'bloqueado') && 
-        ['ataque', 'saque', 'recepcion', 'defensa', 'colocacion', 'error_general'].includes(a.tipo_accion)
+        ['ataque', 'saque', 'recepcion', 'defensa', 'colocacion', 'bloqueo', 'error_general'].includes(a.tipo_accion)
     ).length;
 
     return {

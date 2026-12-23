@@ -2,7 +2,7 @@ import { getKeybindingDefinitions, getKeybindings, resetKeybindings, saveKeybind
 import { showToast } from './helpers.js';
 
 const groups = [['actions', 'Acciones'], ['common', 'Resultados, jugadores y vídeo'], ['subtypeRows', 'Subtipos'], ['complejo', 'Modo complejo (códigos)']];
-const keyLabel = (key) => ({ ' ': 'Espacio', MouseBack: 'Mouse Atrás', MouseForward: 'Mouse Adelante', Shift: 'Shift (sola)', Tab: 'Tabulador' }[key] || key || 'Sin asignar');
+const keyLabel = (key) => ({ ' ': 'Espacio', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante', Shift: 'Shift (sola)', Tab: 'Tabulador', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', Enter: 'Intro', Backspace: 'Retroceso' }[key] || key || 'Sin asignar');
 
 export function renderKeybindings(mode) {
     const definitions = getKeybindingDefinitions(mode);
