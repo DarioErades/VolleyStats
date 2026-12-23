@@ -54,7 +54,7 @@ export function calcularStatsPista(acciones, roster) {
     );
     const puntoPerdido = rally.some(a =>
       (a.resultado === '=' && a.tipo_accion !== 'rival') ||
-      (a.resultado === '/' && a.tipo_accion === 'ataque') ||
+      (a.resultado === '/' && (a.tipo_accion === 'ataque' || a.tipo_accion === 'bloqueo')) ||
       (a.tipo_accion === 'rival' && (a.subtipo === 'Acierto Rival' || a.resultado === '#')) ||
       (a.tipo_accion === 'error_general' && a.resultado === '=')
     );
@@ -223,7 +223,7 @@ function processActionForStats(a, stats) {
   }
   else if (a.tipo_accion === 'bloqueo') {
     stats.bloqueo.total++;
-    if (res === '=') stats.bloqueo.errores++;
+    if (res === '=' || res === '/') stats.bloqueo.errores++;
     if (res === '#') { stats.bloqueo.puntos++; stats.puntos.bloqueo++; stats.puntos.total++; }
   }
   else if (a.tipo_accion === 'defensa') {
@@ -242,7 +242,7 @@ function processActionForStats(a, stats) {
   const esFasePunto = (a.saque_inicio || a.equipo_al_saque) === 'local';
   if (esPuntoPropio && esFasePunto) stats.fasePunto++;
 
-  if ((res === '=' && a.tipo_accion !== 'rival') || (a.tipo_accion === 'ataque' && res === '/')) {
+  if ((res === '=' && a.tipo_accion !== 'rival') || ((a.tipo_accion === 'ataque' || a.tipo_accion === 'bloqueo') && res === '/')) {
     stats._erroresTotales++;
   }
 

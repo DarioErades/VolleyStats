@@ -6,6 +6,7 @@ import { validarDatosPista } from '../../utils/data-validation-pista.js';
 import { actionsForReview, reviewCategories } from '../../utils/scouting-review.js';
 import { resumirRallies, rendimientoPorRotacion, resumenSet, vistaLocal, vistaRival } from '../../utils/rallies-pista.js';
 import { leerRosterRival } from '../../utils/codigos-pista.js';
+import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 
 let chartInstances = [];
@@ -425,6 +426,11 @@ export function registerInformePista() {
                     ${renderRendimientoRotaciones(rallies)}
                 </div>
 
+                <div class="report-section" style="margin-top: 24px;" data-pdf-sec="zonas" data-pdf-label="Mapas de direcciones y calor por zonas (DataVolley)">
+                    <h2 class="report-section-title">🗺️ Análisis por Zonas y Mapas DataVolley</h2>
+                    <div id="panel-mapas-zonas-informe"></div>
+                </div>
+
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="marcador">
                     <h2 class="report-section-title">📋 Marcador Punto a Punto</h2>
                     ${renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival)}
@@ -441,11 +447,13 @@ export function registerInformePista() {
                 : '<span class="report-stat-sublabel">No hay jugadas en esta cola.</span>';
         };
         renderReviewQueue();
+        montarPanelMapasZonas(container.querySelector('#panel-mapas-zonas-informe'), acciones, roster, { idSufijo: 'inf' });
         container.querySelectorAll('.btn-review-filter-pista').forEach(button => button.addEventListener('click', () => {
             currentReviewCategory = button.dataset.category;
             container.querySelectorAll('.btn-review-filter-pista').forEach(b => b.classList.toggle('btn-primary', b === button));
             container.querySelectorAll('.btn-review-filter-pista').forEach(b => b.classList.toggle('btn-secondary', b !== button));
             renderReviewQueue();
+        montarPanelMapasZonas(container.querySelector('#panel-mapas-zonas-informe'), acciones, roster, { idSufijo: 'inf' });
         }));
 
         // Renderizar charts si Chart.js está disponible
@@ -591,7 +599,7 @@ export function registerInformePista() {
                         .data-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
                         .data-table th, .data-table td { border: 1px solid #ddd; padding: 4px; }
                         .data-table th { background: #f5f5f5; font-weight: bold; }
-                        .btn, .chart-container { display: none !important; }
+                        .btn, .chart-container, [data-no-pdf] { display: none !important; }
                         /* En pantalla la tabla hace scroll horizontal; en el PDF debe verse entera */
                         .report-container, .report-section { max-width: none !important; overflow: visible !important; }
                         div[style*="overflow-x"], div[style*="overflow:"] { overflow: visible !important; max-height: none !important; }

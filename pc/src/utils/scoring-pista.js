@@ -23,8 +23,8 @@ export function resolverPunto(tipoAccion, resultado, subtipo) {
     anota = 'local'; // solo ataque, saque o bloqueo ganadores dan punto directo
   } else if (resultado === '=') {
     anota = 'rival'; // cualquier error propio suma punto al rival
-  } else if (resultado === '/' && tipoAccion === 'ataque') {
-    anota = 'rival'; // ataque bloqueado
+  } else if (resultado === '/' && (tipoAccion === 'ataque' || tipoAccion === 'bloqueo')) {
+    anota = 'rival'; // ataque bloqueado o falta de red en bloqueo (DataVolley B/)
   }
   return { anota, resultado, subtipo };
 }

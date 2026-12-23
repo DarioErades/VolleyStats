@@ -12,7 +12,7 @@ import { normalizarTexto, nombresCompatibles } from './equipos-vinculo-pista.js'
 
 const CAMPOS_ACCION = ['dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival',
   'marcador_pre_local', 'marcador_pre_rival', 'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version', 'video_timestamp',
-  'zona_origen', 'zona_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'];
+  'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'];
 const CAMPOS_PARTIDO = ['fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre', 'resultado', 'resultado_parciales', 'notas', 'finalizado',
   'llevar_rotaciones', 'rotaciones_iniciales', 'calidad_ignorados', 'tiempo_jugado', 'modo_scouting', 'rival_roster', 'rotaciones_rival', 'origen_uid'];
 const LOTE = 15;
@@ -314,7 +314,9 @@ export function crearSincronizador({ db, fetch: hacerFetch, config, guardarConfi
         ...v, partido_id: id, dorsal: Number(v.dorsal) || 0, tipo_accion: v.tipo_accion || 'rival', resultado: v.resultado ?? '#',
         subtipo: v.subtipo ?? '', set_numero: v.set_numero ?? 1, rotacion: v.rotacion ?? 1, marcador_local: v.marcador_local ?? '0', marcador_rival: v.marcador_rival ?? '0',
         es_favorito: v.es_favorito ? 1 : 0, equipo: v.equipo || 'local', codigo: v.codigo ?? '', video_timestamp: v.video_timestamp ?? 0,
-        zona_origen: v.zona_origen ?? 0, zona_destino: v.zona_destino ?? 0, scouting_version: v.scouting_version ?? 2,
+        zona_origen: v.zona_origen ?? 0, zona_destino: v.zona_destino ?? 0,
+        subzona_destino: v.subzona_destino ?? '', cono_destino: v.cono_destino ?? 0,
+        scouting_version: v.scouting_version ?? 2,
         equipo_al_saque: v.equipo_al_saque || 'local', marcador_pre_local: v.marcador_pre_local ?? v.marcador_local ?? '0', marcador_pre_rival: v.marcador_pre_rival ?? v.marcador_rival ?? '0'
       });
     });
