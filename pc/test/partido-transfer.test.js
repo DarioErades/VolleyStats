@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import initSqlJs from 'sql.js';
 import {
   FORMATO_PARTIDO_PISTA,
   FORMATO_PARTIDO_PLAYA,
@@ -14,95 +13,59 @@ import {
   serializarPartidoPlaya
 } from '../src/utils/partido-transfer.js';
 
-function envolverSqlJs(rawDb) {
-  const normalizar = (args) => {
-    if (args.length === 1 && args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) {
-      return Object.fromEntries(Object.entries(args[0]).map(([k, v]) => [`@${k}`, v === undefined ? null : v]));
-    }
-    return args.map((v) => (v === undefined ? null : v));
+// Base de datos en memoria sin dependencias externas (los tests en CI corren sin npm install).
+function crearDbMemoria() {
+  const tablas = {
+    equipos_pista: [],
+    jugadores_pista: [],
+    partidos_pista: [],
+    roster_partido: [],
+    acciones_pista: [],
+    partidos: [],
+    acciones: []
   };
+  const seq = Object.fromEntries(Object.keys(tablas).map((k) => [k, 0]));
+
+  const insertar = (tabla, fila) => {
+    const id = ++seq[tabla];
+    const registro = { id, ...fila };
+    tablas[tabla].push(registro);
+    return { lastInsertRowid: id };
+  };
+
   return {
-    exec: (sql) => rawDb.run(sql),
-    prepare: (sql) => ({
-      run: (...args) => {
-        const stmt = rawDb.prepare(sql);
-        try {
-          if (args.length) stmt.bind(normalizar(args));
-          stmt.step();
-        } finally {
-          stmt.free();
+    tablas,
+    insertar,
+    prepare(sql) {
+      const q = sql.replace(/\s+/g, ' ').trim();
+      return {
+        run(arg) {
+          const ins = q.match(/^INSERT INTO (\w+)\s*\(([^)]+)\)/i);
+          if (!ins) throw new Error(`SQL no soportado en mock run(): ${q}`);
+          const tabla = ins[1];
+          const cols = ins[2].split(',').map((c) => c.trim());
+          const fila = {};
+          if (arg && typeof arg === 'object' && !Array.isArray(arg)) {
+            cols.forEach((c) => { fila[c] = c in arg ? arg[c] : null; });
+          } else {
+            cols.forEach((c, i) => { fila[c] = arguments[i] ?? null; });
+          }
+          return insertar(tabla, fila);
+        },
+        get(id) {
+          const m = q.match(/^SELECT \* FROM (\w+) WHERE id = \?/i);
+          if (!m) throw new Error(`SQL no soportado en mock get(): ${q}`);
+          return tablas[m[1]].find((r) => r.id === id);
+        },
+        all(id) {
+          const m = q.match(/^SELECT .+ FROM (\w+) WHERE (\w+) = \?/i);
+          if (!m) throw new Error(`SQL no soportado en mock all(): ${q}`);
+          const [, tabla, col] = m;
+          return tablas[tabla].filter((r) => r[col] === id).map((r) => ({ ...r }));
         }
-        const row = rawDb.exec('SELECT last_insert_rowid()')[0];
-        return { lastInsertRowid: row ? Number(row.values[0][0]) : 0 };
-      },
-      get: (...args) => {
-        const stmt = rawDb.prepare(sql);
-        try {
-          if (args.length) stmt.bind(normalizar(args));
-          return stmt.step() ? stmt.getAsObject() : undefined;
-        } finally {
-          stmt.free();
-        }
-      },
-      all: (...args) => {
-        const stmt = rawDb.prepare(sql);
-        const rows = [];
-        try {
-          if (args.length) stmt.bind(normalizar(args));
-          while (stmt.step()) rows.push(stmt.getAsObject());
-        } finally {
-          stmt.free();
-        }
-        return rows;
-      }
-    })
+      };
+    }
   };
-}
-
-function crearEsquemaPista(db) {
-  db.exec(`
-    CREATE TABLE equipos_pista (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL);
-    CREATE TABLE jugadores_pista (id INTEGER PRIMARY KEY AUTOINCREMENT, equipo_id INTEGER NOT NULL, dorsal INTEGER NOT NULL, nombre TEXT DEFAULT '', apellidos TEXT DEFAULT '', posicion TEXT DEFAULT '', es_libero INTEGER DEFAULT 0);
-    CREATE TABLE partidos_pista (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT NOT NULL, torneo TEXT DEFAULT '', fase TEXT DEFAULT '',
-      equipo_id INTEGER, equipo_nombre TEXT NOT NULL DEFAULT '', rival_nombre TEXT NOT NULL DEFAULT '',
-      video_tipo TEXT DEFAULT 'local', video_url TEXT DEFAULT '', resultado TEXT DEFAULT '', resultado_parciales TEXT DEFAULT '',
-      notas TEXT DEFAULT '', finalizado INTEGER DEFAULT 0, carpeta_id INTEGER, llevar_rotaciones INTEGER DEFAULT 0,
-      rotaciones_iniciales TEXT DEFAULT '{}', calidad_ignorados TEXT DEFAULT '[]', origen_uid TEXT, tiempo_jugado TEXT,
-      modo_scouting TEXT DEFAULT 'simple', rival_equipo_id INTEGER, rival_roster TEXT DEFAULT '[]', rotaciones_rival TEXT DEFAULT '{}'
-    );
-    CREATE TABLE roster_partido (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, partido_id INTEGER NOT NULL, dorsal INTEGER NOT NULL,
-      nombre TEXT DEFAULT '', apellidos TEXT DEFAULT '', posicion TEXT DEFAULT '', es_libero INTEGER DEFAULT 0, jugador_pista_id INTEGER
-    );
-    CREATE TABLE acciones_pista (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, partido_id INTEGER NOT NULL, dorsal INTEGER NOT NULL, rotacion INTEGER DEFAULT 1,
-      tipo_accion TEXT NOT NULL, subtipo TEXT DEFAULT '', resultado TEXT NOT NULL DEFAULT '#', set_numero INTEGER DEFAULT 1,
-      marcador_local TEXT DEFAULT '0', marcador_rival TEXT DEFAULT '0', marcador_pre_local TEXT DEFAULT '0', marcador_pre_rival TEXT DEFAULT '0',
-      equipo_al_saque TEXT DEFAULT 'local', punto_num INTEGER, saque_inicio TEXT, scouting_version INTEGER DEFAULT 0,
-      video_timestamp REAL DEFAULT 0, zona_origen INTEGER DEFAULT 0, zona_destino INTEGER DEFAULT 0, subzona_destino TEXT DEFAULT '',
-      cono_destino INTEGER DEFAULT 0, es_favorito INTEGER DEFAULT 0, equipo TEXT DEFAULT 'local', codigo TEXT DEFAULT '', rotacion_rival INTEGER
-    );
-  `);
-}
-
-function crearEsquemaPlaya(db) {
-  db.exec(`
-    CREATE TABLE partidos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT NOT NULL, torneo TEXT DEFAULT '', fase TEXT DEFAULT '',
-      jugador1_nombre TEXT NOT NULL, jugador2_nombre TEXT NOT NULL, jugador1_lado TEXT DEFAULT '',
-      video_tipo TEXT DEFAULT 'local', video_url TEXT DEFAULT '', resultado TEXT DEFAULT '', notas TEXT DEFAULT '',
-      finalizado INTEGER DEFAULT 0, carpeta_id INTEGER
-    );
-    CREATE TABLE acciones (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, partido_id INTEGER NOT NULL, jugador_nombre TEXT NOT NULL,
-      complejo TEXT NOT NULL DEFAULT 'K1', tipo_accion TEXT NOT NULL, subtipo TEXT DEFAULT '',
-      resultado TEXT DEFAULT 'continuidad', set_numero INTEGER DEFAULT 1, marcador_local TEXT DEFAULT '0', marcador_rival TEXT DEFAULT '0',
-      marcador_pre_local TEXT DEFAULT '0', marcador_pre_rival TEXT DEFAULT '0', equipo_al_saque TEXT DEFAULT 'local',
-      scouting_version INTEGER DEFAULT 0, video_timestamp REAL DEFAULT 0, zona_campo TEXT DEFAULT '',
-      tipo_saque TEXT DEFAULT '', detalle TEXT DEFAULT '', es_favorito INTEGER DEFAULT 0
-    );
-  `);
 }
 
 test('resumenMarcadorPista muestra sets y puntos en un partido a mitad del set 2', () => {
@@ -167,39 +130,42 @@ test('resumenMarcadorPlaya devuelve sets y puntos del set en curso', () => {
   assert.equal(r.set_en_curso, true);
 });
 
-test('exportar e importar un partido de pista a mitad de scout conserva todo el estado', async () => {
-  const SQL = await initSqlJs();
-  const dbOrigen = envolverSqlJs(new SQL.Database());
-  const dbDestino = envolverSqlJs(new SQL.Database());
-  crearEsquemaPista(dbOrigen);
-  crearEsquemaPista(dbDestino);
+test('exportar e importar un partido de pista a mitad de scout conserva todo el estado', () => {
+  const dbOrigen = crearDbMemoria();
+  const dbDestino = crearDbMemoria();
 
-  const equipoId = dbOrigen.prepare('INSERT INTO equipos_pista (nombre) VALUES (?)').run('CV Local').lastInsertRowid;
-  const partidoId = dbOrigen.prepare(`
-    INSERT INTO partidos_pista (
-      fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre, video_tipo, video_url,
-      resultado, notas, finalizado, llevar_rotaciones, rotaciones_iniciales, modo_scouting, rival_roster, rotaciones_rival
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    '2026-12-23', 'Liga', 'J5', equipoId, 'CV Local', 'CV Rival',
-    'local', 'C:\\videos\\partido.mp4', '14-12', 'Nota en curso', 0, 1,
-    JSON.stringify({ 1: { 1: 7, 2: 12 }, 2: { 1: 12, 2: 7 } }),
-    'complejo', JSON.stringify([{ dorsal: 4, nombre: 'Ana' }]), JSON.stringify({ 1: { 1: 4 } })
-  ).lastInsertRowid;
+  const equipoId = dbOrigen.insertar('equipos_pista', { nombre: 'CV Local' }).lastInsertRowid;
+  const partidoId = dbOrigen.insertar('partidos_pista', {
+    fecha: '2026-12-23', torneo: 'Liga', fase: 'J5', equipo_id: equipoId,
+    equipo_nombre: 'CV Local', rival_nombre: 'CV Rival',
+    video_tipo: 'local', video_url: 'C:\\videos\\partido.mp4',
+    resultado: '14-12', resultado_parciales: '', notas: 'Nota en curso', finalizado: 0,
+    llevar_rotaciones: 1, rotaciones_iniciales: JSON.stringify({ 1: { 1: 7, 2: 12 }, 2: { 1: 12, 2: 7 } }),
+    calidad_ignorados: '[]', origen_uid: null, tiempo_jugado: null,
+    modo_scouting: 'complejo', rival_equipo_id: null,
+    rival_roster: JSON.stringify([{ dorsal: 4, nombre: 'Ana' }]),
+    rotaciones_rival: JSON.stringify({ 1: { 1: 4 } })
+  }).lastInsertRowid;
 
-  dbOrigen.prepare('INSERT INTO roster_partido (partido_id, dorsal, nombre, posicion, es_libero) VALUES (?, ?, ?, ?, ?)')
-    .run(partidoId, 7, 'Laura', 'Colocadora', 0);
-  dbOrigen.prepare('INSERT INTO roster_partido (partido_id, dorsal, nombre, posicion, es_libero) VALUES (?, ?, ?, ?, ?)')
-    .run(partidoId, 12, 'Marta', 'Líbero', 1);
+  dbOrigen.insertar('roster_partido', { partido_id: partidoId, dorsal: 7, nombre: 'Laura', apellidos: '', posicion: 'Colocadora', es_libero: 0 });
+  dbOrigen.insertar('roster_partido', { partido_id: partidoId, dorsal: 12, nombre: 'Marta', apellidos: '', posicion: 'Líbero', es_libero: 1 });
 
-  dbOrigen.prepare(`
-    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, equipo_al_saque, punto_num, saque_inicio, video_timestamp, equipo, codigo)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(partidoId, 7, 1, 'fin_set', 'Ganador Set', 'local', 1, '25', '20', 'local', null, null, 1200, 'local', '');
-  dbOrigen.prepare(`
-    INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, equipo_al_saque, punto_num, saque_inicio, video_timestamp, equipo, codigo)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(partidoId, 7, 2, 'saque', 'Flotante', '#', 2, '14', '12', 'local', 26, 'local', 1845.5, 'local', '*7SM#');
+  dbOrigen.insertar('acciones_pista', {
+    partido_id: partidoId, dorsal: 7, rotacion: 1, tipo_accion: 'fin_set', subtipo: 'Ganador Set',
+    resultado: 'local', set_numero: 1, marcador_local: '25', marcador_rival: '20',
+    marcador_pre_local: '25', marcador_pre_rival: '20', equipo_al_saque: 'local',
+    punto_num: null, saque_inicio: null, scouting_version: 2, video_timestamp: 1200,
+    zona_origen: 0, zona_destino: 0, subzona_destino: '', cono_destino: 0,
+    es_favorito: 0, equipo: 'local', codigo: '', rotacion_rival: null
+  });
+  dbOrigen.insertar('acciones_pista', {
+    partido_id: partidoId, dorsal: 7, rotacion: 2, tipo_accion: 'saque', subtipo: 'Flotante',
+    resultado: '#', set_numero: 2, marcador_local: '14', marcador_rival: '12',
+    marcador_pre_local: '13', marcador_pre_rival: '12', equipo_al_saque: 'local',
+    punto_num: 26, saque_inicio: 'local', scouting_version: 2, video_timestamp: 1845.5,
+    zona_origen: 1, zona_destino: 5, subzona_destino: 'B', cono_destino: 0,
+    es_favorito: 1, equipo: 'local', codigo: '*7SM#', rotacion_rival: 3
+  });
 
   const estado = {
     liberos: { activo: 12, defensa: 12, recepcion: 12 },
@@ -226,36 +192,39 @@ test('exportar e importar un partido de pista a mitad de scout conserva todo el 
   assert.equal(pDest.modo_scouting, 'complejo');
   assert.equal(pDest.llevar_rotaciones, 1);
 
-  const rosterDest = dbDestino.prepare('SELECT * FROM roster_partido WHERE partido_id = ? ORDER BY dorsal').all(imp.partidoId);
+  const rosterDest = dbDestino.tablas.roster_partido.filter((r) => r.partido_id === imp.partidoId);
   assert.equal(rosterDest.length, 2);
   assert.equal(rosterDest[1].es_libero, 1);
 
-  const accDest = dbDestino.prepare('SELECT * FROM acciones_pista WHERE partido_id = ? ORDER BY id').all(imp.partidoId);
+  const accDest = dbDestino.tablas.acciones_pista.filter((a) => a.partido_id === imp.partidoId);
   assert.equal(accDest.length, 2);
   assert.equal(accDest[1].codigo, '*7SM#');
   assert.equal(accDest[1].video_timestamp, 1845.5);
 });
 
-test('exportar e importar un partido de playa conserva acciones, youtube y devuelve lastAccionId', async () => {
-  const SQL = await initSqlJs();
-  const dbOrigen = envolverSqlJs(new SQL.Database());
-  const dbDestino = envolverSqlJs(new SQL.Database());
-  crearEsquemaPlaya(dbOrigen);
-  crearEsquemaPlaya(dbDestino);
+test('exportar e importar un partido de playa conserva acciones, youtube y devuelve lastAccionId', () => {
+  const dbOrigen = crearDbMemoria();
+  const dbDestino = crearDbMemoria();
 
-  const partidoId = dbOrigen.prepare(`
-    INSERT INTO partidos (fecha, torneo, fase, jugador1_nombre, jugador2_nombre, jugador1_lado, video_tipo, video_url, resultado, notas, finalizado)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('2026-12-23', 'Open', 'Semis', 'Ana', 'Bea', '2', 'youtube', 'https://youtu.be/abc123', '1-0', 'Vamos bien', 0).lastInsertRowid;
+  const partidoId = dbOrigen.insertar('partidos', {
+    fecha: '2026-12-23', torneo: 'Open', fase: 'Semis',
+    jugador1_nombre: 'Ana', jugador2_nombre: 'Bea', jugador1_lado: '2',
+    video_tipo: 'youtube', video_url: 'https://youtu.be/abc123',
+    resultado: '1-0', notas: 'Vamos bien', finalizado: 0
+  }).lastInsertRowid;
 
-  dbOrigen.prepare(`
-    INSERT INTO acciones (partido_id, jugador_nombre, complejo, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, video_timestamp, detalle)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(partidoId, 'Ana', 'K1', 'fin_set', '', 'local', 1, '21', '18', 900, '');
-  dbOrigen.prepare(`
-    INSERT INTO acciones (partido_id, jugador_nombre, complejo, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, video_timestamp, detalle)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(partidoId, 'Bea', 'K2', 'ataque', 'Diagonal', 'punto', 2, '5', '4', 1050.2, 'En sistema');
+  dbOrigen.insertar('acciones', {
+    partido_id: partidoId, jugador_nombre: 'Ana', complejo: 'K1', tipo_accion: 'fin_set',
+    subtipo: '', resultado: 'local', set_numero: 1, marcador_local: '21', marcador_rival: '18',
+    marcador_pre_local: '21', marcador_pre_rival: '18', equipo_al_saque: 'local',
+    scouting_version: 0, video_timestamp: 900, zona_campo: '', tipo_saque: '', detalle: '', es_favorito: 0
+  });
+  dbOrigen.insertar('acciones', {
+    partido_id: partidoId, jugador_nombre: 'Bea', complejo: 'K2', tipo_accion: 'ataque',
+    subtipo: 'Diagonal', resultado: 'punto', set_numero: 2, marcador_local: '5', marcador_rival: '4',
+    marcador_pre_local: '5', marcador_pre_rival: '4', equipo_al_saque: 'local',
+    scouting_version: 0, video_timestamp: 1050.2, zona_campo: '', tipo_saque: '', detalle: 'En sistema', es_favorito: 0
+  });
 
   const payload = serializarPartidoPlaya(dbOrigen, partidoId, {
     estadoScouting: { marcador: { set: 2, local: 6, rival: 4, saque: 'local', ultima: 2 } }
@@ -274,7 +243,7 @@ test('exportar e importar un partido de playa conserva acciones, youtube y devue
   assert.equal(pDest.video_url, 'https://youtu.be/abc123');
   assert.equal(pDest.jugador1_lado, '2');
 
-  const accDest = dbDestino.prepare('SELECT * FROM acciones WHERE partido_id = ? ORDER BY id').all(imp.partidoId);
+  const accDest = dbDestino.tablas.acciones.filter((a) => a.partido_id === imp.partidoId);
   assert.equal(accDest.length, 2);
   assert.equal(accDest[1].id, imp.lastAccionId);
   assert.equal(accDest[1].detalle, 'En sistema');
