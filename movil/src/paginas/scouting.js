@@ -7,6 +7,7 @@ import { calcularStats } from '../../../pc/src/utils/stats-calculator.js';
 import { cambiosDeCampo, esFinSet, setsGanados } from '../../../pc/src/utils/marcador-playa.js';
 import { getPrefs, savePrefs } from '../../../pc/src/utils/theme.js';
 import { getYoutubeCurrentTime, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, ytEmbedUrl } from '../../../pc/src/utils/youtube-player.js';
+import { aplicarPosicionEnVideo, guardarPosicionVideo, leerPosicionVideo } from '../../../pc/src/utils/video-posicion.js';
 import { agruparPuntos, crearPartida } from '../partida.js';
 import { abrirHoja, confirmar, elegir } from '../ui.js';
 import { elegirVideoDe, videoElegido } from '../videos.js';
@@ -20,6 +21,7 @@ let raiz = null;
 let abierta = null; // acción que se está eligiendo: { tipo, elegido, detalle }
 let velocidad = 1;
 let bloqueoPantalla = null;
+let ultimoGuardadoVideo = 0;
 
 export function registrarScouting() {
     router.register('scouting', async (contenido, { partidoId }) => {
@@ -38,7 +40,12 @@ export function registrarScouting() {
         pintar();
         mantenerPantalla();
         document.addEventListener('visibilitychange', mantenerPantalla);
+        window.addEventListener('pagehide', guardarPosicionAlSalir);
+        window.addEventListener('beforeunload', guardarPosicionAlSalir);
         router.registerDestroy(() => {
+            guardarPosicionAlSalir();
+            window.removeEventListener('pagehide', guardarPosicionAlSalir);
+            window.removeEventListener('beforeunload', guardarPosicionAlSalir);
             document.removeEventListener('visibilitychange', mantenerPantalla);
             bloqueoPantalla?.release().catch(() => {});
             bloqueoPantalla = null;
@@ -439,6 +446,28 @@ function editarAccion(accion) {
 const videoLocal = () => raiz?.querySelector('video');
 const segundoDelVideo = () => videoLocal()?.currentTime || (raiz?.querySelector('iframe') ? getYoutubeCurrentTime() : 0);
 
+function guardarPosicionActual(forzar = false) {
+    if (!partida?.partido?.video_url) return;
+    const ahora = Date.now();
+    if (!forzar && ahora - ultimoGuardadoVideo < 2000) return;
+
+    const video = videoLocal();
+    const tieneIframe = Boolean(raiz?.querySelector('iframe'));
+    if (!video && !tieneIframe) return;
+
+    const guardado = guardarPosicionVideo('playa', partida.partido.id, {
+        url: partida.partido.video_url,
+        modo: tieneIframe ? 'iframe' : 'local',
+        tiempo: segundoDelVideo(),
+        speed: velocidad
+    });
+    if (guardado) ultimoGuardadoVideo = ahora;
+}
+
+function guardarPosicionAlSalir() {
+    guardarPosicionActual(true);
+}
+
 function pintarVideo() {
     const { video_tipo: tipo, video_url: url } = partida.partido;
     if (!url) return;
@@ -457,17 +486,33 @@ function pintarVideo() {
             </div>`;
         return;
     }
+    const previo = leerPosicionVideo('playa', partida.partido.id, url);
+    const inicio = previo?.tiempo || 0;
+    if (previo?.speed && VELOCIDADES.includes(previo.speed)) velocidad = previo.speed;
+
     zona.innerHTML = `
         <div class="video-marco">${youtube
-            ? `<iframe id="yt-iframe-player" title="Vídeo del partido" src="${escapeHtml(ytEmbedUrl(youtube))}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+            ? `<iframe id="yt-iframe-player" title="Vídeo del partido" src="${escapeHtml(ytEmbedUrl(youtube, inicio))}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
             : `<video src="${videoElegido(url)}" playsinline controls preload="metadata"></video>`}</div>
         <div class="video-controles">
             <button data-video="-5" aria-label="Retroceder 5 segundos">−5 s</button>
             <button data-video="pausa">Play / Pausa</button>
             <button data-video="5" aria-label="Avanzar 5 segundos">+5 s</button>
-            <button data-video="velocidad" aria-label="Velocidad">1×</button>
+            <button data-video="velocidad" aria-label="Velocidad">${String(velocidad).replace('.', ',')}×</button>
         </div>`;
-    if (youtube) setupYoutubeTracking();
+    if (youtube) {
+        setupYoutubeTracking({
+            initialTime: inicio,
+            onReady: () => { if (velocidad !== 1) setYoutubeSpeed(velocidad); },
+            onTimeUpdate: () => guardarPosicionActual(false)
+        });
+    } else {
+        const video = videoLocal();
+        aplicarPosicionEnVideo(video, inicio, { speed: velocidad });
+        video.addEventListener('timeupdate', () => guardarPosicionActual(false));
+        video.addEventListener('pause', () => guardarPosicionActual(true));
+        video.addEventListener('seeked', () => guardarPosicionActual(true));
+    }
 }
 
 async function elegirVideoLocal() {
