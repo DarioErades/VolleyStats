@@ -41,38 +41,89 @@ export const TEMPOS_DV = {
 };
 
 export const COMBINACIONES_ATAQUE_DV = {
-  V5: { codigo: 'V5', tempo: 'H', origen: 4, label: 'Alta Z4 (V5)' },
-  V6: { codigo: 'V6', tempo: 'H', origen: 2, label: 'Alta Z2 (V6)' },
-  V8: { codigo: 'V8', tempo: 'H', origen: 1, label: 'Alta Z1 Zag. (V8)', zaguero: true },
-  VP: { codigo: 'VP', tempo: 'H', origen: 6, label: 'Pipe alta Z6 (VP)', zaguero: true },
-  V0: { codigo: 'V0', tempo: 'H', origen: 5, label: 'Alta Z5 Zag. (V0)', zaguero: true },
-  V3: { codigo: 'V3', tempo: 'H', origen: 3, label: 'Alta Z3 (V3)' },
-  X5: { codigo: 'X5', tempo: 'T', origen: 4, label: 'Rápida Z4 (X5)' },
-  X6: { codigo: 'X6', tempo: 'T', origen: 2, label: 'Rápida Z2 (X6)' },
-  X8: { codigo: 'X8', tempo: 'T', origen: 1, label: 'Rápida Z1 Zag. (X8)', zaguero: true },
-  XP: { codigo: 'XP', tempo: 'T', origen: 6, label: 'Pipe rápida Z6 (XP)', zaguero: true },
-  X0: { codigo: 'X0', tempo: 'T', origen: 5, label: 'Rápida Z5 Zag. (X0)', zaguero: true },
-  X1: { codigo: 'X1', tempo: 'Q', origen: 3, label: '1er tiempo delante (X1)' },
-  X2: { codigo: 'X2', tempo: 'Q', origen: 3, label: '1er tiempo detrás (X2)' },
-  X7: { codigo: 'X7', tempo: 'Q', origen: 3, label: 'Corta 31 / hueco (X7)' },
-  X3: { codigo: 'X3', tempo: 'M', origen: 3, label: 'Semirrápida Z3 (X3)' },
-  X4: { codigo: 'X4', tempo: 'Q', origen: 2, label: 'Corta en Z2 (X4)' },
-  X9: { codigo: 'X9', tempo: 'M', origen: 4, label: 'Semirrápida int. Z4 (X9)' },
-  CF: { codigo: 'CF', tempo: 'N', origen: 2, label: 'Fast corta Z2 (CF)' },
-  CD: { codigo: 'CD', tempo: 'N', origen: 2, label: 'Fast larga Z2 (CD)' },
-  CB: { codigo: 'CB', tempo: 'N', origen: 3, label: 'Fast detrás Z3 (CB)' },
-  PP: { codigo: 'PP', tempo: 'O', origen: 3, label: '2º toque colocador (PP)' },
-  PR: { codigo: 'PR', tempo: 'O', origen: 3, label: '1er toque / vendida (PR)' }
+  // Central
+  X1: { codigo: 'X1', grupo: 'Central', tempo: 'Q', tipo: 'Quick', destino: 'Center', origen: 3, subzonaOrigen: 'B', label: 'Corto delante (X1)' },
+  X2: { codigo: 'X2', grupo: 'Central', tempo: 'Q', tipo: 'Quick', destino: 'Center', origen: 2, subzonaOrigen: 'C', label: 'Corto detrás (X2)' },
+  XC: { codigo: 'XC', grupo: 'Central', tempo: 'Q', tipo: 'Quick', destino: 'Center', origen: 3, subzonaOrigen: 'C', label: 'Gancho/Doble Gancho (XC)' },
+  X7: { codigo: 'X7', grupo: 'Central', tempo: 'Q', tipo: 'Quick', destino: 'Center', origen: 4, subzonaOrigen: 'B', label: 'Alma (X7)' },
+  CD: { codigo: 'CD', grupo: 'Central', tempo: 'N', tipo: 'Fast', destino: 'Center', origen: 2, subzonaOrigen: 'B', label: 'Slide Antena (CD)' },
+  CF: { codigo: 'CF', grupo: 'Central', tempo: 'N', tipo: 'Fast', destino: 'Center', origen: 2, subzonaOrigen: 'C', label: 'Slide entre Antena y Colocador (CF)' },
+  CB: { codigo: 'CB', grupo: 'Central', tempo: 'N', tipo: 'Fast', destino: 'Center', origen: 3, subzonaOrigen: 'B', label: 'Slide cerca colocador (CB)' },
+  // Puntas
+  X5: { codigo: 'X5', grupo: 'Puntas', tempo: 'T', tipo: 'Fast', destino: 'Front', origen: 4, subzonaOrigen: 'C', label: 'Rápida 4 (X5)' },
+  V5: { codigo: 'V5', grupo: 'Puntas', tempo: 'H', tipo: 'High', destino: 'Front', origen: 4, subzonaOrigen: 'C', label: 'Alta 4 (V5)' },
+  X6: { codigo: 'X6', grupo: 'Puntas', tempo: 'T', tipo: 'Fast', destino: 'Back', origen: 2, subzonaOrigen: 'B', label: 'Rápida 2 (X6)' },
+  V6: { codigo: 'V6', grupo: 'Puntas', tempo: 'H', tipo: 'High', destino: 'Back', origen: 2, subzonaOrigen: 'B', label: 'Alta 2 (V6)' },
+  X8: { codigo: 'X8', grupo: 'Puntas', tempo: 'T', tipo: 'Tense', destino: 'Back', origen: 9, subzonaOrigen: 'B', zaguero: true, label: 'Rápida 1 (X8)' },
+  V8: { codigo: 'V8', grupo: 'Puntas', tempo: 'H', tipo: 'High', destino: 'Back', origen: 9, subzonaOrigen: 'B', zaguero: true, label: 'Alta 1 (V8)' },
+  X0: { codigo: 'X0', grupo: 'Puntas', tempo: 'T', tipo: 'Tense', destino: 'Back', origen: 9, subzonaOrigen: 'C', zaguero: true, label: 'Interior 1 (X0)' },
+  X9: { codigo: 'X9', grupo: 'Puntas', tempo: 'T', tipo: 'Fast', destino: 'Front', origen: 4, subzonaOrigen: 'B', label: '4 interior (X9)' },
+  X4: { codigo: 'X4', grupo: 'Puntas', tempo: 'T', tipo: 'Fast', destino: 'Back', origen: 2, subzonaOrigen: 'C', label: '2 interior (X4)' },
+  // Pipe
+  XP: { codigo: 'XP', grupo: 'Pipe', tempo: 'M', tipo: 'Medium', destino: 'Pipe', origen: 8, subzonaOrigen: '', zaguero: true, label: 'Pipe centro (XP)' },
+  XB: { codigo: 'XB', grupo: 'Pipe', tempo: 'M', tipo: 'Medium', destino: 'Pipe', origen: 8, subzonaOrigen: '', zaguero: true, label: 'Pipe 8/9 (XB)' },
+  XR: { codigo: 'XR', grupo: 'Pipe', tempo: 'M', tipo: 'Medium', destino: 'Pipe', origen: 8, subzonaOrigen: '', zaguero: true, label: 'Pipe 8/7 (XR)' },
+  VP: { codigo: 'VP', grupo: 'Pipe', tempo: 'H', tipo: 'High', destino: 'Pipe', origen: 8, subzonaOrigen: '', zaguero: true, label: 'Pipe Alta (VP)' },
+  // Otros
+  PR: { codigo: 'PR', grupo: 'Otros', tempo: 'O', tipo: 'Other', destino: '', origen: 3, subzonaOrigen: '', label: 'Penalty (PR)' },
+  P2: { codigo: 'P2', grupo: 'Otros', tempo: 'O', tipo: 'Other', destino: '', origen: 3, subzonaOrigen: '', label: 'Ataque 2º toque (P2)' },
+  PP: { codigo: 'PP', grupo: 'Otros', tempo: 'O', tipo: 'Other', destino: '', origen: 3, subzonaOrigen: '', label: 'Finta colocador (PP)' },
+  V3: { codigo: 'V3', grupo: 'Otros', tempo: 'H', tipo: 'Other', destino: '', origen: 3, subzonaOrigen: '', label: 'Alta en medio (V3)' },
+  V0: { codigo: 'V0', grupo: 'Otros', tempo: 'H', tipo: 'High', destino: 'Front', origen: 5, subzonaOrigen: '', zaguero: true, label: 'Alta Z5 Zag. (V0)' },
+  X3: { codigo: 'X3', grupo: 'Otros', tempo: 'M', tipo: 'Medium', destino: 'Center', origen: 3, subzonaOrigen: '', label: 'Semirrápida Z3 (X3)' }
 };
 
 export const LLAMADAS_COLOCADOR_DV = {
-  K1: 'K1 (1er tiempo delante)',
-  K2: 'K2 (1er tiempo detrás)',
-  K7: 'K7 (Corta 31 / hueco)',
-  KC: 'KC (Fast / Slide)',
-  KE: 'KE (Sin primer tiempo)',
-  KP: 'KP (Pipe)'
+  K1: 'Corto delante',
+  K2: 'Corto detrás',
+  K7: 'Alma',
+  KC: 'Gancho/doble gancho',
+  KM: 'R! Movida a zona 2',
+  KP: 'R! Movida a zona 4',
+  KE: 'No hay primer tiempo',
+  K0: 'Slide',
+  KN: 'R! En zona 8'
 };
+
+export const DESTINOS_COLOCACION_DV = {
+  F: 'Delante (F)',
+  B: 'Detrás (B)',
+  C: 'Centro (C)',
+  P: 'Pipe (P)',
+  S: 'Colocador (S)'
+};
+
+export function obtenerLlamadasDV(custom) {
+  if (!custom || typeof custom !== 'object' || !Object.keys(custom).length) return LLAMADAS_COLOCADOR_DV;
+  const out = {};
+  for (const [k, v] of Object.entries(custom)) {
+    const code = String(k || '').trim().toUpperCase();
+    if (/^[A-Z][0-9A-Z]$/.test(code) && v) out[code] = String(v).trim();
+  }
+  return Object.keys(out).length ? out : LLAMADAS_COLOCADOR_DV;
+}
+
+export function obtenerCombinacionesDV(custom) {
+  if (!custom || typeof custom !== 'object' || !Object.keys(custom).length) return COMBINACIONES_ATAQUE_DV;
+  const out = {};
+  for (const [k, v] of Object.entries(custom)) {
+    const code = String(k || '').trim().toUpperCase();
+    if (!/^[A-Z][0-9A-Z]$/.test(code) || !v) continue;
+    const base = COMBINACIONES_ATAQUE_DV[code] || {};
+    out[code] = {
+      codigo: code,
+      grupo: v.grupo || base.grupo || 'Otros',
+      tempo: String(v.tempo || base.tempo || 'H').toUpperCase(),
+      tipo: v.tipo || base.tipo || '',
+      destino: v.destino ?? base.destino ?? '',
+      origen: Number(v.origen ?? base.origen) || 0,
+      subzonaOrigen: String(v.subzonaOrigen ?? base.subzonaOrigen ?? '').toUpperCase(),
+      zaguero: Boolean(v.zaguero ?? base.zaguero),
+      label: String(v.label || base.label || code).trim()
+    };
+  }
+  return Object.keys(out).length ? out : COMBINACIONES_ATAQUE_DV;
+}
 
 export const TIPOS_GOLPE_DV = { H: 'Fuerte', P: 'Colocado', T: 'Finta/Tip' };
 
@@ -130,7 +181,9 @@ function normalizarOpciones(porDefecto, opciones) {
       modo: porDefecto.modo || 'complejo',
       direccionAtaque: porDefecto.direccionAtaque === 'conos' ? 'conos' : 'zonas',
       colocadores: porDefecto.colocadores || {},
-      origenesAtaque: porDefecto.origenesAtaque || {}
+      origenesAtaque: porDefecto.origenesAtaque || {},
+      llamadasColocador: porDefecto.llamadasColocador || null,
+      combinacionesAtaque: porDefecto.combinacionesAtaque || null
     };
   }
   return {
@@ -139,7 +192,9 @@ function normalizarOpciones(porDefecto, opciones) {
     modo: opciones?.modo || 'complejo',
     direccionAtaque: opciones?.direccionAtaque === 'conos' ? 'conos' : 'zonas',
     colocadores: opciones?.colocadores || {},
-    origenesAtaque: opciones?.origenesAtaque || {}
+    origenesAtaque: opciones?.origenesAtaque || {},
+    llamadasColocador: opciones?.llamadasColocador || null,
+    combinacionesAtaque: opciones?.combinacionesAtaque || null
   };
 }
 
@@ -197,17 +252,17 @@ function extraerResultadoUnico(cadena) {
   return { resultado, resto };
 }
 
-// Interpreta sufijos espaciales: zonas 1-9, subzonas A-D, omisión con ~ y conos ^1..^8 (o modo conos).
+// Interpreta sufijos espaciales: zonas 1-9, subzonas A-D (origen y destino), omisión con ~ y conos ^1..^8 (o modo conos).
 function interpretarZonas(cola, { tipo, origenDefecto = 0, esSaquePrevioPunto = false, direccionAtaque = 'zonas' } = {}) {
   const limpia = String(cola || '').replace(/~00$/, '').replace(/~+/g, '~');
   if (!limpia || limpia === '~') {
-    return { valido: true, zonaOrigen: origenDefecto, zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
+    return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
   }
   let m = /^\^([1-8])$/.exec(limpia);
-  if (m) return { valido: true, zonaOrigen: origenDefecto, zonaDestino: 0, subzonaDestino: '', conoDestino: Number(m[1]) };
+  if (m) return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: 0, subzonaDestino: '', conoDestino: Number(m[1]) };
 
-  m = /^([1-9])\^([1-8])$/.exec(limpia);
-  if (m) return { valido: true, zonaOrigen: Number(m[1]), zonaDestino: 0, subzonaDestino: '', conoDestino: Number(m[2]) };
+  m = /^([1-9])([A-Da-d])?\^([1-8])$/.exec(limpia);
+  if (m) return { valido: true, zonaOrigen: Number(m[1]), subzonaOrigen: (m[2] || '').toUpperCase(), zonaDestino: 0, subzonaDestino: '', conoDestino: Number(m[3]) };
 
   m = /^~([1-9])([A-Da-d])?$/.exec(limpia);
   if (m) {
@@ -215,38 +270,39 @@ function interpretarZonas(cola, { tipo, origenDefecto = 0, esSaquePrevioPunto = 
     const sub = (m[2] || '').toUpperCase();
     if (tipo === 'ataque' && direccionAtaque === 'conos' && !sub) {
       if (z > 8) return { valido: false, error: 'Los conos de ataque van del 1 al 8' };
-      return { valido: true, zonaOrigen: origenDefecto, zonaDestino: 0, subzonaDestino: '', conoDestino: z };
+      return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: 0, subzonaDestino: '', conoDestino: z };
     }
-    return { valido: true, zonaOrigen: origenDefecto, zonaDestino: z, subzonaDestino: sub, conoDestino: 0 };
+    return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: z, subzonaDestino: sub, conoDestino: 0 };
   }
 
-  m = /^([1-9])~$/.exec(limpia);
-  if (m) return { valido: true, zonaOrigen: Number(m[1]), zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
+  m = /^([1-9])([A-Da-d])?~$/.exec(limpia);
+  if (m) return { valido: true, zonaOrigen: Number(m[1]), subzonaOrigen: (m[2] || '').toUpperCase(), zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
 
-  m = /^~?([1-9])~?([1-9])([A-Da-d])?~?$/.exec(limpia);
+  m = /^~?([1-9])([A-Da-d])?~?([1-9])([A-Da-d])?~?$/.exec(limpia);
   if (m) {
     const ori = Number(m[1]);
-    const dst = Number(m[2]);
-    const sub = (m[3] || '').toUpperCase();
+    const subOri = (m[2] || '').toUpperCase();
+    const dst = Number(m[3]);
+    const sub = (m[4] || '').toUpperCase();
     if (tipo === 'ataque' && direccionAtaque === 'conos' && !sub) {
       if (dst > 8) return { valido: false, error: 'Los conos de ataque van del 1 al 8' };
-      return { valido: true, zonaOrigen: ori, zonaDestino: 0, subzonaDestino: '', conoDestino: dst };
+      return { valido: true, zonaOrigen: ori, subzonaOrigen: subOri, zonaDestino: 0, subzonaDestino: '', conoDestino: dst };
     }
-    return { valido: true, zonaOrigen: ori, zonaDestino: dst, subzonaDestino: sub, conoDestino: 0 };
+    return { valido: true, zonaOrigen: ori, subzonaOrigen: subOri, zonaDestino: dst, subzonaDestino: sub, conoDestino: 0 };
   }
 
   m = /^([1-9])([A-Da-d])?~?$/.exec(limpia);
   if (m) {
     const z = Number(m[1]);
     const sub = (m[2] || '').toUpperCase();
-    if (tipo === 'saque' && esSaquePrevioPunto && !sub) {
-      return { valido: true, zonaOrigen: z, zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
+    if ((tipo === 'saque' && esSaquePrevioPunto && !sub) || tipo === 'colocacion') {
+      return { valido: true, zonaOrigen: z, subzonaOrigen: sub, zonaDestino: 0, subzonaDestino: '', conoDestino: 0 };
     }
     if (tipo === 'ataque' && direccionAtaque === 'conos' && !sub) {
       if (z > 8) return { valido: false, error: 'Los conos de ataque van del 1 al 8' };
-      return { valido: true, zonaOrigen: origenDefecto, zonaDestino: 0, subzonaDestino: '', conoDestino: z };
+      return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: 0, subzonaDestino: '', conoDestino: z };
     }
-    return { valido: true, zonaOrigen: origenDefecto, zonaDestino: z, subzonaDestino: sub, conoDestino: 0 };
+    return { valido: true, zonaOrigen: origenDefecto, subzonaOrigen: '', zonaDestino: z, subzonaDestino: sub, conoDestino: 0 };
   }
 
   return { valido: false, error: `Zona no válida «${cola}»` };
@@ -321,36 +377,168 @@ function parsearCodigoVS(texto, porDefecto = {}, ctx = {}) {
   };
 }
 
+function formatearSubtipoColocacionDV({ llamada, tempo, destinoColocacion, llamadasMap }) {
+  const partes = [];
+  if (llamada) {
+    const desc = llamadasMap?.[llamada] || LLAMADAS_COLOCADOR_DV[llamada] || '';
+    partes.push(desc ? `${llamada} · ${desc}` : llamada);
+  } else if (tempo) {
+    partes.push(tempoDeTeclaDV('colocacion', tempo)?.label || tempo);
+  }
+  if (destinoColocacion && DESTINOS_COLOCACION_DV[destinoColocacion]) {
+    partes.push(DESTINOS_COLOCACION_DV[destinoColocacion]);
+  }
+  return partes.join(' · ');
+}
+
+function intentarLlamadaSinDorsal(resto, llamadasMap) {
+  const ext = extraerResultadoUnico(resto);
+  if (ext.error) return null;
+  const limpia = ext.resto.replace(/~00$/, '');
+  let rem = limpia;
+  let zonaOrigen = 0;
+  let subzonaOrigen = '';
+  const mPre = /^([1-9])([A-Da-d])?(.+)$/.exec(rem);
+  if (mPre && llamadasMap[mPre[3].slice(0, 2).toUpperCase()]) {
+    zonaOrigen = Number(mPre[1]);
+    subzonaOrigen = (mPre[2] || '').toUpperCase();
+    rem = mPre[3];
+  }
+  const cand = rem.slice(0, 2).toUpperCase();
+  if (!llamadasMap[cand]) return null;
+  rem = rem.slice(2);
+  if (!zonaOrigen) {
+    const mPost = /^([1-9])([A-Da-d])?(.*)$/.exec(rem);
+    if (mPost) {
+      zonaOrigen = Number(mPost[1]);
+      subzonaOrigen = (mPost[2] || '').toUpperCase();
+      rem = mPost[3];
+    }
+  }
+  let destinoColocacion = '';
+  if (/^[FCBPS]$/i.test(rem)) {
+    destinoColocacion = rem.toUpperCase();
+    rem = '';
+  }
+  if (rem) return null;
+  return { llamada: cand, zonaOrigen, subzonaOrigen, destinoColocacion, resultado: ext.resultado || null };
+}
+
+function parsearColaColocacionDV(cola, llamadasMap, tempoInicial = '') {
+  const ext = extraerResultadoUnico(cola);
+  if (ext.error) return { valido: false, error: ext.error };
+  let rem = ext.resto.replace(/~00$/, '');
+  let tempo = tempoInicial;
+  if (!tempo && /^[HMQTUNO]/i.test(rem) && !llamadasMap[rem.slice(0, 2).toUpperCase()]) {
+    tempo = rem[0].toUpperCase();
+    rem = rem.slice(1);
+  }
+  let zonaOrigen = 0;
+  let subzonaOrigen = '';
+  let zonaDestino = 0;
+  let subzonaDestino = '';
+  let llamada = '';
+  let destinoColocacion = '';
+
+  const mZonaYCall = /^([1-9])([A-Da-d])?(.+)$/.exec(rem);
+  if (mZonaYCall && llamadasMap[mZonaYCall[3].slice(0, 2).toUpperCase()]) {
+    zonaOrigen = Number(mZonaYCall[1]);
+    subzonaOrigen = (mZonaYCall[2] || '').toUpperCase();
+    llamada = mZonaYCall[3].slice(0, 2).toUpperCase();
+    rem = mZonaYCall[3].slice(2);
+  } else if (llamadasMap[rem.slice(0, 2).toUpperCase()]) {
+    llamada = rem.slice(0, 2).toUpperCase();
+    rem = rem.slice(2);
+    const mZonaPost = /^([1-9])([A-Da-d])?(.*)$/.exec(rem);
+    if (mZonaPost) {
+      zonaOrigen = Number(mZonaPost[1]);
+      subzonaOrigen = (mZonaPost[2] || '').toUpperCase();
+      rem = mZonaPost[3];
+    }
+  }
+
+  if (llamada) {
+    if (/^[FCBPS]$/i.test(rem)) {
+      destinoColocacion = rem.toUpperCase();
+      rem = '';
+    }
+    if (rem) return { valido: false, error: `Sufijo no válido en colocación «${rem}»` };
+  } else if (rem) {
+    if (/[FPS]$/i.test(rem) && /^[1-9]/.test(rem)) {
+      destinoColocacion = rem.slice(-1).toUpperCase();
+      rem = rem.slice(0, -1);
+    }
+    const z = interpretarZonas(rem, { tipo: 'colocacion' });
+    if (!z.valido) return { valido: false, error: z.error };
+    zonaOrigen = z.zonaOrigen;
+    subzonaOrigen = z.subzonaOrigen;
+    zonaDestino = z.zonaDestino;
+    subzonaDestino = z.subzonaDestino;
+  }
+
+  return {
+    valido: true,
+    tempo,
+    llamada,
+    destinoColocacion,
+    resultado: ext.resultado || null,
+    zonaOrigen,
+    subzonaOrigen,
+    zonaDestino,
+    subzonaDestino
+  };
+}
+
 function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
   if (/^(\*)?p$/i.test(texto)) return { texto, valido: true, sistema: 'datavolley', punto: 'local', equipo: 'local' };
   if (/^ap$/i.test(texto)) return { texto, valido: true, sistema: 'datavolley', punto: 'rival', equipo: 'rival' };
 
+  const llamadasMap = obtenerLlamadasDV(ctx.llamadasColocador);
+  const combinacionesMap = obtenerCombinacionesDV(ctx.combinacionesAtaque);
+
   let equipo = ctx.equipoImplicito || 'local';
+  let prefijoExplicito = false;
   let resto = texto;
-  if (/^a(?=\d|k[127cep])/i.test(resto)) {
+  const esPrefijoRival = /^a(?=\d)/i.test(resto) || (/^a/i.test(resto) && Boolean(llamadasMap[resto.slice(1, 3).toUpperCase()]));
+  if (esPrefijoRival) {
     equipo = 'rival';
+    prefijoExplicito = true;
     resto = resto.slice(1);
   } else if (resto.startsWith('*')) {
     equipo = 'local';
+    prefijoExplicito = true;
     resto = resto.slice(1);
+  }
+
+  // Llamada del colocador sin dorsal ni E (ej. K1, K1F, 3BK1, 3BK1F, a3BK1F)
+  const llamadaSola = intentarLlamadaSinDorsal(resto, llamadasMap);
+  if (llamadaSola) {
+    const eqLlamada = prefijoExplicito
+      ? equipo
+      : (ctx.modo === 'avanzado' ? 'local' : (ctx.equipoPosesion || equipo));
+    if (ctx.modo === 'avanzado' && eqLlamada === 'rival') {
+      return { texto, valido: false, sistema: 'datavolley', error: 'Modo avanzado (1 equipo): usa ap para punto rival', equipo: eqLlamada };
+    }
+    const subtipo = formatearSubtipoColocacionDV({
+      llamada: llamadaSola.llamada,
+      destinoColocacion: llamadaSola.destinoColocacion,
+      llamadasMap
+    });
+    return {
+      texto, valido: true, sistema: 'datavolley', equipo: eqLlamada,
+      dorsal: Number(ctx.colocadores?.[eqLlamada]) || 0,
+      letra: 'E', tipo: 'colocacion',
+      llamada: llamadaSola.llamada,
+      destinoColocacion: llamadaSola.destinoColocacion,
+      subKey: llamadaSola.llamada, subtipo, subtipoDefecto: false,
+      resultado: llamadaSola.resultado,
+      zonaOrigen: llamadaSola.zonaOrigen, subzonaOrigen: llamadaSola.subzonaOrigen,
+      zonaDestino: 0, subzonaDestino: '', conoDestino: 0
+    };
   }
 
   if (ctx.modo === 'avanzado' && equipo === 'rival') {
     return { texto, valido: false, sistema: 'datavolley', error: 'Modo avanzado (1 equipo): usa ap para punto rival', equipo };
-  }
-
-  // Llamada del colocador sin dorsal (K1, K2, K7, KC, KE, KP)
-  const mLlamadaSola = /^(K[127CEP])([#+!\-/=])?$/i.exec(resto);
-  if (mLlamadaSola) {
-    const llamada = mLlamadaSola[1].toUpperCase();
-    return {
-      texto, valido: true, sistema: 'datavolley', equipo,
-      dorsal: Number(ctx.colocadores?.[equipo]) || 0,
-      letra: 'E', tipo: 'colocacion', llamada,
-      subKey: llamada, subtipo: LLAMADAS_COLOCADOR_DV[llamada], subtipoDefecto: false,
-      resultado: mLlamadaSola[2] || null,
-      zonaOrigen: 0, zonaDestino: 0, subzonaDestino: '', conoDestino: 0
-    };
   }
 
   const mDorsal = /^(\d{1,2})(.*)$/.exec(resto);
@@ -358,6 +546,37 @@ function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
   const dorsal = Number(mDorsal[1]);
   const cuerpo = mDorsal[2];
   if (!cuerpo && !ctx.accionImplicita) return { texto, valido: false, sistema: 'datavolley', error: 'Falta fundamento o evaluación', equipo };
+
+  // Colocación explícita con dorsal (ej. 3EK1, a18eh3bk1f, 18E#3BK1F, 3K1)
+  const empiezaConE = /^E(.*)$/i.exec(cuerpo);
+  const empiezaConLlamada = !empiezaConE && llamadasMap[cuerpo.slice(0, 2).toUpperCase()];
+  if (empiezaConE || empiezaConLlamada) {
+    const colaCol = empiezaConE ? empiezaConE[1] : cuerpo;
+    const col = parsearColaColocacionDV(colaCol, llamadasMap);
+    if (!col.valido) return { texto, valido: false, sistema: 'datavolley', error: col.error, equipo };
+    let tempoKey = col.tempo;
+    let subtipoDefecto = false;
+    if (!tempoKey && !col.llamada && porDefecto?.colocacion) {
+      const def = tempoDeTeclaDV('colocacion', porDefecto.colocacion);
+      if (def) { tempoKey = def.key; subtipoDefecto = true; }
+    }
+    const subtipo = formatearSubtipoColocacionDV({
+      llamada: col.llamada,
+      tempo: tempoKey,
+      destinoColocacion: col.destinoColocacion,
+      llamadasMap
+    });
+    return {
+      texto, valido: true, sistema: 'datavolley', equipo, dorsal,
+      letra: 'E', tipo: 'colocacion',
+      combinacion: '', llamada: col.llamada, tempo: tempoKey, tipoGolpe: '',
+      destinoColocacion: col.destinoColocacion,
+      subKey: col.llamada || tempoKey || '', subtipo, subtipoDefecto,
+      resultado: col.resultado,
+      zonaOrigen: col.zonaOrigen, subzonaOrigen: col.subzonaOrigen,
+      zonaDestino: col.zonaDestino, subzonaDestino: col.subzonaDestino, conoDestino: 0
+    };
+  }
 
   let letra = '';
   let tipo = '';
@@ -367,23 +586,18 @@ function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
   let origenDefecto = 0;
   let cola = '';
 
-  const mColocacion = /^E?(K[127CEP])(.*)$/i.exec(cuerpo);
-  const mCombinacion = !mColocacion && /^A?(V[568P03]|X[123456789P0]|C[FDB]|P[PR])(.*)$/i.exec(cuerpo);
-  const mAccion = !mColocacion && !mCombinacion && /^([SREABDF])(.*)$/i.exec(cuerpo);
+  const cuerpoSinA = /^A(?=[A-Z][0-9A-Z])/i.test(cuerpo) ? cuerpo.slice(1) : cuerpo;
+  const candComb = cuerpoSinA.slice(0, 2).toUpperCase();
+  const infoComb = combinacionesMap[candComb] || null;
+  const mAccion = !infoComb && /^([SRABDF])(.*)$/i.exec(cuerpo);
 
-  if (mColocacion) {
-    letra = 'E';
-    tipo = 'colocacion';
-    llamada = mColocacion[1].toUpperCase();
-    cola = mColocacion[2];
-  } else if (mCombinacion) {
+  if (infoComb) {
     letra = 'A';
     tipo = 'ataque';
-    combinacion = mCombinacion[1].toUpperCase();
-    const info = COMBINACIONES_ATAQUE_DV[combinacion];
-    tempoKey = info.tempo;
-    origenDefecto = info.origen;
-    cola = mCombinacion[2];
+    combinacion = candComb;
+    tempoKey = infoComb.tempo;
+    origenDefecto = infoComb.origen;
+    cola = cuerpoSinA.slice(2);
   } else if (mAccion) {
     letra = mAccion[1].toUpperCase();
     tipo = LETRA_TIPO_DV[letra];
@@ -460,8 +674,8 @@ function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
   }
 
   let subtipo = '';
-  if (combinacion) subtipo = COMBINACIONES_ATAQUE_DV[combinacion].label;
-  else if (llamada) subtipo = LLAMADAS_COLOCADOR_DV[llamada];
+  if (combinacion) subtipo = combinacionesMap[combinacion].label;
+  else if (llamada) subtipo = llamadasMap[llamada];
   else if (tempoKey) subtipo = tempoDeTeclaDV(tipo, tempoKey)?.label || tempoKey;
   if (tipoGolpe && TIPOS_GOLPE_DV[tipoGolpe]) {
     subtipo = subtipo ? `${subtipo} · ${TIPOS_GOLPE_DV[tipoGolpe]}` : TIPOS_GOLPE_DV[tipoGolpe];
@@ -469,10 +683,11 @@ function parsearCodigoDV(texto, porDefecto = {}, ctx = {}) {
 
   return {
     texto, valido: true, sistema: 'datavolley', equipo, dorsal, letra, tipo,
-    combinacion, llamada, tempo: tempoKey, tipoGolpe,
+    combinacion, llamada, tempo: tempoKey, tipoGolpe, destinoColocacion: '',
     subKey: combinacion || llamada || tempoKey || '', subtipo, subtipoDefecto,
     resultado: resultado || null,
-    zonaOrigen: zonas.zonaOrigen, zonaDestino: zonas.zonaDestino,
+    zonaOrigen: zonas.zonaOrigen, subzonaOrigen: zonas.subzonaOrigen || '',
+    zonaDestino: zonas.zonaDestino,
     subzonaDestino: zonas.subzonaDestino, conoDestino: zonas.conoDestino
   };
 }
@@ -525,10 +740,14 @@ export function parsearCodigos(texto, porDefecto, opciones) {
     const previa = resultado[i - 1];
     const siguienteSep = piezas[i + 1]?.separador || null;
     let equipoImplicito = 'local';
+    let equipoPosesion = 'local';
     let accionImplicita = null;
     let tempoPrevio = '';
 
     if (cfg.sistema === 'datavolley' && previa) {
+      if (['recepcion', 'defensa', 'freeball', 'colocacion'].includes(previa.tipo)) {
+        equipoPosesion = previa.equipo;
+      }
       if (p.separador === '.') {
         equipoImplicito = cfg.modo === 'avanzado' ? 'rival' : otro(previa.equipo);
         if (previa.tipo === 'saque') { accionImplicita = 'recepcion'; tempoPrevio = previa.tempo || ''; }
@@ -540,7 +759,7 @@ export function parsearCodigos(texto, porDefecto, opciones) {
     }
 
     const parsed = cfg.sistema === 'datavolley'
-      ? parsearCodigoDV(p.texto, cfg.porDefecto, { ...cfg, equipoImplicito, accionImplicita, tempoPrevio, siguienteSeparador: siguienteSep })
+      ? parsearCodigoDV(p.texto, cfg.porDefecto, { ...cfg, equipoImplicito, equipoPosesion, accionImplicita, tempoPrevio, siguienteSeparador: siguienteSep })
       : parsearCodigoVS(p.texto, cfg.porDefecto, { ...cfg, siguienteSeparador: siguienteSep });
 
     resultado.push({ ...parsed, separador: p.separador });
@@ -593,7 +812,10 @@ export function analizarPunto(texto, porDefecto, opciones) {
     const g = ganadorCodigo(c);
     if (g) { ganador = g; cierre = i; }
   });
-  if (cierre >= 0 && codigos.slice(cierre + 1).some((c) => c.valido && c.tipo)) {
+  const siguiente = cierre >= 0 ? codigos[cierre + 1] : null;
+  const cierreCompuesto = Boolean(siguiente?.valido && siguiente.separador === '.' && ganadorCodigo(siguiente) === ganador);
+  const indiceUltimoCierre = cierreCompuesto ? cierre + 1 : cierre;
+  if (indiceUltimoCierre >= 0 && codigos.slice(indiceUltimoCierre + 1).some((c) => c.valido && c.tipo)) {
     avisos.push('Hay acciones después de la que cierra el punto');
   }
   const primera = codigos.find((c) => c.valido && c.tipo);
@@ -635,17 +857,25 @@ export function estadoEscritura(textoAntes, opciones = {}) {
       else if (ultimaPrevia.tipo === 'freeball') accionImplicita = 'defensa';
     }
 
+    const llamadasMap = obtenerLlamadasDV(opciones?.llamadasColocador);
+    const combinacionesMap = obtenerCombinacionesDV(opciones?.combinacionesAtaque);
+    const combKeys = Object.keys(combinacionesMap).join('|');
+    const callKeys = Object.keys(llamadasMap).join('|');
+    const reComb = combKeys ? new RegExp(`^[a*]?\\d{1,2}A?(?:${combKeys})`, 'i') : null;
+    const reCall = callKeys ? new RegExp(`^[a*]?(?:\\d{1,2}E?|[1-9][A-D]?)?(?:${callKeys})`, 'i') : null;
+    const reSubtipo = new RegExp(`^[a*]?\\d{1,2}(?:A?(?:${combKeys || 'V5'})|E?(?:${callKeys || 'K1'})|[SREABDF][HMQTUNO])$`, 'i');
+
     let fase = 'inicio';
     if (enCurso === 'a' || enCurso === 'A' || enCurso === '*') fase = 'prefijo';
     else if (/^[a*]?\d{1,2}$/i.test(enCurso)) fase = 'dorsal';
     else if (/^[a*]?\d{1,2}[SREABDF]$/i.test(enCurso)) fase = 'accion';
-    else if (/^[a*]?\d{1,2}(?:A?(?:V[568P03]|X[123456789P0]|C[FDB]|P[PR])|E?K[127CEP]|[SREABDF][HMQTUNO])$/i.test(enCurso)) fase = 'subtipo';
+    else if (reSubtipo.test(enCurso)) fase = 'subtipo';
     else if (/[#+!\-/=]/.test(enCurso)) fase = 'fin';
     else if (enCurso) fase = 'otro';
 
     const letraMatch = /^[a*]?\d{1,2}([SREABDF])/i.exec(enCurso)?.[1]?.toUpperCase();
-    const esComb = /^[a*]?\d{1,2}A?(?:V[568P03]|X[123456789P0]|C[FDB]|P[PR])/i.test(enCurso);
-    const esCall = /^[a*]?(?:\d{1,2}E?)?K[127CEP]/i.test(enCurso);
+    const esComb = Boolean(reComb?.test(enCurso));
+    const esCall = Boolean(reCall?.test(enCurso));
     const tipo = esComb ? 'ataque' : esCall ? 'colocacion' : (letraMatch ? LETRA_TIPO_DV[letraMatch] : accionImplicita);
     return { enCurso, fase, equipo, tipo, separador, accionImplicita, sistema };
   }
@@ -672,27 +902,30 @@ export function estadoEscritura(textoAntes, opciones = {}) {
 
 export function etiquetaZona(c) {
   const ori = Number(c?.zonaOrigen ?? c?.zona_origen) || 0;
+  const subOri = String(c?.subzonaOrigen ?? c?.subzona_origen ?? '').toUpperCase();
   const dst = Number(c?.zonaDestino ?? c?.zona_destino) || 0;
   const sub = String(c?.subzonaDestino ?? c?.subzona_destino ?? '').toUpperCase();
   const cono = Number(c?.conoDestino ?? c?.cono_destino) || 0;
-  if (cono) return ori ? `Z${ori}→C${cono}` : `Cono ${cono}`;
-  if (ori && dst) return `Z${ori}→Z${dst}${sub}`;
+  if (cono) return ori ? `Z${ori}${subOri}→C${cono}` : `Cono ${cono}`;
+  if (ori && dst) return `Z${ori}${subOri}→Z${dst}${sub}`;
   if (dst) return `Z${dst}${sub}`;
-  if (ori) return `Z${ori}`;
+  if (ori) return `Z${ori}${subOri}`;
   return '';
 }
 
-function sufijoZonasCodigo(ori, dst, sub, cono, omitirOrigen = false) {
-  if (cono) return ori && !omitirOrigen ? `${ori}^${cono}` : `^${cono}`;
-  if (ori && dst) return omitirOrigen ? `${dst}${sub}` : `${ori}${dst}${sub}`;
+function sufijoZonasCodigo(ori, dst, sub, cono, omitirOrigen = false, subOri = '') {
+  const oriTxt = ori ? `${ori}${subOri}` : '';
+  if (cono) return ori && !omitirOrigen ? `${oriTxt}^${cono}` : `^${cono}`;
+  if (ori && dst) return omitirOrigen ? `${dst}${sub}` : `${oriTxt}${dst}${sub}`;
   if (dst) return `${dst}${sub}`;
-  if (ori && !omitirOrigen) return `${ori}~`;
+  if (ori && !omitirOrigen) return subOri ? oriTxt : `${ori}~`;
   return '';
 }
 
 export function formatearCodigoNormalizado(c, opciones = {}) {
   const sistema = c?.sistema || (opciones?.sistema === 'datavolley' ? 'datavolley' : 'volleystats');
   const ori = Number(c?.zonaOrigen) || 0;
+  const subOri = String(c?.subzonaOrigen || '').toUpperCase();
   const dst = Number(c?.zonaDestino) || 0;
   const sub = String(c?.subzonaDestino || '').toUpperCase();
   const cono = Number(c?.conoDestino) || 0;
@@ -700,20 +933,27 @@ export function formatearCodigoNormalizado(c, opciones = {}) {
   if (sistema === 'datavolley') {
     if (c.punto) return c.punto === 'rival' ? 'ap' : '*p';
     const pre = c.equipo === 'rival' ? 'a' : '';
+    if (c.llamada) {
+      const oriTxt = ori ? `${ori}${subOri}` : '';
+      const destCol = c.destinoColocacion || '';
+      if (c.dorsal) {
+        return `${pre}${c.dorsal}E${c.tempo || ''}${oriTxt}${c.llamada}${destCol}${c.resultado || ''}`;
+      }
+      return `${pre}${oriTxt}${c.llamada}${destCol}${c.resultado || ''}`;
+    }
     const cuerpo = c.combinacion
       ? c.combinacion
-      : c.llamada
-        ? (c.dorsal ? `E${c.llamada}` : c.llamada)
-        : `${c.letra || TIPO_LETRA_DV[c.tipo] || 'A'}${c.tempo || ''}`;
-    const origenComb = c.combinacion ? COMBINACIONES_ATAQUE_DV[c.combinacion]?.origen : 0;
-    const zonas = sufijoZonasCodigo(ori, dst, sub, cono, !!origenComb && ori === origenComb);
-    const dorsalTxt = c.dorsal ? String(c.dorsal) : (c.llamada ? '' : '0');
+      : `${c.letra || TIPO_LETRA_DV[c.tipo] || 'A'}${c.tempo || ''}`;
+    const combMap = obtenerCombinacionesDV(opciones?.combinacionesAtaque);
+    const origenComb = c.combinacion ? combMap[c.combinacion]?.origen : 0;
+    const zonas = sufijoZonasCodigo(ori, dst, sub, cono, !!origenComb && ori === origenComb && !subOri, subOri);
+    const dorsalTxt = c.dorsal ? String(c.dorsal) : '0';
     return `${pre}${dorsalTxt}${cuerpo}${c.resultado || ''}${zonas}${c.tipoGolpe || ''}`;
   }
 
   if (c.punto) return c.punto === 'rival' ? '*p' : 'p';
   const pre = c.equipo === 'rival' ? '*' : '';
-  const zonas = sufijoZonasCodigo(ori, dst, sub, cono, false);
+  const zonas = sufijoZonasCodigo(ori, dst, sub, cono, false, subOri);
   return `${pre}${c.dorsal}${c.letra || TIPO_LETRA[c.tipo] || ''}${c.subKey || ''}${c.resultado || ''}${zonas}`;
 }
 
