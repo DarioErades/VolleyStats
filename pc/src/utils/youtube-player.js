@@ -21,12 +21,13 @@ function postCommand(func, args = []) {
 
 // URL del embed con los parámetros que YouTube necesita para que la API funcione bien
 // (controles visibles, reproducción en línea en móvil/tablet, y origen para el postMessage).
-export function ytEmbedUrl(ytId) {
-    return `https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&controls=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+export function ytEmbedUrl(ytId, startSeconds = 0) {
+    const start = Number.isFinite(startSeconds) && startSeconds >= 1 ? `&start=${Math.floor(startSeconds)}` : '';
+    return `https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&controls=1&playsinline=1${start}&origin=${encodeURIComponent(location.origin)}`;
 }
 
-export function setupYoutubeTracking() {
-    ytCurrentTime = 0;
+export function setupYoutubeTracking({ initialTime = 0, onTimeUpdate = null, onReady = null } = {}) {
+    ytCurrentTime = Number.isFinite(initialTime) && initialTime > 0 ? initialTime : 0;
     ytState = -1;
     ytReady = false;
 
@@ -40,11 +41,16 @@ export function setupYoutubeTracking() {
         }
         if (!data || typeof data !== 'object') return;
 
-        ytReady = true;
+        if (!ytReady) {
+            ytReady = true;
+            onReady?.();
+        }
         if (data.info && typeof data.info.currentTime === 'number') {
             ytCurrentTime = data.info.currentTime;
+            onTimeUpdate?.(ytCurrentTime);
         } else if (typeof data.currentTime === 'number') {
             ytCurrentTime = data.currentTime;
+            onTimeUpdate?.(ytCurrentTime);
         }
         if (data.info && typeof data.info.playerState === 'number') {
             ytState = data.info.playerState;
@@ -115,7 +121,6 @@ export function setYoutubeSpeed(speed) {
 }
 
 export function getYoutubeCurrentTime() {
-    if (!ytMessageListener) setupYoutubeTracking();
     return ytCurrentTime || 0;
 }
 
