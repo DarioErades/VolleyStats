@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('api', {
   backupDatabase: () => ipcRenderer.invoke('db:backup'),
   restoreDatabase: () => ipcRenderer.invoke('db:restore'),
   exportAccionesCSV: (partidoId) => ipcRenderer.invoke('acciones:exportCSV', partidoId),
+  exportPartido: (partidoId, estadoScouting) => ipcRenderer.invoke('partidos:exportPartido', partidoId, estadoScouting),
+  importPartido: () => ipcRenderer.invoke('partidos:importPartido'),
 });
 
 contextBridge.exposeInMainWorld('apiPista', {
@@ -86,6 +88,8 @@ contextBridge.exposeInMainWorld('apiPista', {
   movePartidoPistaToCarpeta: (partidoId, carpetaId) => ipcRenderer.invoke('pista:partidos:moveToCarpeta', partidoId, carpetaId),
   importPartidoPistaFromTablet: () => ipcRenderer.invoke('pista:partidos:importFromTablet'),
   importarTodoDeTablet: () => ipcRenderer.invoke('pista:partidos:importBulk'),
+  exportPartidoPista: (partidoId, estadoScouting) => ipcRenderer.invoke('pista:partidos:exportPartido', partidoId, estadoScouting),
+  importPartidoPista: () => ipcRenderer.invoke('pista:partidos:importPartido'),
   // roster
   getRoster: (partidoId) => ipcRenderer.invoke('pista:roster:getByPartido', partidoId),
   addRosterJugador: (data) => ipcRenderer.invoke('pista:roster:addJugador', data),

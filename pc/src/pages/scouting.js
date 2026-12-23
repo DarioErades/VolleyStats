@@ -339,6 +339,7 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-notas-partido">📝 Notas</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido">⚙️ Ajustes</button>
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">💾 Guardar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>🎬 Vídeos</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe">📊 Informe</button>
                     <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">↺ Paneles</button>
@@ -1119,6 +1120,17 @@ function setupActionPanelEvents(container) {
     document.getElementById('btn-guardar-partido').addEventListener('click', async () => {
         await guardarPartido();
         showToast('Partido guardado', 'success');
+    });
+
+    document.getElementById('btn-exportar-partido').addEventListener('click', async () => {
+        try {
+            await guardarPartido();
+            const recordado = leerMarcadoresGuardados()[scoutingState.partidoId] || null;
+            const ok = await window.api.exportPartido(scoutingState.partidoId, recordado ? { marcador: recordado } : null);
+            if (ok) showToast('Partido exportado. Impórtalo en otro PC para continuar el scouting.', 'success');
+        } catch (err) {
+            showToast(err.message || 'Error al exportar el partido', 'error');
+        }
     });
 
     document.getElementById('btn-ver-informe').addEventListener('click', async () => {

@@ -11,10 +11,32 @@ const fechaPartes = (fecha) => {
     return dia ? { dia, mes: MESES[Number(mes) - 1] || '', anio } : null;
 };
 
-// "3-1" -> true/false; null si el partido no tiene resultado
-function esVictoria(resultado) {
-    const m = String(resultado || '').match(/^(\d+)\s*-\s*(\d+)$/);
+// "3-1" -> true/false; null si el partido no tiene resultado claro
+function esVictoria(partido) {
+    if (partido && partido.sets_local !== undefined && (partido.sets_local > 0 || partido.sets_rival > 0)) {
+        return partido.sets_local === partido.sets_rival ? null : partido.sets_local > partido.sets_rival;
+    }
+    const m = String(partido?.resultado || '').match(/^(\d+)\s*-\s*(\d+)$/);
     return m && m[1] !== m[2] ? Number(m[1]) > Number(m[2]) : null;
+}
+
+function htmlResultado(p) {
+    if (p.sets_local === undefined) {
+        return `<div class="partido-resultado ${p.resultado ? '' : 'vacio'}">${escapeHtml(p.resultado || '–')}</div>`;
+    }
+    if (!p.tiene_datos) {
+        return '<div class="partido-resultado vacio">–</div>';
+    }
+    const setsHtml = `<div class="resultado-sets" title="Sets">${p.sets_local}-${p.sets_rival}<span class="resultado-etiqueta">sets</span></div>`;
+    let puntosHtml = '';
+    if (p.set_en_curso) {
+        puntosHtml = `<div class="resultado-puntos" title="Puntos en el set ${p.set_actual}">S${p.set_actual} · ${p.puntos_local}-${p.puntos_rival}</div>`;
+    } else if (p.parciales?.length) {
+        puntosHtml = `<div class="resultado-puntos" title="Parciales por set">${escapeHtml(p.parciales.join(' · '))}</div>`;
+    } else {
+        puntosHtml = `<div class="resultado-puntos" title="Puntos">${p.puntos_local}-${p.puntos_rival}</div>`;
+    }
+    return `<div class="partido-resultado con-detalle">${setsHtml}${puntosHtml}</div>`;
 }
 
 const coincide = (partido, filtro) => filtro === 'todos'
@@ -44,7 +66,7 @@ export function crearExplorador(config) {
     const htmlResumen = () => {
         const base = carpetaActual ? partidos.filter(p => p.carpeta_id === carpetaActual) : partidos;
         const finalizados = base.filter(p => p.finalizado).length;
-        const resultados = base.map(p => esVictoria(p.resultado));
+        const resultados = base.map(p => esVictoria(p));
         const dato = (valor, etiqueta) => `<div class="resumen-dato"><div class="resumen-dato-valor">${valor}</div><div class="resumen-dato-etiqueta">${etiqueta}</div></div>`;
         return dato(base.length, 'Partidos')
             + dato(base.length - finalizados, 'En curso')
@@ -80,11 +102,12 @@ export function crearExplorador(config) {
                         ${meta ? `<span class="partido-meta-texto" title="${meta}">${meta}</span>` : ''}
                     </div>
                 </div>
-                <div class="partido-resultado ${p.resultado ? '' : 'vacio'}">${escapeHtml(p.resultado || '–')}</div>
+                ${htmlResultado(p)}
                 <div class="partido-acciones">
                     <button class="btn btn-sm ${p.finalizado ? 'btn-secondary' : 'btn-primary'}" data-accion="scouting" data-id="${p.id}">${p.finalizado ? 'Scouting' : 'Continuar'}</button>
                     <button class="btn btn-sm ${p.finalizado ? 'btn-primary' : 'btn-secondary'}" data-accion="informe" data-id="${p.id}">Informe</button>
                     <button class="boton-icono" data-accion="alternar-finalizado" data-id="${p.id}" title="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}" aria-label="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}">${icono(p.finalizado ? 'abrir' : 'bandera')}</button>
+                    ${config.exportarPartido ? `<button class="boton-icono" data-accion="exportar-partido" data-id="${p.id}" title="Exportar partido para continuar en otro PC" aria-label="Exportar partido para continuar en otro PC">${icono('transferir')}</button>` : ''}
                     <button class="boton-icono" data-accion="csv" data-id="${p.id}" title="Exportar acciones a CSV" aria-label="Exportar acciones a CSV">${icono('exportar')}</button>
                     <button class="boton-icono peligro" data-accion="eliminar-partido" data-id="${p.id}" title="Eliminar partido" aria-label="Eliminar partido">${icono('eliminar')}</button>
                 </div>
@@ -183,6 +206,13 @@ export function crearExplorador(config) {
                 if (await config.exportarCSV(id)) showToast('Acciones exportadas a CSV', 'success');
             } catch (err) {
                 showToast(err.message || 'Error al exportar CSV', 'error');
+            }
+        },
+        'exportar-partido': async (id) => {
+            try {
+                if (await config.exportarPartido?.(id)) showToast('Partido exportado. Impórtalo en otro PC para continuar el scouting.', 'success');
+            } catch (err) {
+                showToast(err.message || 'Error al exportar partido', 'error');
             }
         },
         'eliminar-partido': async (id) => {
