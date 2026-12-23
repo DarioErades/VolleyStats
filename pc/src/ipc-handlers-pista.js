@@ -18,6 +18,8 @@ import {
   serializarPartidoPista
 } from './utils/partido-transfer.js';
 import { decodificarDVW, esContenidoDVW, parsearDVW } from './utils/dvw-import.js';
+import { analizarAtaquesVideo, cancelarAnalisisIA } from './utils/ia-ataques-video.js';
+import { normalizarIaConfig, validarEsquinas } from './utils/ia-pista-geometria.js';
 import { randomUUID } from 'node:crypto';
 
 const execAsync = promisify(exec);
@@ -846,6 +848,66 @@ ipcMain.handle('pista:video:cancel', () => {
     return true;
   }
   return false;
+});
+
+ipcMain.handle('pista:ia:cancelar', () => cancelarAnalisisIA());
+
+ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
+  const db = getDBPista();
+  const partidoId = Number(opciones?.partidoId);
+  if (!Number.isInteger(partidoId)) throw new Error('Partido no válido.');
+  const partido = db.prepare('SELECT * FROM partidos_pista WHERE id = ?').get(partidoId);
+  if (!partido) throw new Error('Partido no encontrado.');
+  if (partido.modo_scouting !== 'avanzado') {
+    throw new Error('La detección IA está disponible por ahora solo en modo avanzado (1 equipo).');
+  }
+
+  const iaConfig = normalizarIaConfig(opciones.iaConfig ?? partido.ia_config);
+  const val = iaConfig.esquinas ? validarEsquinas(iaConfig.esquinas) : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };
+  if (!val.valido) throw new Error(val.error);
+
+  const videoPath = await resolverVideoPath(partido, (prog) => {
+    event.sender.send('pista:ia:descarga', prog);
+  });
+
+  const idsSet = Array.isArray(opciones.accionIds) && opciones.accionIds.length
+    ? new Set(opciones.accionIds.map(Number).filter(Number.isInteger))
+    : null;
+  const setFiltro = opciones.setNumero ? Number(opciones.setNumero) : null;
+  const soloSinDireccion = Boolean(opciones.soloSinDireccion);
+
+  const ataques = db.prepare('SELECT * FROM acciones_pista WHERE partido_id = ? ORDER BY id').all(partidoId)
+    .filter((a) => {
+      if (a.tipo_accion !== 'ataque') return false;
+      if (a.equipo === 'rival') return false;
+      if (!(Number(a.video_timestamp) > 0)) return false;
+      if (idsSet && !idsSet.has(Number(a.id))) return false;
+      if (setFiltro && Number(a.set_numero) !== setFiltro) return false;
+      if (soloSinDireccion && (Number(a.zona_destino) > 0 || Number(a.cono_destino) > 0)) return false;
+      return true;
+    });
+
+  if (!ataques.length) {
+    return { resultados: [], totalAnalizados: 0, detectados: 0, cancelado: false };
+  }
+
+  const res = await analizarAtaquesVideo({
+    videoPath,
+    ataques,
+    iaConfig,
+    ventanaAntes: Number(opciones.ventanaAntes) || 2.5,
+    ventanaDespues: Number(opciones.ventanaDespues) || 2.0,
+    direccionModo: opciones.direccionModo === 'conos' ? 'conos' : 'zonas',
+    onProgreso: (p) => event.sender.send('pista:ia:progreso', p)
+  });
+
+  const detectados = res.resultados.filter((r) => r.detectado).length;
+  return {
+    resultados: res.resultados,
+    totalAnalizados: res.resultados.length,
+    detectados,
+    cancelado: res.cancelado
+  };
 });
 
 

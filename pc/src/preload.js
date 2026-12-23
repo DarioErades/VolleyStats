@@ -122,6 +122,17 @@ contextBridge.exposeInMainWorld('apiPista', {
     ipcRenderer.removeAllListeners('pista:video:downloading');
     ipcRenderer.on('pista:video:downloading', (_event, progress) => callback(progress));
   },
+  // ia ataques
+  analizarAtaquesIA: (opciones) => ipcRenderer.invoke('pista:ia:analizarAtaques', opciones),
+  cancelarAnalisisIA: () => ipcRenderer.invoke('pista:ia:cancelar'),
+  onIaProgreso: (cb) => {
+    ipcRenderer.removeAllListeners('pista:ia:progreso');
+    ipcRenderer.on('pista:ia:progreso', (_event, p) => cb(p));
+  },
+  onIaDescarga: (cb) => {
+    ipcRenderer.removeAllListeners('pista:ia:descarga');
+    ipcRenderer.on('pista:ia:descarga', (_event, p) => cb(p));
+  },
   // db
   backupDatabasePista: () => ipcRenderer.invoke('pista:db:backup'),
   restoreDatabasePista: () => ipcRenderer.invoke('pista:db:restore'),
