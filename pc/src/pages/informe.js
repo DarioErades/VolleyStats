@@ -1,10 +1,13 @@
 // pagina del informe con graficos
 
 import { router } from '../router.js';
-import { showToast, formatDate, formatTimestamp, escapeHtml, getChartColors, getChartColorsAlpha, coloresTemaGrafico } from '../utils/helpers.js';
+import { showToast, formatDate, formatTimestamp, escapeHtml, ladoJugador, getChartColors, getChartColorsAlpha, coloresTemaGrafico } from '../utils/helpers.js';
 import { calcularStats, detectarPatrones } from '../utils/stats-calculator.js';
 import { generateCustomPdfHtml } from '../utils/pdf-generator.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../utils/pdf-secciones.js';
+import { resumenSets } from '../utils/marcador-playa.js';
+import { getPrefs } from '../utils/theme.js';
+import { MODOS, eficacia, porcentaje, prepararAcciones } from '../utils/modos-playa.js';
 import { actionsForReview, reviewCategories } from '../utils/scouting-review.js';
 
 // guardamos refs a los charts para destruirlos al salir
@@ -26,6 +29,7 @@ export function registerInforme() {
         const acciones = await window.api.getAcciones(params.partidoId);
         let currentSetFilter = 'all';
         let currentReviewCategory = 'favorites';
+        let modo = getPrefs().modoEstadisticas; // se puede ver en el otro sin cambiar el ajuste
 
         const j1Nombre = partido.jugador1_nombre;
         const j2Nombre = partido.jugador2_nombre;
@@ -69,8 +73,10 @@ export function registerInforme() {
                 ? acciones 
                 : acciones.filter(a => a.set_numero === parseInt(currentSetFilter));
 
-            const stats = calcularStats(accionesFiltradas, partido.jugador1_nombre, partido.jugador2_nombre);
-            const patrones = detectarPatrones(accionesFiltradas, partido.jugador1_nombre, partido.jugador2_nombre);
+            const stats = calcularStats(accionesFiltradas, partido.jugador1_nombre, partido.jugador2_nombre, modo);
+            const avanzado = modo === 'avanzado';
+            const jugadores = [[j1Nombre, stats.jugador1], [j2Nombre, stats.jugador2]];
+            const patrones = detectarPatrones(prepararAcciones(accionesFiltradas, modo), partido.jugador1_nombre, partido.jugador2_nombre);
             const reviewItems = actionsForReview(accionesFiltradas, currentReviewCategory);
             const reviewOptions = reviewCategories(accionesFiltradas);
 
@@ -81,12 +87,15 @@ export function registerInforme() {
                         <div>
                             <h1 class="report-title">Informe de scouting</h1>
                             <div class="report-meta">
-                                <p><strong>${escapeHtml(j1Nombre)}</strong> / <strong>${escapeHtml(j2Nombre)}</strong></p>
+                                <p><strong>${escapeHtml(j1Nombre)}</strong>${conLado(partido, 1)} / <strong>${escapeHtml(j2Nombre)}</strong>${conLado(partido, 2)}</p>
                                 <p>${escapeHtml(partido.torneo || 'Sin torneo')} · ${escapeHtml(partido.fase || '-')} · ${formatDate(partido.fecha)}</p>
                                 <p>Resultado: <strong class="text-accent">${resultadoCalculado}</strong> · ${accionesFiltradas.length} acciones analizadas</p>
                             </div>
                         </div>
                         <div style="text-align: right;">
+                            <div class="theme-toggle-group informe-modo" role="group" aria-label="Modo del informe">
+                                ${Object.entries(MODOS).map(([id, nombre]) => `<button class="ajuste-opt ${id === modo ? 'active' : ''}" aria-pressed="${id === modo}" data-modo="${id}">${nombre}</button>`).join('')}
+                            </div>
                             <label style="color: var(--text-secondary); margin-bottom: 4px; display: block; font-size: 13px;">Filtrar por Set:</label>
                             <select id="select-set-filter" class="form-input" style="width: auto; display: inline-block;">
                                 <option value="all" ${currentSetFilter === 'all' ? 'selected' : ''}>Todos los Sets</option>
@@ -160,7 +169,12 @@ export function registerInforme() {
                         ${renderProgresionPuntos(accionesFiltradas)}
                     </div>
 
-                    <!-- seccion 1: side-out -->
+                    <div class="report-section">
+                        <h2 class="report-section-title">🔄 Sets y Cambios de Campo</h2>
+                        ${renderSets(accionesFiltradas)}
+                    </div>
+
+                    ${avanzado ? `<!-- seccion 1: side-out -->
                     <div class="report-section">
                         <h2 class="report-section-title">⭐ Porcentaje de Side-Out</h2>
                         <div class="report-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 24px;">
@@ -261,6 +275,8 @@ export function registerInforme() {
                         </div>
                     </div>
 
+                    ` : ''}
+
                     <!-- seccion 3: distribucion de ataques -->
                     <div class="report-section">
                         <h2 class="report-section-title">⚡ Análisis de Ataque</h2>
@@ -276,10 +292,11 @@ export function registerInforme() {
                                 <div class="report-stat-sublabel">${stats.jugador2.killsAtaque} kills · ${stats.jugador2.erroresAtaque} errores · ${stats.jugador2.totalAtaques} total</div>
                             </div>
                         </div>
+                        ${jugadores.map(([nombre, j]) => renderGolpes(nombre, j.golpes, avanzado)).join('')}
                         <div class="chart-container">
                             <div class="chart-title" style="display: flex; justify-content: space-between; align-items: center;">
                                 <span>Distribución de Tipos de Ataque</span>
-                                <div style="display: flex; gap: 8px;">
+                                <div style="display: ${avanzado ? 'flex' : 'none'}; gap: 8px;">
                                     <button class="btn btn-sm btn-primary tab-ataque-btn" data-target="ataque-general">General</button>
                                     <button class="btn btn-sm btn-secondary tab-ataque-btn" data-target="ataque-k1">K1</button>
                                     <button class="btn btn-sm btn-secondary tab-ataque-btn" data-target="ataque-k2">K2</button>
@@ -304,7 +321,7 @@ export function registerInforme() {
                                 <div class="chart-wrapper"><canvas id="chart-ataques-k2-j2"></canvas></div>
                             </div>
                         </div>
-                        <div class="report-grid mt-16" style="margin-top: 24px;">
+                        ${avanzado ? `<div class="report-grid mt-16" style="margin-top: 24px;">
                             <div class="chart-container">
                                 <div class="chart-title">Heatmap de Ataque - ${j1Nombre}</div>
                                 <div class="heatmap-wrapper" style="display: flex; justify-content: center; align-items: center; padding: 20px;">
@@ -317,7 +334,7 @@ export function registerInforme() {
                                     ${renderHeatmap(stats.jugador2.distribucionAtaquesGeneral)}
                                 </div>
                             </div>
-                        </div>
+                        </div>` : ''}
                     </div>
 
                     <!-- seccion 4: saques -->
@@ -342,6 +359,7 @@ export function registerInforme() {
                                 <canvas id="chart-saques-ambos"></canvas>
                             </div>
                         </div>
+                        ${avanzado ? renderTiposSaque(jugadores) : ''}
                     </div>
 
                     <!-- seccion 5: recepcion -->
@@ -351,19 +369,19 @@ export function registerInforme() {
                             <div class="report-stat-card">
                                 <div class="report-stat-value ${stats.jugador1.recepcionPromedio >= 6 ? 'good' : stats.jugador1.recepcionPromedio >= 4 ? 'average' : 'bad'}">${stats.jugador1.recepcionPromedio}</div>
                                 <div class="report-stat-label">Recepción Media ${partido.jugador1_nombre}</div>
-                                <div class="report-stat-sublabel" style="line-height: 1.4;">${stats.jugador1.totalRecepciones} recepciones<br><span style="font-size: 11px;">${formatRecepciones(stats.jugador1.distribucionRecepcion)}</span></div>
+                                <div class="report-stat-sublabel" style="line-height: 1.4;">${enSistema(stats.jugador1)}<br><span style="font-size: 11px;">${formatRecepciones(stats.jugador1.distribucionRecepcion)}</span></div>
                             </div>
                             <div class="report-stat-card">
                                 <div class="report-stat-value ${stats.jugador2.recepcionPromedio >= 6 ? 'good' : stats.jugador2.recepcionPromedio >= 4 ? 'average' : 'bad'}">${stats.jugador2.recepcionPromedio}</div>
                                 <div class="report-stat-label">Recepción Media ${partido.jugador2_nombre}</div>
-                                <div class="report-stat-sublabel" style="line-height: 1.4;">${stats.jugador2.totalRecepciones} recepciones<br><span style="font-size: 11px;">${formatRecepciones(stats.jugador2.distribucionRecepcion)}</span></div>
+                                <div class="report-stat-sublabel" style="line-height: 1.4;">${enSistema(stats.jugador2)}<br><span style="font-size: 11px;">${formatRecepciones(stats.jugador2.distribucionRecepcion)}</span></div>
                             </div>
                         </div>
                     </div>
 
                     <!-- seccion 6: bloqueo -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🧱 Bloqueo y Defensa</h2>
+                        <h2 class="report-section-title">🧱 Bloqueo, Defensa y Colocación</h2>
                         <div class="report-grid">
                             <div class="report-stat-card">
                                 <div class="report-stat-value">${stats.jugador1.totalBloqueos}</div>
@@ -375,21 +393,14 @@ export function registerInforme() {
                                 <div class="report-stat-label">Bloqueos ${partido.jugador2_nombre}</div>
                                 <div class="report-stat-sublabel">${formatBloqueos(stats.jugador2.distribucionBloqueos)}</div>
                             </div>
-                            <div class="report-stat-card">
-                                <div class="report-stat-value ${stats.jugador1.defensaPromedio >= 5 ? 'good' : 'average'}">${stats.jugador1.defensaPromedio}</div>
-                                <div class="report-stat-label">Defensa Media ${partido.jugador1_nombre}</div>
-                                <div class="report-stat-sublabel">${stats.jugador1.erroresDefensa} errores de defensa</div>
-                            </div>
-                            <div class="report-stat-card">
-                                <div class="report-stat-value ${stats.jugador2.defensaPromedio >= 5 ? 'good' : 'average'}">${stats.jugador2.defensaPromedio}</div>
-                                <div class="report-stat-label">Defensa Media ${partido.jugador2_nombre}</div>
-                                <div class="report-stat-sublabel">${stats.jugador2.erroresDefensa} errores de defensa</div>
-                            </div>
+                            ${jugadores.map(([nombre, j]) => tarjetaDefensa(nombre, j)).join('')}
+                            ${jugadores.map(([nombre, j]) => tarjetaColocacion(nombre, j.colocacion)).join('')}
                         </div>
+                        ${avanzado ? renderCalidad('Defensas', jugadores, 'defensa') + renderCalidad('Colocaciones', jugadores, 'colocacion') : ''}
                     </div>
 
                     <!-- seccion 7: patrones y conclusiones -->
-                    <div class="report-section" id="section-patrones">
+                    <div class="report-section" id="section-patrones" ${avanzado ? '' : 'hidden'}>
                         <h2 class="report-section-title">🧠 Patrones Detectados</h2>
                         ${patrones.length > 0 ? `
                             <ul class="patterns-list">
@@ -461,6 +472,7 @@ export function registerInforme() {
                                     <option value="">Todos los sets</option>
                                     <option value="1">Primer set</option>
                                     <option value="2">Segundo set</option>
+                                    <option value="3">Tercer set</option>
                                 </select>
                             </div>
                             <div style="flex: 1; min-width: 100px;">
@@ -552,7 +564,7 @@ export function registerInforme() {
             });
 
             document.getElementById('btn-exportar-pdf').addEventListener('click', async () => {
-                const doc = new DOMParser().parseFromString(generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accionesFiltradas), 'text/html');
+                const doc = new DOMParser().parseFromString(generateCustomPdfHtml(partido, stats, j1Nombre, j2Nombre, accionesFiltradas, reglasSet(), modo), 'text/html');
                 const seleccion = await elegirSeccionesPdf(doc.body, 'volleystats.pdf.playa');
                 if (!seleccion) return;
                 filtrarSeccionesPdf(doc.body, seleccion);
@@ -667,6 +679,11 @@ export function registerInforme() {
                 });
             }
 
+            container.querySelectorAll('[data-modo]').forEach(btn => btn.addEventListener('click', () => {
+                modo = btn.dataset.modo;
+                renderReportData();
+            }));
+
             // eventos para pestañas de golpes
             document.querySelectorAll('.tab-golpes-btn').forEach(btn => {
                 btn.addEventListener('click', (e) => {
@@ -722,6 +739,111 @@ export function registerInforme() {
 
         renderReportData();
     });
+}
+
+const conLado = (partido, numero) => {
+    const lado = ladoJugador(partido, numero);
+    return lado ? ` (${lado})` : '';
+};
+
+const parcial = ({ local, rival }) => `${local}-${rival}`;
+
+const reglasSet = () => {
+    const { puntosSet, puntosSetDecisivo } = getPrefs();
+    return { puntos: puntosSet, puntosDecisivo: puntosSetDecisivo };
+};
+
+function renderSets(acciones) {
+    if (!acciones.length) return '<p class="report-stat-sublabel">Sin datos de sets.</p>';
+    return `
+        <table class="informe-tabla">
+            <thead><tr><th>Set</th><th>Final</th><th>Parciales entre cambios de campo</th><th>Campo inicial</th><th>Otro campo</th></tr></thead>
+            <tbody>${resumenSets(acciones, reglasSet()).map(s => `
+                <tr>
+                    <td>${s.set}${s.cerrado ? '' : ' (sin cerrar)'}</td>
+                    <td><strong>${parcial(s.final)}</strong></td>
+                    <td>${s.tramos.map(t => parcial(t.parcial)).join(' · ') || '–'}</td>
+                    <td>${parcial(s.campoInicial)}</td>
+                    <td>${parcial(s.otroCampo)}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>
+        <p class="report-stat-sublabel">Puntos nuestros - del rival. Los cambios son cada 7 puntos, y cada 5 en el tercer set.</p>`;
+}
+
+function renderTiposSaque(jugadores) {
+    const filas = jugadores.flatMap(([nombre, stats]) => Object.entries(stats.saquesPorTipo).map(([tipo, d]) => `
+        <tr>
+            <td>${escapeHtml(nombre)}</td><td>${escapeHtml(tipo)}</td><td>${d.total}</td>
+            <td>${d.puntos}</td><td>${d.errores}</td><td>${d.fueraSistema}</td>
+        </tr>`));
+    if (!filas.length) return '';
+    return `
+        <table class="informe-tabla">
+            <thead><tr><th>Jugador</th><th>Tipo de saque</th><th>Saques</th><th>Aces</th><th>Errores</th><th>Rival fuera de sistema</th></tr></thead>
+            <tbody>${filas.join('')}</tbody>
+        </table>`;
+}
+
+const claseEficacia = (pct) => (pct >= 30 ? 'good' : pct >= 10 ? 'average' : 'bad');
+
+const enSistema = (j) => `${j.recepcionEnSistemaPct}% en sistema (${j.recepcionesEnSistema} de ${j.totalRecepciones})`;
+
+// Eficacia de cada golpe y dirección. En el modo avanzado, también cómo siguen los que no acaban en punto.
+function renderGolpes(nombre, { golpes, direcciones }, avanzado) {
+    if (!golpes.length) return '';
+    const fila = (g, clase = '') => `
+        <tr class="${clase}">
+            <td>${escapeHtml(g.nombre)}</td><td>${g.total}</td><td>${g.puntos}</td><td>${g.errores}</td><td>${g.bloqueados}</td>
+            ${avanzado ? `<td>${g.enSistema}</td><td>${g.fueraSistema}</td><td>${g.bloqueadoSigue}</td>` : ''}
+            <td><strong class="eficacia ${claseEficacia(eficacia(g))}">${eficacia(g)}%</strong></td>
+        </tr>`;
+    const cabecera = (titulo) => `<tr><th>${titulo}</th><th>Ataques</th><th>Puntos</th><th>Errores</th><th>Bloqueados</th>${avanzado ? '<th>Sigue en sistema</th><th>Sigue fuera de sistema</th><th>Bloqueado y sigue</th>' : ''}<th>Eficacia</th></tr>`;
+    return `
+        <div class="chart-container">
+            <div class="chart-title">Eficacia por Golpe y Dirección - ${escapeHtml(nombre)}</div>
+            <table class="informe-tabla tabla-golpes">
+                <thead>${cabecera('Golpe')}</thead>
+                <tbody>${golpes.map(g => fila(g, 'grupo') + (avanzado ? g.direcciones.map(d => fila(d, 'detalle')).join('') : '')).join('')}</tbody>
+                ${direcciones.length ? `<thead>${cabecera('Dirección')}</thead><tbody>${direcciones.map(d => fila(d, 'grupo')).join('')}</tbody>` : ''}
+            </table>
+            <p class="report-stat-sublabel">Eficacia: puntos menos errores, entre el total. Los bloqueados no restan.</p>
+        </div>`;
+}
+
+function tarjetaDefensa(nombre, j) {
+    const { total, buenas, regulares, errores } = j.defensa;
+    // partidos anteriores: solo tienen la nota del 1 al 10
+    const nota = j.defensasPuntuadas ? `Nota media anterior: ${j.defensaPromedio} (${j.defensasPuntuadas})` : '';
+    const detalle = total ? [`${buenas} buenas · ${regulares} fuera de sistema · ${errores} errores`, nota] : [nota, `${j.erroresDefensa} errores de defensa`];
+    return `
+        <div class="report-stat-card">
+            <div class="report-stat-value ${total && porcentaje(buenas, total) >= 50 ? 'good' : 'average'}">${total ? `${porcentaje(buenas, total)}%` : (j.defensasPuntuadas ? j.defensaPromedio : '–')}</div>
+            <div class="report-stat-label">${total || !j.defensasPuntuadas ? 'Defensas Buenas' : 'Defensa Media'} ${escapeHtml(nombre)}</div>
+            <div class="report-stat-sublabel">${detalle.filter(Boolean).join('<br>')}</div>
+        </div>`;
+}
+
+function tarjetaColocacion(nombre, { total, buenas, regulares, errores }) {
+    return `
+        <div class="report-stat-card">
+            <div class="report-stat-value ${porcentaje(buenas, total) >= 50 ? 'good' : 'average'}">${total ? `${porcentaje(buenas, total)}%` : '–'}</div>
+            <div class="report-stat-label">Colocaciones Buenas ${escapeHtml(nombre)}</div>
+            <div class="report-stat-sublabel">${total ? `${buenas} buenas · ${regulares} malas · ${errores} errores` : 'Sin datos'}</div>
+        </div>`;
+}
+
+function renderCalidad(titulo, jugadores, clave) {
+    const filas = jugadores.flatMap(([nombre, j]) => [...j[clave].grupos, ...j[clave].direcciones].map(g => `
+        <tr>
+            <td>${escapeHtml(nombre)}</td><td>${escapeHtml(g.nombre)}</td><td>${g.total}</td><td>${g.buenas}</td><td>${g.regulares}</td><td>${g.errores}</td><td>${porcentaje(g.buenas, g.total)}%</td>
+        </tr>`));
+    if (!filas.length) return '';
+    return `
+        <table class="informe-tabla">
+            <thead><tr><th>Jugador</th><th>${clave === 'defensa' ? 'Golpe o dirección' : 'Cómo se coloca'}</th><th>${titulo}</th><th>Buenas</th><th>${clave === 'defensa' ? 'Fuera de sistema' : 'Malas'}</th><th>Errores</th><th>% Buenas</th></tr></thead>
+            <tbody>${filas.join('')}</tbody>
+        </table>`;
 }
 
 function getSoClass(pct) {
@@ -1051,7 +1173,7 @@ function renderHeatmap(distribucion) {
         if (sub.includes('línea larga') || (sub.includes('línea') && !sub.includes('corta'))) zLargaL += amt;
         else if (sub.includes('línea corta')) zCortaL += amt;
         
-        else if (sub.includes('diago larga') || (sub.includes('diagonal') && !sub.includes('corta'))) zLargaD += amt;
+        else if (sub.includes('diago larga') || sub.includes('rainbow') || (sub.includes('diagonal') && !sub.includes('corta'))) zLargaD += amt;
         else if (sub.includes('diago corta')) zCortaD += amt;
         
         else if (sub.includes('centro') || sub.includes('medio')) {

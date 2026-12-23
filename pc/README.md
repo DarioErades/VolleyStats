@@ -8,7 +8,7 @@ Aplicación de escritorio multiplataforma para scouting, análisis táctico, ví
 
 ### Dos modalidades en una misma app
 - **Voleibol pista (6v6)**: gestión de equipos y plantillas, rotaciones y líberos (activo / defensa / recepción), scouting en modo simple, modo completo o entrada rápida por códigos estilo DataVolley para ambos equipos, y panel configurable por módulos arrastrables.
-- **Vóley playa (2v2)**: registro rápido de acciones con teclado, complejos K1/K2, FBSO, defensas neutras e historial por jugador.
+- **Vóley playa (2v2)**: registro rápido de acciones con teclado, complejos K1/K2, FBSO, modo simple o avanzado e historial por jugador.
 
 ### Vídeo y generador de clips
 - Reproducción de vídeo **local** (streaming por protocolo `local-video://`) y **YouTube** (reproductor embebido o descarga local cacheada con `yt-dlp`).
