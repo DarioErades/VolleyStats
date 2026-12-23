@@ -491,8 +491,8 @@ function renderRegistro() {
                 ${esModoComplejo() ? renderPanelComplejo() : renderBotonesRegistro()}
             </div>
 
-            <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%;">
-                ${esModoComplejo() ? '↩️ Deshacer último punto' : '↩️ Deshacer Última (Z)'}
+            <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%;" title="Deshacer (Ctrl+Z)">
+                ${esModoComplejo() ? '↩️ Deshacer último punto (Ctrl+Z)' : '↩️ Deshacer Última (Ctrl+Z)'}
             </button>
         </div>`;
 }
@@ -1402,6 +1402,12 @@ function manejarTeclaCodigo(e, desdeFuera) {
         return;
     }
     scoutingState.shiftSolo = false;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key.toLowerCase() === 'z') {
+        e.preventDefault();
+        e.stopPropagation();
+        deshacerUltimaJugada();
+        return;
+    }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const es = (id) => keyFor('pista', id) === key;
 
@@ -1665,52 +1671,109 @@ async function enviarPuntoComplejo() {
     }
 }
 
-// Borra el último punto entero y devuelve sus códigos a la caja para corregirlo.
-async function deshacerPuntoComplejo() {
+async function revertirCambioEnLineup(accionCambio) {
+    const m = /Entra\s*#(\d+)\s*,\s*Sale\s*#(\d+)/i.exec(accionCambio.subtipo || '');
+    if (!m) return;
+    const dorsalEntra = Number(m[1]);
+    const dorsalSale = Number(m[2]);
+    const setNum = Number(accionCambio.set_numero) || scoutingState.setActual;
+    const lineup = scoutingState.rotacionesIniciales?.[setNum];
+    if (!lineup) return;
+    const slot = Object.keys(lineup).find(k => Number(lineup[k]) === dorsalEntra);
+    if (!slot) return;
+    lineup[slot] = dorsalSale;
+    await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
+        rotaciones_iniciales: JSON.stringify(scoutingState.rotacionesIniciales)
+    });
+    if (Number(scoutingState.colocadorPorSet?.[setNum]) === dorsalEntra) {
+        const jSale = scoutingState.roster.find(r => Number(r.dorsal) === dorsalSale);
+        if (jSale?.posicion && jSale.posicion.trim().toLowerCase() === 'colocador') {
+            scoutingState.colocadorPorSet[setNum] = dorsalSale;
+        } else {
+            delete scoutingState.colocadorPorSet[setNum];
+        }
+        guardarRolesPista();
+    }
+}
+
+async function deshacerUltimaJugada() {
+    if (scoutingState.deshaciendo) return;
     const acciones = scoutingState.acciones || [];
     const ultima = acciones[acciones.length - 1];
     if (!ultima) return;
-    const sueltas = ['fin_set', 'tiempo_muerto', 'cambio'];
-    const grupo = sueltas.includes(ultima.tipo_accion) || !ultima.punto_num
-        ? [ultima]
-        : acciones.filter(a => Number(a.set_numero) === Number(ultima.set_numero) && Number(a.punto_num) === Number(ultima.punto_num) && !sueltas.includes(a.tipo_accion));
-    const ids = grupo.map(a => a.id);
-    await window.apiPista.deleteAccionesBatch(ids);
-    const idSet = new Set(ids);
-    scoutingState.acciones = acciones.filter(a => !idSet.has(a.id));
+    scoutingState.deshaciendo = true;
+    try {
+        const sueltas = ['fin_set', 'tiempo_muerto', 'cambio'];
+        const esSuelta = sueltas.includes(ultima.tipo_accion);
+        const grupo = esSuelta || !esModoComplejo() || !ultima.punto_num
+            ? [ultima]
+            : acciones.filter(a => Number(a.set_numero) === Number(ultima.set_numero) && Number(a.punto_num) === Number(ultima.punto_num) && !sueltas.includes(a.tipo_accion));
+        const ids = grupo.map(a => a.id);
+        await window.apiPista.deleteAccionesBatch(ids);
+        const idSet = new Set(ids);
+        scoutingState.acciones = acciones.filter(a => !idSet.has(a.id));
 
-    const primera = grupo[0];
-    scoutingState.setActual = Number(primera.set_numero) || scoutingState.setActual;
-    if (sueltas.includes(primera.tipo_accion)) {
-        scoutingState.marcadorLocal = Number(primera.marcador_local) || 0;
-        scoutingState.marcadorRival = Number(primera.marcador_rival) || 0;
-        scoutingState.equipoAlSaque = primera.equipo_al_saque || scoutingState.equipoAlSaque;
-    } else {
-        scoutingState.marcadorLocal = Number(primera.marcador_pre_local) || 0;
-        scoutingState.marcadorRival = Number(primera.marcador_pre_rival) || 0;
-        scoutingState.equipoAlSaque = primera.saque_inicio || primera.equipo_al_saque || scoutingState.equipoAlSaque;
-    }
-    scoutingState.rotacionActual = Number(primera.rotacion) || scoutingState.rotacionActual;
-    await window.apiPista.updatePartidoPista(scoutingState.partidoId, { resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}` });
+        const primera = grupo[0];
+        const ultimaGrupo = grupo[grupo.length - 1];
+        const setNum = Number(primera.set_numero) || scoutingState.setActual;
+        const prevMismoSet = [...scoutingState.acciones].reverse().find(a => Number(a.set_numero) === setNum);
 
-    const cfg = opcionesCodigosActuales();
-    const conCodigo = grupo.filter(a => !sueltas.includes(a.tipo_accion));
-    const input = document.getElementById('codigos-input');
-    if (input && conCodigo.length) {
-        input.value = conCodigo.map((a, i) => {
-            const esPunto = a.tipo_accion === 'rival' && (a.codigo === 'p' || a.codigo === '*p' || a.codigo === 'ap');
-            const sep = i === 0 ? '' : (esPunto || a.equipo === conCodigo[i - 1].equipo ? ' ' : '.');
-            return sep + codigoDeAccion(a, cfg);
-        }).join('');
-        scoutingState.tiemposCodigos = conCodigo.map(a => ({ inicio: Number(a.video_timestamp) || 0, fijo: true }));
-        scoutingState.textosCodigos = [];
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
+        if (primera.tipo_accion === 'cambio') {
+            await revertirCambioEnLineup(primera);
+        } else if (primera.tipo_accion === 'fin_set') {
+            scoutingState.setActual = setNum;
+            scoutingState.marcadorLocal = Number(primera.marcador_local) || 0;
+            scoutingState.marcadorRival = Number(primera.marcador_rival) || 0;
+            scoutingState.equipoAlSaque = primera.equipo_al_saque || scoutingState.equipoAlSaque;
+            const rotObjetivo = Number(primera.rotacion) || scoutingState.rotacionActual;
+            const colSet = scoutingState.colocadorPorSet?.[setNum];
+            const rotMatch = colSet != null ? [1, 2, 3, 4, 5, 6].find(r => getCurrentPositionForDorsal(colSet, r) === rotObjetivo) : null;
+            scoutingState.rotacionActual = rotMatch || rotObjetivo;
+        } else if (primera.tipo_accion !== 'tiempo_muerto') {
+            scoutingState.setActual = setNum;
+            const tienePre = Number(primera.scouting_version) >= 2 && primera.marcador_pre_local != null && primera.marcador_pre_rival != null;
+            const preLocal = tienePre ? (Number(primera.marcador_pre_local) || 0) : (prevMismoSet ? (Number(prevMismoSet.marcador_local) || 0) : 0);
+            const preRival = tienePre ? (Number(primera.marcador_pre_rival) || 0) : (prevMismoSet ? (Number(prevMismoSet.marcador_rival) || 0) : 0);
+            const postLocal = Number(ultimaGrupo.marcador_local) || 0;
+            const saqueAntes = ['local', 'rival'].includes(primera.saque_inicio)
+                ? primera.saque_inicio
+                : (prevMismoSet?.equipo_al_saque || saqueInicialDelSet(setNum) || 'local');
+
+            scoutingState.marcadorLocal = preLocal;
+            scoutingState.marcadorRival = preRival;
+            scoutingState.equipoAlSaque = saqueAntes;
+
+            const ganoLocal = postLocal > preLocal;
+            if (saqueAntes === 'rival' && ganoLocal) {
+                scoutingState.rotacionActual = rotarAtras(scoutingState.rotacionActual);
+            }
+        }
+
+        await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
+            resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
+        });
+
+        const conCodigo = esModoComplejo() ? grupo.filter(a => !sueltas.includes(a.tipo_accion)) : [];
+        const input = document.getElementById('codigos-input');
+        if (input && conCodigo.length) {
+            const cfg = opcionesCodigosActuales();
+            input.value = conCodigo.map((a, i) => {
+                const esPunto = a.tipo_accion === 'rival' && (a.codigo === 'p' || a.codigo === '*p' || a.codigo === 'ap');
+                const sep = i === 0 ? '' : (esPunto || a.equipo === conCodigo[i - 1].equipo ? ' ' : '.');
+                return sep + codigoDeAccion(a, cfg);
+            }).join('');
+            scoutingState.tiemposCodigos = conCodigo.map(a => ({ inicio: Number(a.video_timestamp) || 0, fijo: true }));
+            scoutingState.textosCodigos = [];
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+            actualizarCodigos();
+        }
+        showToast(conCodigo.length ? 'Punto deshecho: sus códigos están en la caja para corregirlos' : 'Acción deshecha', 'info');
+        updateUI();
+        refreshTimelineAndStats();
+    } finally {
+        scoutingState.deshaciendo = false;
     }
-    actualizarCodigos();
-    showToast(conCodigo.length ? 'Punto deshecho: sus códigos están en la caja para corregirlos' : 'Acción deshecha', 'info');
-    updateUI();
-    refreshTimelineAndStats();
 }
 
 function openLineupRivalModal() {
@@ -3197,29 +3260,7 @@ function setupActionPanelEvents(container) {
     });
 
     // Deshacer
-    document.getElementById('btn-undo').addEventListener('click', async () => {
-        if (scoutingState.acciones.length === 0) return;
-        if (esModoComplejo()) { await deshacerPuntoComplejo(); return; }
-        await window.apiPista.undoLastAccionPista(scoutingState.partidoId);
-        const deshecha = scoutingState.acciones.pop();
-        
-        const prev = scoutingState.acciones[scoutingState.acciones.length - 1];
-        if (prev) {
-            scoutingState.marcadorLocal = prev.marcador_local;
-            scoutingState.marcadorRival = prev.marcador_rival;
-            scoutingState.setActual = prev.set_numero;
-            scoutingState.equipoAlSaque = prev.equipo_al_saque;
-            // La rotación de la acción deshecha es la que había justo antes de ella.
-            scoutingState.rotacionActual = deshecha?.rotacion || prev.rotacion || 1;
-        } else {
-            scoutingState.marcadorLocal = 0;
-            scoutingState.marcadorRival = 0;
-        }
-        
-        showToast('Acción deshecha', 'info');
-        updateUI();
-        refreshTimelineAndStats();
-    });
+    document.getElementById('btn-undo').addEventListener('click', () => deshacerUltimaJugada());
 
     document.getElementById('btn-volver').addEventListener('click', () => {
         capturarEstadoVideoAlSalir();
@@ -4085,6 +4126,15 @@ function setupKeyboardShortcuts(container) {
     };
 
     keyHandler = async (e) => {
+        const esCtrlZ = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z';
+        if (esCtrlZ && !scoutingState.wizardModalAbierto) {
+            const enOtroInput = (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) && e.target.id !== 'codigos-input';
+            if (!enOtroInput) {
+                e.preventDefault();
+                await deshacerUltimaJugada();
+                return;
+            }
+        }
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
 
         const key = e.key;
