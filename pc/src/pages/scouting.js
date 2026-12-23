@@ -11,6 +11,7 @@ import { htmlPanel, htmlColumnas, setupPaneles } from './paneles-playa.js';
 import { applyScoreDelta, scoreDeltaForResult } from '../utils/scoring.js';
 import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultadoPartido, saqueTrasAcciones, setsGanados, setTerminado } from '../utils/marcador-playa.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
+import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../utils/video-posicion.js';
 
 let scoutingState = null;
 let keyHandler = null;
@@ -18,9 +19,64 @@ let processSubtypeKey = null;
 let speedHoldHandler = null;
 let whistleTimestamps = [];
 let mouseWhistleHandler = null;
-// segundo del vídeo por el que iba cada partido, para seguir ahí al volver de Ajustes o del informe
-const tiemposVideo = new Map();
+let ultimoGuardadoVideo = 0;
 const CLAVE_MARCADOR = 'volleystats_marcador_playa';
+
+function guardarPosicionActual(forzar = false) {
+    if (!scoutingState?.partido?.video_url) return;
+    const ahora = Date.now();
+    if (!forzar && ahora - ultimoGuardadoVideo < 2000) return;
+
+    const url = scoutingState.partido.video_url;
+    const localVideo = document.getElementById('local-video');
+    const speed = scoutingState.videoSpeed || 1;
+    let guardado = false;
+
+    if (isYoutubeIframePresent()) {
+        guardado = guardarPosicionVideo('playa', scoutingState.partidoId, {
+            url, modo: 'iframe', tiempo: getYoutubeCurrentTime(), speed
+        });
+    } else if (localVideo && scoutingState.partido.video_tipo === 'youtube') {
+        guardado = guardarPosicionVideo('playa', scoutingState.partidoId, {
+            url, modo: 'descarga', tiempo: localVideo.currentTime || 0, speed
+        });
+    } else if (localVideo) {
+        guardado = guardarPosicionVideo('playa', scoutingState.partidoId, {
+            url, modo: 'local', tiempo: localVideo.currentTime || 0, speed
+        });
+    }
+
+    if (guardado) ultimoGuardadoVideo = ahora;
+}
+
+function capturarEstadoVideoAlSalir() {
+    guardarPosicionActual(true);
+}
+
+async function abrirYoutubeDescargadoSiExiste() {
+    if (scoutingState.partido.video_tipo !== 'youtube' || !window.api.getYoutubeDescargado) return;
+    const estado = leerPosicionVideo('playa', scoutingState.partidoId, scoutingState.partido.video_url);
+    if (estado?.modo === 'iframe') return;
+    const partidoId = scoutingState.partidoId;
+    let localUrl = null;
+    try {
+        localUrl = await window.api.getYoutubeDescargado(scoutingState.partido.video_url);
+    } catch {
+        return;
+    }
+    const videoContainer = document.getElementById('video-container');
+    if (!localUrl || !videoContainer || scoutingState?.partidoId !== partidoId || !document.getElementById('btn-yt-download')) return;
+    videoContainer.innerHTML = renderLocalVideoHtml(localUrl);
+    setupVideoPlayer(videoContainer);
+    if (window.api.analyzeWhistles) setupWhistleMouseNavigation(localUrl);
+}
+
+function restaurarEstadoVideoAlEntrar() {
+    const estado = leerPosicionVideo('playa', scoutingState.partidoId, scoutingState.partido.video_url);
+    if (estado?.modo === 'iframe') {
+        document.getElementById('btn-yt-iframe')?.click();
+    }
+}
 
 export function registerScouting() {
     router.register('scouting', async (container, params) => {
@@ -62,9 +118,12 @@ export function registerScouting() {
         container.style.padding = '16px';
         renderScoutingUI(container);
         setupVideoPlayer(container);
+        abrirYoutubeDescargadoSiExiste();
+        restaurarEstadoVideoAlEntrar();
         setupKeyboardShortcuts(container);
         setupWhistleMouseNavigation();
         refreshTimelineAndStats();
+        window.addEventListener('beforeunload', capturarEstadoVideoAlSalir);
     });
 }
 
@@ -835,6 +894,10 @@ function renderVideoPlayer() {
 
     // video local
     const srcUrl = partido.video_url.startsWith('http') ? partido.video_url : `local-video://video?path=${encodeURIComponent(partido.video_url)}`;
+    return renderLocalVideoHtml(srcUrl);
+}
+
+function renderLocalVideoHtml(srcUrl) {
     return `
         <video id="local-video" preload="metadata">
             <source src="${srcUrl}">
@@ -865,13 +928,21 @@ function setupVideoPlayer(container) {
             const ytId = getYoutubeId(scoutingState.partido.video_url);
             const videoContainer = document.getElementById('video-container');
             if (videoContainer && ytId) {
+                const previo = leerPosicionVideo('playa', scoutingState.partidoId, scoutingState.partido.video_url);
+                const inicio = previo?.tiempo || 0;
+                const speed = previo?.speed || scoutingState.videoSpeed || 1;
+                scoutingState.videoSpeed = speed;
                 videoContainer.innerHTML = `
                     <div style="position:relative; width:100%; height:100%; aspect-ratio:16/9; background:#000;">
-                        <iframe id="yt-iframe-player" src="${ytEmbedUrl(ytId)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%; height:100%; border:none;"></iframe>
+                        <iframe id="yt-iframe-player" src="${ytEmbedUrl(ytId, inicio)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%; height:100%; border:none;"></iframe>
                     </div>
                 `;
                 showToast('Reproduciendo Streaming directo de YouTube', 'success');
-                setupYoutubeTracking();
+                setupYoutubeTracking({
+                    initialTime: inicio,
+                    onReady: () => { if (speed !== 1) setYoutubeSpeed(speed); },
+                    onTimeUpdate: () => guardarPosicionActual(false)
+                });
             } else {
                 showToast('URL de YouTube no válida', 'error');
             }
@@ -887,13 +958,16 @@ function setupVideoPlayer(container) {
     const video = document.getElementById('local-video');
     if (!video) return;
 
-    // seguimos por donde iba y a la velocidad elegida en Ajustes
-    video.addEventListener('loadedmetadata', () => {
-        const previo = tiemposVideo.get(scoutingState.partidoId);
-        if (previo?.url === scoutingState.partido.video_url) video.currentTime = previo.segundo;
-        video.playbackRate = scoutingState.videoSpeed;
-        document.getElementById('speed-indicator').textContent = `${scoutingState.videoSpeed}x`;
-    }, { once: true });
+    const previo = leerPosicionVideo('playa', scoutingState.partidoId, scoutingState.partido.video_url);
+    const speedInicial = previo?.speed || scoutingState.videoSpeed || 1;
+    aplicarPosicionEnVideo(video, previo?.tiempo || 0, {
+        speed: speedInicial,
+        onAplicado: () => {
+            scoutingState.videoSpeed = speedInicial;
+            const ind = document.getElementById('speed-indicator');
+            if (ind) ind.textContent = `${speedInicial}x`;
+        }
+    });
 
     const progressBar = document.getElementById('video-progress-bar');
     const timeDisplay = document.getElementById('video-time');
@@ -902,13 +976,16 @@ function setupVideoPlayer(container) {
     const fullscreen = document.getElementById('btn-fullscreen');
 
     video.addEventListener('timeupdate', () => {
+        if (!video.duration || !Number.isFinite(video.duration)) return;
         const pct = (video.currentTime / video.duration) * 100;
         progressBar.style.width = pct + '%';
         timeDisplay.textContent = `${formatTimestamp(video.currentTime)} / ${formatTimestamp(video.duration)}`;
+        guardarPosicionActual(false);
     });
 
     video.addEventListener('play', () => { playPause.textContent = '⏸'; });
-    video.addEventListener('pause', () => { playPause.textContent = '▶'; });
+    video.addEventListener('pause', () => { playPause.textContent = '▶'; guardarPosicionActual(true); });
+    video.addEventListener('seeked', () => guardarPosicionActual(true));
 
     playPause.addEventListener('click', () => {
         video.paused ? video.play() : video.pause();
@@ -1134,12 +1211,14 @@ function setupActionPanelEvents(container) {
     });
 
     document.getElementById('btn-ver-informe').addEventListener('click', async () => {
+        capturarEstadoVideoAlSalir();
         await guardarPartido();
         limpiarShortcuts();
         router.navigate('informe', { partidoId: scoutingState.partidoId });
     });
 
     document.getElementById('btn-volver').addEventListener('click', async () => {
+        capturarEstadoVideoAlSalir();
         await guardarPartido();
         limpiarShortcuts();
         router.navigate('dashboard');
@@ -1152,8 +1231,8 @@ function setupActionPanelEvents(container) {
     });
 
     router.registerDestroy(() => {
-        const video = document.getElementById('local-video');
-        if (video?.currentTime) tiemposVideo.set(scoutingState.partidoId, { url: scoutingState.partido.video_url, segundo: video.currentTime });
+        capturarEstadoVideoAlSalir();
+        window.removeEventListener('beforeunload', capturarEstadoVideoAlSalir);
         limpiarShortcuts();
         if (mouseWhistleHandler) document.removeEventListener('mousedown', mouseWhistleHandler);
         mouseWhistleHandler = null;

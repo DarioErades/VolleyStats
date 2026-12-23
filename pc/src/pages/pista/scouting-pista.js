@@ -18,6 +18,7 @@ import { montarPanelMapasZonas, renderizarSelectorZonaRapido } from '../../utils
 import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { htmlConfigMarcador, montarConfigMarcador } from '../../utils/marcador-video-ui.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../../utils/youtube-player.js';
+import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../../utils/video-posicion.js';
 
 let scoutingState = null;
 let keyHandler = null;
@@ -25,21 +26,37 @@ let speedHoldHandler = null;
 let whistleTimestamps = [];
 let mouseWhistleHandler = null;
 
-// Posición del vídeo al salir a "Ver informe", para restaurarla si se vuelve al mismo partido
-// (btn-ver-informe -> informe-pista -> btn-back) en vez de reiniciar el vídeo desde cero.
-let videoResumeState = null; // { partidoId, modo: 'iframe'|'local'|'descarga', tiempo, speed, localUrl? }
+let ultimoGuardadoVideo = 0;
+
+function guardarPosicionActual(forzar = false) {
+    if (!scoutingState?.partido?.video_url) return;
+    const ahora = Date.now();
+    if (!forzar && ahora - ultimoGuardadoVideo < 2000) return;
+
+    const url = scoutingState.partido.video_url;
+    const localVideo = document.getElementById('local-video');
+    const speed = scoutingState.videoSpeed || 1;
+    let guardado = false;
+
+    if (isYoutubeIframePresent()) {
+        guardado = guardarPosicionVideo('pista', scoutingState.partidoId, {
+            url, modo: 'iframe', tiempo: getYoutubeCurrentTime(), speed
+        });
+    } else if (localVideo && scoutingState.partido.video_tipo === 'youtube') {
+        guardado = guardarPosicionVideo('pista', scoutingState.partidoId, {
+            url, modo: 'descarga', tiempo: localVideo.currentTime || 0, speed
+        });
+    } else if (localVideo) {
+        guardado = guardarPosicionVideo('pista', scoutingState.partidoId, {
+            url, modo: 'local', tiempo: localVideo.currentTime || 0, speed
+        });
+    }
+
+    if (guardado) ultimoGuardadoVideo = ahora;
+}
 
 function capturarEstadoVideoAlSalir() {
-    const localVideo = document.getElementById('local-video');
-    if (isYoutubeIframePresent()) {
-        videoResumeState = { partidoId: scoutingState.partidoId, modo: 'iframe', tiempo: getYoutubeCurrentTime(), speed: scoutingState.videoSpeed || 1 };
-    } else if (localVideo && scoutingState.partido.video_tipo === 'youtube') {
-        videoResumeState = { partidoId: scoutingState.partidoId, modo: 'descarga', tiempo: localVideo.currentTime || 0, speed: scoutingState.videoSpeed || 1, localUrl: localVideo.currentSrc || localVideo.querySelector('source')?.src };
-    } else if (localVideo) {
-        videoResumeState = { partidoId: scoutingState.partidoId, modo: 'local', tiempo: localVideo.currentTime || 0, speed: scoutingState.videoSpeed || 1 };
-    } else {
-        videoResumeState = null;
-    }
+    guardarPosicionActual(true);
 }
 
 function mostrarVideoLocal(localUrl) {
@@ -54,7 +71,8 @@ function mostrarVideoLocal(localUrl) {
 // Si el vídeo de YouTube ya está descargado se abre directamente, sin preguntar cómo verlo.
 async function abrirYoutubeDescargadoSiExiste() {
     if (scoutingState.partido.video_tipo !== 'youtube' || !window.api.getYoutubeDescargado) return;
-    if (videoResumeState?.partidoId === scoutingState.partidoId) return;
+    const estado = leerPosicionVideo('pista', scoutingState.partidoId, scoutingState.partido.video_url);
+    if (estado?.modo === 'iframe') return;
     const partidoId = scoutingState.partidoId;
     let localUrl = null;
     try {
@@ -67,33 +85,12 @@ async function abrirYoutubeDescargadoSiExiste() {
 }
 
 function restaurarEstadoVideoAlEntrar() {
-    if (!videoResumeState || videoResumeState.partidoId !== scoutingState.partidoId) return;
-    const estado = videoResumeState;
-    videoResumeState = null;
+    const estado = leerPosicionVideo('pista', scoutingState.partidoId, scoutingState.partido.video_url);
+    if (!estado) return;
 
     if (estado.modo === 'iframe') {
         document.getElementById('btn-yt-iframe')?.click();
-        // el iframe tarda un poco en cargar y aceptar comandos tras crearse
-        setTimeout(() => {
-            seekYoutubeTo(estado.tiempo);
-            setYoutubeSpeed(estado.speed);
-        }, 1500);
-        return;
     }
-
-    if (estado.modo === 'descarga' && estado.localUrl) mostrarVideoLocal(estado.localUrl);
-
-    const video = document.getElementById('local-video');
-    if (!video) return;
-    const aplicarPosicion = () => {
-        video.currentTime = estado.tiempo;
-        video.playbackRate = estado.speed;
-        scoutingState.videoSpeed = estado.speed;
-        const indicator = document.getElementById('speed-indicator');
-        if (indicator) indicator.textContent = `${estado.speed}x`;
-    };
-    if (video.readyState >= 1) aplicarPosicion();
-    else video.addEventListener('loadedmetadata', aplicarPosicion, { once: true });
 }
 
 // La rotación R es la posición del colocador (R6 = colocador en P6...). Al rotar el
@@ -278,8 +275,11 @@ export function registerScoutingPista() {
         setupWhistleMouseNavigation();
         refreshTimelineAndStats();
         window.addEventListener('resize', reacoplarModalesFlotantes);
+        window.addEventListener('beforeunload', capturarEstadoVideoAlSalir);
         if (acciones.length === 0 && !saqueInicialDelSet(1)) preguntarSaqueInicial();
         router.registerDestroy(() => {
+            capturarEstadoVideoAlSalir();
+            window.removeEventListener('beforeunload', capturarEstadoVideoAlSalir);
             salirModoToma();
             window.removeEventListener('resize', reacoplarModalesFlotantes);
             if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2785,14 +2785,22 @@ function setupVideoPlayer(container) {
             const ytId = getYoutubeId(scoutingState.partido.video_url);
             const videoContainer = document.getElementById('video-container');
             if (videoContainer && ytId) {
+                const previo = leerPosicionVideo('pista', scoutingState.partidoId, scoutingState.partido.video_url);
+                const inicio = previo?.tiempo || 0;
+                const speed = previo?.speed || scoutingState.videoSpeed || 1;
+                scoutingState.videoSpeed = speed;
                 document.querySelector('.scouting-layout')?.classList.remove('youtube-choice-active');
                 videoContainer.innerHTML = `
                     <div style="position:relative; width:100%; height:100%; aspect-ratio:16/9; background:#000;">
-                        <iframe id="yt-iframe-player" src="${ytEmbedUrl(ytId)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%; height:100%; border:none;"></iframe>
+                        <iframe id="yt-iframe-player" src="${ytEmbedUrl(ytId, inicio)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="width:100%; height:100%; border:none;"></iframe>
                     </div>
                 `;
                 showToast('Reproduciendo Streaming directo de YouTube', 'success');
-                setupYoutubeTracking();
+                setupYoutubeTracking({
+                    initialTime: inicio,
+                    onReady: () => { if (speed !== 1) setYoutubeSpeed(speed); },
+                    onTimeUpdate: () => guardarPosicionActual(false)
+                });
             } else {
                 showToast('URL de YouTube no válida', 'error');
             }
@@ -2818,9 +2826,11 @@ function setupVideoPlayer(container) {
         const pct = (video.currentTime / video.duration) * 100;
         progressBar.style.width = pct + '%';
         timeDisplay.textContent = `${formatTimestamp(video.currentTime)} / ${formatTimestamp(video.duration)}`;
+        guardarPosicionActual(false);
     });
     video.addEventListener('play', () => playPause.textContent = '⏸');
-    video.addEventListener('pause', () => playPause.textContent = '▶');
+    video.addEventListener('pause', () => { playPause.textContent = '▶'; guardarPosicionActual(true); });
+    video.addEventListener('seeked', () => guardarPosicionActual(true));
     playPause.addEventListener('click', () => video.paused ? video.play() : video.pause());
     document.getElementById('btn-fullscreen')?.addEventListener('click', togglePantallaCompleta);
     video.addEventListener('dblclick', togglePantallaCompleta);
@@ -2844,6 +2854,18 @@ function setupVideoPlayer(container) {
     if (speedUp) speedUp.addEventListener('click', () => changeVideoSpeed(0.25));
     if (speedIndicator) speedIndicator.textContent = `${scoutingState.videoSpeed || 1}x`;
     video.playbackRate = scoutingState.videoSpeed || 1;
+
+    const previo = leerPosicionVideo('pista', scoutingState.partidoId, scoutingState.partido.video_url);
+    if (previo) {
+        const speed = previo.speed || scoutingState.videoSpeed || 1;
+        aplicarPosicionEnVideo(video, previo.tiempo, {
+            speed,
+            onAplicado: () => {
+                scoutingState.videoSpeed = speed;
+                if (speedIndicator) speedIndicator.textContent = `${speed}x`;
+            }
+        });
+    }
 }
 
 async function setupYoutubeDownload(container) {
@@ -3169,6 +3191,7 @@ function setupActionPanelEvents(container) {
     });
 
     document.getElementById('btn-volver').addEventListener('click', () => {
+        capturarEstadoVideoAlSalir();
         limpiarShortcuts();
         router.navigate('dashboard-pista');
     });
@@ -3974,8 +3997,29 @@ function setupKeyboardShortcuts(container) {
         updateUI();
     };
 
+    const coincideTecla = (id, key) => {
+        const k = keyFor('pista', id);
+        return Boolean(k && (k === key || (k.length === 1 && key.length === 1 && k.toLowerCase() === key.toLowerCase())));
+    };
+
+    const manejarAtajoVideo = (e) => {
+        if (coincideTecla('video-speed-3x', e.key)) {
+            e.preventDefault();
+            return true;
+        }
+        const complejo = esModoComplejo();
+        const play = coincideTecla('video-play', e.key) || (complejo && coincideTecla('complex-video-play', e.key));
+        const forward = coincideTecla('video-forward', e.key) || (complejo && coincideTecla('complex-video-forward', e.key));
+        const backward = coincideTecla('video-backward', e.key) || (complejo && coincideTecla('complex-video-backward', e.key));
+        if (!play && !forward && !backward) return false;
+        e.preventDefault();
+        if (play) toggleVideoPlayPause();
+        else if (forward) seekVideo(getPrefs().videoSeekSeconds || 5);
+        else seekVideo(-(getPrefs().videoSeekSeconds || 5));
+        return true;
+    };
+
     keyHandler = async (e) => {
-        if (scoutingState.wizardModalAbierto) return;
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
 
         const key = e.key;
@@ -3983,6 +4027,11 @@ function setupKeyboardShortcuts(container) {
         if (document.fullscreenElement && (key === ',' || key === '.')) {
             e.preventDefault();
             pasarFotograma(key === '.' ? 1 : -1);
+            return;
+        }
+
+        if (scoutingState.wizardModalAbierto) {
+            if (e.target.tagName !== 'SELECT') manejarAtajoVideo(e);
             return;
         }
 
@@ -4002,14 +4051,7 @@ function setupKeyboardShortcuts(container) {
             return;
         }
 
-        // Reproductor de video
-        if (shortcut?.action === 'videoPlayPause' || shortcut?.action === 'videoBackward' || shortcut?.action === 'videoForward') {
-            e.preventDefault();
-            if (shortcut.action === 'videoPlayPause') toggleVideoPlayPause();
-            else if (shortcut.action === 'videoBackward') seekVideo(-(getPrefs().videoSeekSeconds || 5));
-            else if (shortcut.action === 'videoForward') seekVideo(getPrefs().videoSeekSeconds || 5);
-            return;
-        }
+        if (manejarAtajoVideo(e)) return;
 
         if (isRotationPending()) {
             if (shortcut?.action === 'undo') {
@@ -4106,7 +4148,7 @@ function setupKeyboardShortcuts(container) {
 
     speedHoldHandler = {
         down: (e) => {
-            if (e.key !== keyFor('pista', 'video-speed-3x')) return;
+            if (!coincideTecla('video-speed-3x', e.key)) return;
             if (e.repeat) return;
             const enCajaCodigos = e.target.id === 'codigos-input';
             if (enCajaCodigos && getPrefs().sistemaCodigos === 'datavolley') {
@@ -4115,7 +4157,7 @@ function setupKeyboardShortcuts(container) {
             }
             if (!enCajaCodigos && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
             if (router.getCurrentPage() !== 'scouting-pista') return;
-            if (!enCajaCodigos && scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion]) {
+            if (!enCajaCodigos && !isRotationPending() && !scoutingState.wizardModalAbierto && scoutingState.tipoAccion && SUBTIPOS_PISTA[scoutingState.tipoAccion]) {
                 if (subtypeForKey('pista', scoutingState.tipoAccion, e.key)) return;
             }
             const video = document.getElementById('local-video');
@@ -4127,13 +4169,13 @@ function setupKeyboardShortcuts(container) {
             }
             const iframe = document.getElementById('yt-iframe-player');
             if (iframe) {
-                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [3] }), '*');
+                setYoutubeSpeed(3);
                 const indicator = document.getElementById('speed-indicator');
                 if (indicator) indicator.textContent = '3x';
             }
         },
         up: (e) => {
-            if (e.key !== keyFor('pista', 'video-speed-3x')) return;
+            if (!coincideTecla('video-speed-3x', e.key)) return;
             if (router.getCurrentPage() !== 'scouting-pista') return;
             const video = document.getElementById('local-video');
             if (video) {
@@ -4144,7 +4186,7 @@ function setupKeyboardShortcuts(container) {
             }
             const iframe = document.getElementById('yt-iframe-player');
             if (iframe) {
-                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [scoutingState.videoSpeed || 1] }), '*');
+                setYoutubeSpeed(scoutingState.videoSpeed || 1);
                 const indicator = document.getElementById('speed-indicator');
                 if (indicator) indicator.textContent = `${scoutingState.videoSpeed || 1}x`;
             }
