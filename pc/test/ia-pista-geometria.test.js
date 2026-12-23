@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ANCHO_PISTA,
+  LARGO_PISTA,
+  ESQUINAS_POR_DEFECTO,
+  generarLadosAlternos,
+  normalizarIaConfig,
+  validarEsquinas,
+  ladoEquipoEnAccion,
+  crearTransformacionPista,
+  proyectarPunto,
+  puntoPistaAZona,
+  puntoPistaACono,
+  zonaAPuntoPista,
+  mallaPistaEnVideo,
+  escalaBalonEnImagen
+} from '../src/utils/ia-pista-geometria.js';
+
+const casiIgual = (a, b, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b} (tol ${tol})`);
+
+test('homografía es exacta en las 4 esquinas, red y líneas de 3m', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  assert.ok(tf);
+  const esperadas = [
+    { x: 0, y: 0 },
+    { x: ANCHO_PISTA, y: 0 },
+    { x: ANCHO_PISTA, y: LARGO_PISTA },
+    { x: 0, y: LARGO_PISTA }
+  ];
+  ESQUINAS_POR_DEFECTO.forEach((e, i) => {
+    const p = proyectarPunto(tf.HVideoAPista, e.u, e.v);
+    casiIgual(p.x, esperadas[i].x);
+    casiIgual(p.y, esperadas[i].y);
+    const inv = proyectarPunto(tf.HPistaAVideo, esperadas[i].x, esperadas[i].y);
+    casiIgual(inv.x, e.u);
+    casiIgual(inv.y, e.v);
+  });
+
+  const redVideo = proyectarPunto(tf.HPistaAVideo, 4.5, 9);
+  const redPista = proyectarPunto(tf.HVideoAPista, redVideo.x, redVideo.y);
+  casiIgual(redPista.x, 4.5);
+  casiIgual(redPista.y, 9);
+
+  for (const y3 of [6, 12]) {
+    const pV = proyectarPunto(tf.HPistaAVideo, 2.25, y3);
+    const pM = proyectarPunto(tf.HVideoAPista, pV.x, pV.y);
+    casiIgual(pM.x, 2.25);
+    casiIgual(pM.y, y3);
+  }
+});
+
+test('validarEsquinas rechaza cuadriláteros cruzados, colineales o minúsculos', () => {
+  assert.equal(validarEsquinas(ESQUINAS_POR_DEFECTO).valido, true);
+  assert.equal(validarEsquinas([
+    { u: 0.2, v: 0.2 }, { u: 0.8, v: 0.8 }, { u: 0.8, v: 0.2 }, { u: 0.2, v: 0.8 }
+  ]).valido, false);
+  assert.equal(validarEsquinas([
+    { u: 0.1, v: 0.1 }, { u: 0.2, v: 0.2 }, { u: 0.3, v: 0.3 }, { u: 0.4, v: 0.4 }
+  ]).valido, false);
+  assert.equal(validarEsquinas([
+    { u: 0.5, v: 0.5 }, { u: 0.51, v: 0.5 }, { u: 0.51, v: 0.51 }, { u: 0.5, v: 0.51 }
+  ]).valido, false);
+});
+
+test('puntoPistaAZona mapea zonas y subzonas en lado cerca y simetría 180° en lado lejos', () => {
+  const z4Propia = puntoPistaAZona(1.5, 10.5, 'cerca');
+  assert.equal(z4Propia.mitad, 'propia');
+  assert.equal(z4Propia.zona, 4);
+
+  const z5Rival = puntoPistaAZona(7.5, 1.5, 'cerca');
+  assert.equal(z5Rival.mitad, 'rival');
+  assert.equal(z5Rival.zona, 5);
+
+  const z1Rival = puntoPistaAZona(1.5, 1.5, 'cerca');
+  assert.equal(z1Rival.mitad, 'rival');
+  assert.equal(z1Rival.zona, 1);
+
+  const z4Lejos = puntoPistaAZona(7.5, 7.5, 'lejos');
+  assert.equal(z4Lejos.mitad, 'propia');
+  assert.equal(z4Lejos.zona, 4);
+
+  const z1RivalLejos = puntoPistaAZona(7.5, 16.5, 'lejos');
+  assert.equal(z1RivalLejos.mitad, 'rival');
+  assert.equal(z1RivalLejos.zona, 1);
+
+  const z5RivalLejos = puntoPistaAZona(1.5, 16.5, 'lejos');
+  assert.equal(z5RivalLejos.mitad, 'rival');
+  assert.equal(z5RivalLejos.zona, 5);
+
+  for (const lado of ['cerca', 'lejos']) {
+    for (const mitad of ['propia', 'rival']) {
+      for (let z = 1; z <= 9; z++) {
+        for (const sub of ['A', 'B', 'C', 'D']) {
+          const p = zonaAPuntoPista(z, { mitad, subzona: sub, ladoEquipo: lado });
+          const r = puntoPistaAZona(p.x, p.y, lado, { mitadForzada: mitad });
+          assert.equal(r.zona, z, `lado=${lado} mitad=${mitad} z=${z} sub=${sub}`);
+          assert.equal(r.subzona, sub, `lado=${lado} mitad=${mitad} z=${z} sub=${sub}`);
+        }
+      }
+    }
+  }
+});
+
+test('alternancia entre sets y cambio de campo en Set 5 al llegar a 8 puntos', () => {
+  const alt = generarLadosAlternos('cerca');
+  assert.deepEqual(alt, { 1: 'cerca', 2: 'lejos', 3: 'cerca', 4: 'lejos', 5: 'cerca' });
+
+  const cfg = normalizarIaConfig({ ladoSet: alt, cambioSet5: { activo: true, puntoCambio: 8 } });
+  assert.equal(ladoEquipoEnAccion(cfg, 1, 0, 0), 'cerca');
+  assert.equal(ladoEquipoEnAccion(cfg, 2, 10, 10), 'lejos');
+  assert.equal(ladoEquipoEnAccion(cfg, 3, 20, 18), 'cerca');
+  assert.equal(ladoEquipoEnAccion(cfg, 4, 5, 12), 'lejos');
+  assert.equal(ladoEquipoEnAccion(cfg, 5, 7, 6), 'cerca');
+  assert.equal(ladoEquipoEnAccion(cfg, 5, 8, 6), 'lejos');
+  assert.equal(ladoEquipoEnAccion(cfg, 5, 5, 8), 'lejos');
+
+  const cfgSinCambio = normalizarIaConfig({ ladoSet: alt, cambioSet5: { activo: false, puntoCambio: 8 } });
+  assert.equal(ladoEquipoEnAccion(cfgSinCambio, 5, 12, 10), 'cerca');
+});
+
+test('puntoPistaACono asigna conos 1-8 desde zonas 4, 3 y 2', () => {
+  const cLineaZ4 = puntoPistaACono(4, 0.8, 1.0, 'cerca');
+  assert.equal(cLineaZ4, 2);
+
+  const cDiagZ4 = puntoPistaACono(4, 8.0, 1.2, 'cerca');
+  assert.equal(cDiagZ4, 5);
+
+  const cLineaZ2 = puntoPistaACono(2, 8.1, 1.0, 'cerca');
+  assert.equal(cLineaZ2, 2);
+
+  const cDiagZ2 = puntoPistaACono(2, 0.9, 1.2, 'cerca');
+  assert.equal(cDiagZ2, 5);
+
+  const cCentroZ3 = puntoPistaACono(3, 5.5, 1.2, 'cerca');
+  assert.equal(cCentroZ3, 5);
+});
+
+test('mallaPistaEnVideo y escalaBalonEnImagen devuelven datos coherentes', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const malla = mallaPistaEnVideo(tf.HPistaAVideo, 'cerca');
+  assert.equal(malla.contorno.length, 4);
+  assert.ok(malla.red);
+  assert.equal(malla.lineas3m.length, 2);
+  assert.equal(malla.rejilla.length, 4);
+  assert.equal(malla.etiquetas.length, 18);
+
+  const escLejos = escalaBalonEnImagen(tf.HPistaAVideo, 4.5, 1);
+  const escCerca = escalaBalonEnImagen(tf.HPistaAVideo, 4.5, 17);
+  assert.ok(escCerca > escLejos);
+});
