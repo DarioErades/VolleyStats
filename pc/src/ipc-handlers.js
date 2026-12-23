@@ -115,12 +115,12 @@ ipcMain.handle('partidos:getById', (_event, id) => {
 ipcMain.handle('partidos:create', (_event, data) => {
   const db = getDB();
   const stmt = db.prepare(`
-    INSERT INTO partidos (fecha, torneo, fase, jugador1_nombre, jugador2_nombre, video_tipo, video_url, resultado, notas)
-    VALUES (@fecha, @torneo, @fase, @jugador1_nombre, @jugador2_nombre, @video_tipo, @video_url, @resultado, @notas)
+    INSERT INTO partidos (fecha, torneo, fase, jugador1_nombre, jugador2_nombre, jugador1_lado, video_tipo, video_url, resultado, notas)
+    VALUES (@fecha, @torneo, @fase, @jugador1_nombre, @jugador2_nombre, @jugador1_lado, @video_tipo, @video_url, @resultado, @notas)
   `);
-  const input = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'video_tipo', 'video_url', 'resultado', 'notas']);
+  const input = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado', 'video_tipo', 'video_url', 'resultado', 'notas']);
   const completeData = {
-    fecha: '', torneo: '', fase: '', jugador1_nombre: '', jugador2_nombre: '',
+    fecha: '', torneo: '', fase: '', jugador1_nombre: '', jugador2_nombre: '', jugador1_lado: '',
     video_tipo: '', video_url: '', resultado: '', notas: '',
     ...input
   };
@@ -134,7 +134,7 @@ ipcMain.handle('partidos:create', (_event, data) => {
 ipcMain.handle('partidos:update', (_event, id, data) => {
   const db = getDB();
   id = validId(id);
-  const safeData = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'video_tipo', 'video_url', 'resultado', 'notas', 'carpeta_id', 'finalizado']);
+  const safeData = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado', 'video_tipo', 'video_url', 'resultado', 'notas', 'carpeta_id', 'finalizado']);
   for (const key of Object.keys(safeData)) {
     if (['carpeta_id', 'finalizado'].includes(key)) continue;
     safeData[key] = text(safeData[key], key === 'notas' ? LIMITS.notes : key === 'video_url' ? LIMITS.videoUrl : LIMITS.shortText);
@@ -175,12 +175,12 @@ ipcMain.handle('acciones:getByPartido', (_event, partidoId) => {
 
 ipcMain.handle('acciones:create', (_event, data) => {
   const db = getDB();
-  const safeData = pick(data, ['partido_id', 'jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'video_timestamp', 'zona_campo', 'es_favorito']);
+  const safeData = pick(data, ['partido_id', 'jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'video_timestamp', 'zona_campo', 'tipo_saque', 'detalle', 'es_favorito']);
   safeData.partido_id = validId(safeData.partido_id);
-  for (const key of ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'marcador_local', 'marcador_rival', 'zona_campo']) safeData[key] = text(safeData[key]);
+  for (const key of ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'marcador_local', 'marcador_rival', 'zona_campo', 'tipo_saque', 'detalle']) safeData[key] = text(safeData[key]);
   const stmt = db.prepare(`
-    INSERT INTO acciones (partido_id, jugador_nombre, complejo, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, video_timestamp, zona_campo, es_favorito)
-    VALUES (@partido_id, @jugador_nombre, @complejo, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @video_timestamp, @zona_campo, @es_favorito)
+    INSERT INTO acciones (partido_id, jugador_nombre, complejo, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, video_timestamp, zona_campo, tipo_saque, detalle, es_favorito)
+    VALUES (@partido_id, @jugador_nombre, @complejo, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @video_timestamp, @zona_campo, @tipo_saque, @detalle, @es_favorito)
   `);
   const result = stmt.run({...safeData, es_favorito: safeData.es_favorito ? 1 : 0});
   return result.lastInsertRowid;
@@ -194,8 +194,8 @@ ipcMain.handle('acciones:delete', (_event, id) => {
 ipcMain.handle('acciones:update', (_event, id, data) => {
   const db = getDB();
   id = validId(id);
-  const safeData = pick(data, ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'video_timestamp', 'zona_campo', 'es_favorito']);
-  for (const key of ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'marcador_local', 'marcador_rival', 'zona_campo']) if (key in safeData) safeData[key] = text(safeData[key]);
+  const safeData = pick(data, ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'set_numero', 'marcador_local', 'marcador_rival', 'video_timestamp', 'zona_campo', 'tipo_saque', 'detalle', 'es_favorito']);
+  for (const key of ['jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'marcador_local', 'marcador_rival', 'zona_campo', 'tipo_saque', 'detalle']) if (key in safeData) safeData[key] = text(safeData[key]);
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
   const sets = campos.map(c => `${c} = @${c}`).join(', ');
@@ -447,7 +447,7 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
 
   if (canceled || !filePath) return null;
 
-  let query = 'SELECT video_timestamp, marcador_local, marcador_rival, set_numero, complejo, tipo_accion, subtipo, resultado, jugador_nombre FROM acciones WHERE partido_id = ? AND video_timestamp > 0';
+  let query = 'SELECT video_timestamp, marcador_local, marcador_rival, set_numero, complejo, tipo_accion, subtipo, detalle, resultado, jugador_nombre FROM acciones WHERE partido_id = ? AND video_timestamp > 0 AND tipo_accion <> \'fin_set\'';
   const params = [partidoId];
 
   // filtro por set (aplica a todos los modos)
@@ -584,7 +584,7 @@ ipcMain.handle('video:generateHighlights', async (_event, partidoId, filters) =>
         .slice(0, 8)
         .map(a => {
             const tipo = (a.tipo_accion || '').charAt(0).toUpperCase() + (a.tipo_accion || '').slice(1);
-            const sub = a.subtipo ? ` ${a.subtipo}` : '';
+            const sub = [a.subtipo, a.detalle].filter(Boolean).map(t => ` ${t}`).join(' ·');
             const res = RESULT_ICONS[a.resultado] || (a.resultado || '');
             const jugador = a.jugador_nombre ? `${a.jugador_nombre} · ` : '';
             return ` ${jugador}${tipo}${sub}  ${res} `;
@@ -823,7 +823,7 @@ ipcMain.handle('acciones:exportCSV', async (_event, partidoId) => {
   });
   if (canceled || !filePath) return null;
 
-  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'jugador_nombre', 'complejo', 'tipo_accion', 'subtipo', 'resultado', 'video_timestamp', 'es_favorito', 'created_at'];
+  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'jugador_nombre', 'complejo', 'tipo_accion', 'tipo_saque', 'subtipo', 'detalle', 'resultado', 'video_timestamp', 'es_favorito', 'created_at'];
   const escape = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

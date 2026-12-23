@@ -11,7 +11,7 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "node ../scripts/lint.mjs",
-    "test": "node --test test/scoring.test.js test/stats-and-review.test.js test/stats-pista.test.js test/rallies-pista.test.js test/estadisticas-equipo-pista.test.js test/codigos-pista.test.js test/diseno-pista.test.js"
+    "test": "node --test test/scoring.test.js test/stats-and-review.test.js test/stats-pista.test.js test/rallies-pista.test.js test/estadisticas-equipo-pista.test.js test/codigos-pista.test.js test/diseno-pista.test.js test/marcador-playa.test.js test/modos-playa.test.js"
   },
   "keywords": [],
   "author": {

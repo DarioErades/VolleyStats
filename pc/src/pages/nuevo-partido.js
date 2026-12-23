@@ -54,12 +54,20 @@ export function registerNuevoPartido() {
                                         <input type="text" class="form-input" id="input-jugador1" placeholder="Buscar o escribir..." autocomplete="off" required>
                                         <div class="autocomplete-list" id="list-jugador1"></div>
                                     </div>
+                                    <div class="lado-jugador" role="group" aria-label="Lado del jugador 1">
+                                        <button type="button" class="ajuste-opt" data-jugador="1" data-lado="4" aria-pressed="false">Por 4</button>
+                                        <button type="button" class="ajuste-opt" data-jugador="1" data-lado="2" aria-pressed="false">Por 2</button>
+                                    </div>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Nombre Jugador 2 *</label>
                                     <div class="autocomplete" id="ac-jugador2">
                                         <input type="text" class="form-input" id="input-jugador2" placeholder="Buscar o escribir..." autocomplete="off" required>
                                         <div class="autocomplete-list" id="list-jugador2"></div>
+                                    </div>
+                                    <div class="lado-jugador" role="group" aria-label="Lado del jugador 2">
+                                        <button type="button" class="ajuste-opt" data-jugador="2" data-lado="4" aria-pressed="false">Por 4</button>
+                                        <button type="button" class="ajuste-opt" data-jugador="2" data-lado="2" aria-pressed="false">Por 2</button>
                                     </div>
                                 </div>
                             </div>
@@ -122,6 +130,20 @@ export function registerNuevoPartido() {
         setupAutocomplete('input-jugador1', 'list-jugador1', jugadores);
         setupAutocomplete('input-jugador2', 'list-jugador2', jugadores);
 
+        // lado de cada jugador: al elegir uno, el compañero queda en el otro; repetir el clic lo quita
+        let ladoJugador1 = '';
+        const botonesLado = document.querySelectorAll('.lado-jugador button');
+        const contrario = { 2: '4', 4: '2' };
+        botonesLado.forEach(btn => btn.addEventListener('click', () => {
+            const { jugador, lado } = btn.dataset;
+            ladoJugador1 = btn.classList.contains('active') ? '' : (jugador === '1' ? lado : contrario[lado]);
+            botonesLado.forEach(b => {
+                const activo = Boolean(ladoJugador1) && b.dataset.lado === (b.dataset.jugador === '1' ? ladoJugador1 : contrario[ladoJugador1]);
+                b.classList.toggle('active', activo);
+                b.setAttribute('aria-pressed', String(activo));
+            });
+        }));
+
         // toggle video inputs
         document.querySelectorAll('input[name="video-tipo"]').forEach(radio => {
             radio.addEventListener('change', () => {
@@ -172,6 +194,7 @@ export function registerNuevoPartido() {
                 fase: document.getElementById('input-fase').value,
                 jugador1_nombre: nombreJ1,
                 jugador2_nombre: nombreJ2,
+                jugador1_lado: ladoJugador1,
                 video_tipo: tipo === 'none' ? '' : tipo,
                 video_url: videoUrl,
                 notas: notasFinales

@@ -19,8 +19,10 @@ const COMMON_PLAYA = [
 ];
 const WIZARD_PLAYA = [
     ['wizard-attack', 'Asistente de ataque: ataque', 'a'], ['wizard-touch', 'Asistente de ataque: toque', 't'],
-    ['wizard-accelerated', 'Asistente de ataque: acelerada', 'q'], ['wizard-replay', 'Asistente de ataque: rejuego', 'r'],
-    ['wizard-fight', 'Asistente de ataque: lucha', 'l']
+    ['wizard-accelerated', 'Asistente de ataque: acelerada', 'q'], ['wizard-pokey', 'Asistente de ataque: pokey', 'k'],
+    ['wizard-replay', 'Asistente de ataque: rejuego', 'r'],
+    ['wizard-fight', 'Asistente de ataque: lucha', 'l'],
+    ['wizard-serve-float', 'Asistente de saque: flotante', 'f'], ['wizard-serve-spin', 'Asistente de saque: rosca', 'r']
 ];
 
 const COMMON_PISTA = [

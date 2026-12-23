@@ -274,24 +274,6 @@
 [data-ui="nuevo"] .setting-row { border-top-color: var(--border); }
 [data-ui="nuevo"] .keybinding-group { border-radius: var(--radius-lg); }
 
-/* ---------- Selector de modalidad ---------- */
-[data-ui="nuevo"] .mode-selector-screen { background: var(--bg-primary); }
-[data-ui="nuevo"] .mode-selector-screen .floating-shape { display: none; }
-[data-ui="nuevo"] .mode-selector-title {
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    background: none;
-    -webkit-text-fill-color: var(--text-primary);
-}
-[data-ui="nuevo"] .mode-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
-    box-shadow: none;
-}
-[data-ui="nuevo"] .mode-card:hover { border-color: var(--accent-primary); box-shadow: none; }
-[data-ui="nuevo"] .mode-card-title { text-transform: uppercase; letter-spacing: 0.06em; }
-
 /* ==========================================================================
    SCOUTING — panel de control a la izquierda, vídeo y jugadas a la derecha
    ========================================================================== */
