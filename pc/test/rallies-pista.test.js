@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resumirRallies, siguientePunto, cierraPunto } from '../src/utils/rallies-pista.js';
-import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, slotEnPosicion } from '../src/utils/scoring-pista.js';
+import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, slotEnPosicion, desplazarRotacion, recalcularSet } from '../src/utils/scoring-pista.js';
 
 // Acciones de un set con marcadores previos/posteriores (scouting_version 2).
 const a = (id, tipo, resultado, pre, post, extra = {}) => ({
@@ -90,4 +90,63 @@ test('resumenSet calcula rachas y ventaja máxima', () => {
   assert.equal(r.rachaLocal, 1);
   assert.equal(r.ventajaLocal, 1);
   assert.equal(r.ventajaRival, 0);
+});
+
+test('desplazarRotacion gira adelante y atrás correctamente', () => {
+  assert.equal(desplazarRotacion(1, 1), 6);
+  assert.equal(desplazarRotacion(6, -1), 1);
+  assert.equal(desplazarRotacion(3, 0), 3);
+  assert.equal(desplazarRotacion(2, 2), 6);
+  assert.equal(desplazarRotacion(6, -2), 2);
+});
+
+test('recalcularSet actualiza marcador, saque y rotaciones al editar un resultado', () => {
+  const acciones = [
+    a(1, 'recepcion', '+', [0, 0], [0, 0], { punto_num: 1, saque_inicio: 'rival', equipo_al_saque: 'rival', rotacion: 1 }),
+    a(2, 'ataque', '#', [0, 0], [1, 0], { punto_num: 1, saque_inicio: 'rival', equipo_al_saque: 'local', rotacion: 1 }),
+    a(3, 'saque', '+', [1, 0], [1, 0], { punto_num: 2, saque_inicio: 'local', equipo_al_saque: 'local', rotacion: 6 }),
+    a(4, 'rival', '#', [1, 0], [1, 1], { punto_num: 2, saque_inicio: 'local', equipo_al_saque: 'rival', rotacion: 6 })
+  ];
+
+  const antes = recalcularSet(acciones, { saqueInicial: 'rival' });
+  assert.equal(antes.estadoFinal.marcadorLocal, 1);
+  assert.equal(antes.estadoFinal.marcadorRival, 1);
+  assert.equal(antes.estadoFinal.girosLocal, 1);
+
+  // editamos el ataque del punto 1 de '#' (punto nuestro) a '=' (error -> punto rival)
+  const editadas = acciones.map((x) => (x.id === 2 ? { ...x, resultado: '=' } : x));
+  const despues = recalcularSet(editadas, { saqueInicial: 'rival' });
+
+  assert.equal(despues.estadoFinal.marcadorLocal, 0);
+  assert.equal(despues.estadoFinal.marcadorRival, 2);
+  assert.equal(despues.estadoFinal.equipoAlSaque, 'rival');
+  assert.equal(despues.estadoFinal.girosLocal, 0);
+  assert.equal(despues.estadoFinal.rotacion, 1);
+
+  const deltaGiros = despues.estadoFinal.girosLocal - antes.estadoFinal.girosLocal;
+  assert.equal(deltaGiros, -1);
+  assert.equal(desplazarRotacion(6, deltaGiros), 1);
+
+  const cambioP2 = despues.cambios.find((c) => c.id === 4);
+  assert.equal(cambioP2.data.marcador_local, 0);
+  assert.equal(cambioP2.data.marcador_rival, 2);
+  assert.equal(cambioP2.data.rotacion, 1);
+  assert.equal(cambioP2.data.saque_inicio, 'rival');
+});
+
+test('recalcularSet reabre un punto si pasa a no terminal y actualiza fin_set', () => {
+  const acciones = [
+    a(1, 'recepcion', '+', [0, 0], [0, 0], { punto_num: 1, saque_inicio: 'rival', equipo_al_saque: 'rival', rotacion: 1 }),
+    a(2, 'ataque', '#', [0, 0], [1, 0], { punto_num: 1, saque_inicio: 'rival', equipo_al_saque: 'local', rotacion: 1 }),
+    a(3, 'cambio', '+', [1, 0], [1, 0], { punto_num: 2, saque_inicio: 'local', equipo_al_saque: 'local', rotacion: 6 }),
+    a(4, 'fin_set', 'local', [1, 0], [1, 0], { equipo_al_saque: 'local', rotacion: 6 })
+  ];
+  const editadas = acciones.map((x) => (x.id === 2 ? { ...x, resultado: '+' } : x));
+  const res = recalcularSet(editadas, { saqueInicial: 'rival' });
+  assert.equal(res.estadoFinal.marcadorLocal, 0);
+  assert.equal(res.estadoFinal.marcadorRival, 0);
+  assert.equal(res.estadoFinal.equipoAlSaque, 'rival');
+  assert.equal(res.estadoFinal.rotacion, 1);
+  assert.equal(res.cambios.find((c) => c.id === 3).data.rotacion, 1);
+  assert.equal(res.cambios.find((c) => c.id === 4).data.marcador_local, '0');
 });
