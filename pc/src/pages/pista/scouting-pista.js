@@ -3936,13 +3936,6 @@ function abrirEdicionAccion(id) {
     scoutingState.wizardModalAbierto = true;
 }
 
-// Quién gana el punto con una acción, teniendo en cuenta de qué equipo es.
-function ganadorDeAccion(a) {
-    const { anota } = resolverPunto(a.tipo_accion, a.resultado, a.subtipo);
-    if (!anota || a.equipo !== 'rival') return anota;
-    return anota === 'local' ? 'rival' : 'local';
-}
-
 function refreshTimelineAndStats() {
     // Timeline
     const container = document.getElementById('timeline-items');
@@ -4358,12 +4351,41 @@ function setupModalsEvents() {
             const subzona_destino = zona_destino ? (document.getElementById('edit-subzona-destino')?.value || '') : '';
             cambios = { ...cambios, tipo_accion: tipo, resultado, subtipo, dorsal, equipo, zona_origen, zona_destino, subzona_destino };
             if (accion.codigo) cambios.codigo = codigoDeAccion({ ...accion, ...cambios, codigo: '' }, opcionesCodigosActuales());
-            if (ganadorDeAccion(accion) !== ganadorDeAccion({ ...accion, ...cambios })) {
-                showToast('⚠️ Con este cambio el punto lo gana otro equipo: el marcador no se recalcula solo, corrígelo con clic en el marcador si hace falta', 'warning');
-            }
         }
 
+        const cambioResultado = !SOLO_TIEMPO.includes(accion.tipo_accion)
+            && ganadorDeAccionEquipo(accion) !== ganadorDeAccionEquipo({ ...accion, ...cambios });
+
         await window.apiPista.updateAccionPista(scoutingState.editingActionId, cambios);
+
+        if (cambioResultado) {
+            const setNum = Number(accion.set_numero) || scoutingState.setActual;
+            const accionesDelSetAntes = scoutingState.acciones.filter(a => Number(a.set_numero) === setNum);
+            const accionesDelSetDespues = accionesDelSetAntes.map(a => (a.id === accion.id ? { ...a, ...cambios } : a));
+            const datosRival = datosRivalSet(setNum);
+            const opts = {
+                saqueInicial: saqueInicialDelSet(setNum) || null,
+                rotacionRivalInicial: datosRival ? rotacionDeColocador(datosRival.inicial, datosRival.colocador) : null
+            };
+            const antes = recalcularSet(accionesDelSetAntes, opts);
+            const despues = recalcularSet(accionesDelSetDespues, opts);
+
+            if (despues.cambios.length) {
+                await window.apiPista.updateAccionesBatch(despues.cambios);
+            }
+            if (setNum === Number(scoutingState.setActual)) {
+                scoutingState.marcadorLocal = despues.estadoFinal.marcadorLocal;
+                scoutingState.marcadorRival = despues.estadoFinal.marcadorRival;
+                scoutingState.equipoAlSaque = despues.estadoFinal.equipoAlSaque;
+                const deltaGiros = despues.estadoFinal.girosLocal - antes.estadoFinal.girosLocal;
+                if (deltaGiros !== 0) {
+                    scoutingState.rotacionActual = desplazarRotacion(scoutingState.rotacionActual, deltaGiros);
+                }
+                await window.apiPista.updatePartidoPista(scoutingState.partidoId, {
+                    resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
+                });
+            }
+        }
 
         editModal.style.display = 'none';
         scoutingState.wizardModalAbierto = false;
@@ -4371,7 +4393,7 @@ function setupModalsEvents() {
         scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
         refreshTimelineAndStats();
         updateUI();
-        showToast('Acción actualizada con éxito', 'success');
+        showToast(cambioResultado ? 'Acción actualizada (marcador y rotación recalculados)' : 'Acción actualizada con éxito', 'success');
     });
 
     // 2. Rotación Modal
