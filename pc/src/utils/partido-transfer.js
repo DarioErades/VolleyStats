@@ -10,7 +10,7 @@ const CAMPOS_PARTIDO_PISTA = [
   'video_tipo', 'video_url', 'resultado', 'resultado_parciales',
   'notas', 'finalizado', 'llevar_rotaciones', 'rotaciones_iniciales',
   'calidad_ignorados', 'origen_uid', 'tiempo_jugado',
-  'modo_scouting', 'rival_roster', 'rotaciones_rival'
+  'modo_scouting', 'rival_roster', 'rotaciones_rival', 'ia_config'
 ];
 
 const CAMPOS_ACCION_PISTA = [
@@ -238,12 +238,12 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
       fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre,
       video_tipo, video_url, resultado, resultado_parciales, notas, finalizado,
       carpeta_id, llevar_rotaciones, rotaciones_iniciales, calidad_ignorados,
-      origen_uid, tiempo_jugado, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival
+      origen_uid, tiempo_jugado, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival, ia_config
     ) VALUES (
       @fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre,
       @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado,
       NULL, @llevar_rotaciones, @rotaciones_iniciales, @calidad_ignorados,
-      @origen_uid, @tiempo_jugado, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival
+      @origen_uid, @tiempo_jugado, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival, @ia_config
     )
   `).run({
     fecha: String(p.fecha || new Date().toISOString().slice(0, 10)),
@@ -263,10 +263,11 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
     calidad_ignorados: typeof p.calidad_ignorados === 'string' ? p.calidad_ignorados : JSON.stringify(p.calidad_ignorados || []),
     origen_uid: p.origen_uid || null,
     tiempo_jugado: p.tiempo_jugado || null,
-    modo_scouting: p.modo_scouting === 'complejo' ? 'complejo' : 'simple',
+    modo_scouting: ['avanzado', 'complejo'].includes(p.modo_scouting) ? p.modo_scouting : 'simple',
     rival_equipo_id: rivalEquipoId,
     rival_roster: typeof p.rival_roster === 'string' ? p.rival_roster : JSON.stringify(p.rival_roster || []),
-    rotaciones_rival: typeof p.rotaciones_rival === 'string' ? p.rotaciones_rival : JSON.stringify(p.rotaciones_rival || {})
+    rotaciones_rival: typeof p.rotaciones_rival === 'string' ? p.rotaciones_rival : JSON.stringify(p.rotaciones_rival || {}),
+    ia_config: typeof p.ia_config === 'string' ? p.ia_config : JSON.stringify(p.ia_config || {})
   }).lastInsertRowid;
 
   const jugadoresEquipo = equipoLocal?.id

@@ -224,14 +224,14 @@ ipcMain.handle('pista:partidos:getById', (_event, id) => {
 ipcMain.handle('pista:partidos:create', (_event, data) => {
   const db = getDBPista();
   const stmt = db.prepare(`
-    INSERT INTO partidos_pista (fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre, video_tipo, video_url, resultado, resultado_parciales, notas, finalizado, carpeta_id, llevar_rotaciones, rotaciones_iniciales, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival)
-    VALUES (@fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre, @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado, @carpeta_id, @llevar_rotaciones, @rotaciones_iniciales, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival)
+    INSERT INTO partidos_pista (fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre, video_tipo, video_url, resultado, resultado_parciales, notas, finalizado, carpeta_id, llevar_rotaciones, rotaciones_iniciales, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival, ia_config)
+    VALUES (@fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre, @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado, @carpeta_id, @llevar_rotaciones, @rotaciones_iniciales, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival, @ia_config)
   `);
   const completo = {
     fecha: '', torneo: '', fase: '', equipo_id: null, equipo_nombre: '', rival_nombre: '',
     video_tipo: 'local', video_url: '', resultado: '', resultado_parciales: '', notas: '', finalizado: 0, carpeta_id: null,
     llevar_rotaciones: 0, rotaciones_iniciales: '{}',
-    modo_scouting: 'simple', rival_equipo_id: null, rival_roster: '[]', rotaciones_rival: '{}',
+    modo_scouting: 'simple', rival_equipo_id: null, rival_roster: '[]', rotaciones_rival: '{}', ia_config: '{}',
     ...data
   };
   const result = stmt.run(completo);
@@ -240,8 +240,8 @@ ipcMain.handle('pista:partidos:create', (_event, data) => {
 
 ipcMain.handle('pista:partidos:update', (_event, id, data) => {
   const db = getDBPista();
-  const safeData = pickPista(data, ['fecha', 'torneo', 'fase', 'equipo_id', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'finalizado', 'carpeta_id', 'llevar_rotaciones', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_equipo_id', 'rival_roster', 'rotaciones_rival']);
-  ['fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_roster', 'rotaciones_rival'].forEach(key => { if (key in safeData) safeData[key] = cleanPistaText(safeData[key]); });
+  const safeData = pickPista(data, ['fecha', 'torneo', 'fase', 'equipo_id', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'finalizado', 'carpeta_id', 'llevar_rotaciones', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_equipo_id', 'rival_roster', 'rotaciones_rival', 'ia_config']);
+  ['fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre', 'video_tipo', 'video_url', 'resultado', 'resultado_parciales', 'notas', 'rotaciones_iniciales', 'calidad_ignorados', 'modo_scouting', 'rival_roster', 'rotaciones_rival', 'ia_config'].forEach(key => { if (key in safeData) safeData[key] = cleanPistaText(safeData[key]); });
   const campos = Object.keys(safeData);
   if (campos.length === 0) return true;
   const sets = campos.map(c => `${c} = @${c}`).join(', ');
