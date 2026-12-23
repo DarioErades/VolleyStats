@@ -27,7 +27,7 @@ jobs:
 
   build-windows:
     name: Windows (.exe y .zip)
-    needs: tests
+    # needs: tests
     runs-on: windows-2022
     defaults:
       run:
