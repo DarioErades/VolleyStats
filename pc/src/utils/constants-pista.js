@@ -70,15 +70,15 @@ export const SUBTIPOS_PISTA = {
 };
 
 // Resultados estilo DataVolley
-// '#' = Punto/Kill, '+' = Positiva, '!' = Negativa/Pobre,
-// '-' = Negativa fuerte, '/' = Bloqueado, '=' = Error
+// '#' = Doble positiva / Punto, '+' = Positiva, '!' = Exclamativa,
+// '-' = Negativa, '/' = Barra (vendida / bloqueado / falta red según acción), '=' = Error
 export const RESULTADOS_PISTA = {
-  '#': { label: 'Punto',     icon: '#', class: 'punto',     shortcut: 'Enter' },
-  '+': { label: 'Positiva',  icon: '+', class: 'positiva',  shortcut: '+' },
-  '!': { label: 'Negativa',  icon: '!', class: 'negativa',  shortcut: '!' },
-  '-': { label: 'Pobre',     icon: '-', class: 'pobre',     shortcut: '' },
-  '/': { label: 'Bloqueado', icon: '/', class: 'bloqueado', shortcut: '7' },
-  '=': { label: 'Error',     icon: '=', class: 'error',     shortcut: 'Backspace' },
+  '#': { label: 'Punto',       icon: '#', class: 'punto',     shortcut: 'Enter' },
+  '+': { label: 'Positiva',    icon: '+', class: 'positiva',  shortcut: '+' },
+  '!': { label: 'Exclamativa', icon: '!', class: 'negativa',  shortcut: '!' },
+  '-': { label: 'Negativa',    icon: '-', class: 'pobre',     shortcut: '-' },
+  '/': { label: 'Barra (/)',   icon: '/', class: 'bloqueado', shortcut: '/' },
+  '=': { label: 'Error',       icon: '=', class: 'error',     shortcut: 'Backspace' },
 };
 
 // Resultados aplicables por tipo de acción

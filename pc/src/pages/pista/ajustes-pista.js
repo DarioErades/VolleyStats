@@ -1,9 +1,12 @@
 import { router } from '../../router.js';
-import { showToast } from '../../utils/helpers.js';
+import { showToast, escapeHtml } from '../../utils/helpers.js';
 import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme, ACCENT_PRESETS } from '../../utils/theme.js';
 import { renderKeybindings, bindKeybindings } from '../../utils/settings-ui.js';
 import { SUBTIPOS_PISTA, TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
-import { LETRA_TIPO, TIPO_LETRA, LETRA_TIPO_DV, TIPO_LETRA_DV, TEMPOS_DV } from '../../utils/codigos-pista.js';
+import {
+    LETRA_TIPO, TIPO_LETRA, LETRA_TIPO_DV, TIPO_LETRA_DV, TEMPOS_DV,
+    obtenerLlamadasDV, obtenerCombinacionesDV
+} from '../../utils/codigos-pista.js';
 import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { tarjetaNube, montarNube } from './nube-panel.js';
 
@@ -15,6 +18,102 @@ export function registerAjustesPista() {
     router.register('ajustes-pista', async (container) => {
         renderPage(container);
     });
+}
+
+function renderSeccionLlamadasDV(prefs) {
+    const llamadas = obtenerLlamadasDV(prefs.llamadasColocadorDV);
+    const combinaciones = obtenerCombinacionesDV(prefs.combinacionesAtaqueDV);
+    const filasLlamadas = Object.entries(llamadas).map(([code, desc]) => `
+        <tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:6px 8px"><code><strong>${escapeHtml(code)}</strong></code></td>
+            <td style="padding:6px 8px;text-align:left">${escapeHtml(desc)}</td>
+            <td style="padding:6px 8px;text-align:right">
+                <button type="button" class="btn btn-sm btn-secondary btn-del-llamada-dv" data-code="${escapeHtml(code)}" title="Eliminar">✕</button>
+            </td>
+        </tr>`).join('');
+
+    const filasComb = Object.values(combinaciones).map((c) => `
+        <tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:6px 8px"><code><strong>${escapeHtml(c.codigo)}</strong></code></td>
+            <td style="padding:6px 8px;text-align:left">${escapeHtml(c.label)}</td>
+            <td style="padding:6px 8px">${escapeHtml(c.grupo || 'Otros')}</td>
+            <td style="padding:6px 8px"><code>${escapeHtml(c.tempo || 'H')}</code></td>
+            <td style="padding:6px 8px">${escapeHtml(c.destino || '—')}</td>
+            <td style="padding:6px 8px"><code>${c.origen ? `${c.origen}${c.subzonaOrigen || ''}` : '—'}</code></td>
+            <td style="padding:6px 8px;text-align:right">
+                <button type="button" class="btn btn-sm btn-secondary btn-del-comb-dv" data-code="${escapeHtml(c.codigo)}" title="Eliminar">✕</button>
+            </td>
+        </tr>`).join('');
+
+    return `
+        <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+                <div>
+                    <h3 class="settings-section-title" style="margin:0;">📋 Llamadas del colocador y Combinaciones de ataque (DataVolley)</h3>
+                    <p class="setting-hint" style="margin:4px 0 0; font-size:13px; color:var(--text-secondary);">
+                        Define las llamadas al central (<code>K1</code>, <code>K2</code>, <code>KM</code>, <code>K0</code>…) y combinaciones de ataque (<code>X1</code>, <code>XC</code>, <code>V5</code>, <code>XB</code>…) reconocidas al escribir códigos.
+                        Admite códigos con o sin colocador (ej. <code>a18eh3bk1f</code> o <code>3BK1F</code>).
+                    </p>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-reset-llamadas-dv">↺ Restablecer predeterminadas</button>
+            </div>
+
+            <details class="keybinding-group" open style="margin-bottom:12px;">
+                <summary>Llamadas del colocador <span>${Object.keys(llamadas).length}</span></summary>
+                <div style="padding:10px 0;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                        <input type="text" id="dv-new-call-code" class="form-input" placeholder="Código (ej. K1)" maxlength="2" style="width:120px; text-transform:uppercase; font-family:monospace;">
+                        <input type="text" id="dv-new-call-desc" class="form-input" placeholder="Descripción (ej. Corto delante)" style="flex:1; min-width:180px;">
+                        <button type="button" class="btn btn-sm btn-primary" id="btn-add-llamada-dv">+ Añadir / Actualizar</button>
+                    </div>
+                    <div style="overflow-x:auto; max-height:240px;">
+                        <table class="data-table" style="width:100%; font-size:13px; border-collapse:collapse;">
+                            <thead><tr style="background:rgba(255,255,255,0.04)"><th style="width:80px">Código</th><th style="text-align:left">Descripción</th><th style="width:60px"></th></tr></thead>
+                            <tbody>${filasLlamadas}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+
+            <details class="keybinding-group">
+                <summary>Combinaciones de ataque <span>${Object.keys(combinaciones).length}</span></summary>
+                <div style="padding:10px 0;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                        <input type="text" id="dv-new-comb-code" class="form-input" placeholder="Código (ej. XC)" maxlength="2" style="width:110px; text-transform:uppercase; font-family:monospace;">
+                        <input type="text" id="dv-new-comb-label" class="form-input" placeholder="Nombre (ej. Gancho)" style="flex:1; min-width:150px;">
+                        <select id="dv-new-comb-grupo" class="form-input" style="width:110px;">
+                            <option value="Central">Central</option>
+                            <option value="Puntas">Puntas</option>
+                            <option value="Pipe">Pipe</option>
+                            <option value="Otros">Otros</option>
+                        </select>
+                        <select id="dv-new-comb-tempo" class="form-input" style="width:110px;">
+                            <option value="Q">Q (Quick)</option>
+                            <option value="T">T (Fast/Tense)</option>
+                            <option value="H">H (High)</option>
+                            <option value="M">M (Medium)</option>
+                            <option value="N">N (Slide)</option>
+                            <option value="O">O (Other)</option>
+                        </select>
+                        <select id="dv-new-comb-destino" class="form-input" style="width:110px;">
+                            <option value="Center">Center</option>
+                            <option value="Front">Front</option>
+                            <option value="Back">Back</option>
+                            <option value="Pipe">Pipe</option>
+                            <option value="">Other</option>
+                        </select>
+                        <input type="text" id="dv-new-comb-zona" class="form-input" placeholder="Zona (ej. 3B)" maxlength="2" style="width:95px; text-transform:uppercase; font-family:monospace;">
+                        <button type="button" class="btn btn-sm btn-primary" id="btn-add-comb-dv">+ Añadir / Actualizar</button>
+                    </div>
+                    <div style="overflow-x:auto; max-height:300px;">
+                        <table class="data-table" style="width:100%; font-size:13px; border-collapse:collapse; text-align:center;">
+                            <thead><tr style="background:rgba(255,255,255,0.04)"><th>Código</th><th style="text-align:left">Descripción</th><th>Grupo</th><th>Tempo</th><th>Destino</th><th>Zona</th><th></th></tr></thead>
+                            <tbody>${filasComb}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </div>`;
 }
 
 function renderPage(container) {
@@ -131,6 +230,8 @@ function renderPage(container) {
                     </select>
                 </div>` : ''}
             </div>
+
+            ${renderSeccionLlamadasDV(prefs)}
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
                 <h3 class="settings-section-title">🏐 Selección de jugador</h3>
@@ -281,6 +382,67 @@ function bindEvents(container) {
     });
     container.querySelector('#btn-abrir-guia-codigos')?.addEventListener('click', () => {
         abrirGuiaCodigos(getPrefs().sistemaCodigos);
+    });
+    container.querySelector('#btn-add-llamada-dv')?.addEventListener('click', () => {
+        const code = String(container.querySelector('#dv-new-call-code')?.value || '').trim().toUpperCase();
+        const desc = String(container.querySelector('#dv-new-call-desc')?.value || '').trim();
+        if (!/^[A-Z][0-9A-Z]$/.test(code)) return showToast('El código de llamada debe tener 2 caracteres (ej. K1, KM, K0)', 'warning');
+        if (!desc) return showToast('Escribe una descripción para la llamada', 'warning');
+        const actuales = { ...obtenerLlamadasDV(getPrefs().llamadasColocadorDV), [code]: desc };
+        setPrefs({ llamadasColocadorDV: actuales });
+        renderPage(container);
+        showToast(`Llamada ${code} guardada`, 'success');
+    });
+    container.querySelectorAll('.btn-del-llamada-dv').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const actuales = { ...obtenerLlamadasDV(getPrefs().llamadasColocadorDV) };
+            delete actuales[btn.dataset.code];
+            setPrefs({ llamadasColocadorDV: Object.keys(actuales).length ? actuales : null });
+            renderPage(container);
+            showToast(`Llamada ${btn.dataset.code} eliminada`, 'info');
+        });
+    });
+    container.querySelector('#btn-add-comb-dv')?.addEventListener('click', () => {
+        const code = String(container.querySelector('#dv-new-comb-code')?.value || '').trim().toUpperCase();
+        const label = String(container.querySelector('#dv-new-comb-label')?.value || '').trim();
+        const grupo = container.querySelector('#dv-new-comb-grupo')?.value || 'Otros';
+        const tempo = container.querySelector('#dv-new-comb-tempo')?.value || 'H';
+        const destino = container.querySelector('#dv-new-comb-destino')?.value || '';
+        const zonaRaw = String(container.querySelector('#dv-new-comb-zona')?.value || '').trim().toUpperCase();
+        if (!/^[A-Z][0-9A-Z]$/.test(code)) return showToast('El código de combinación debe tener 2 caracteres (ej. V5, XC, P2)', 'warning');
+        if (!label) return showToast('Escribe un nombre para la combinación', 'warning');
+        const mZ = /^([1-9])([A-D])?$/.exec(zonaRaw);
+        const actuales = {
+            ...obtenerCombinacionesDV(getPrefs().combinacionesAtaqueDV),
+            [code]: {
+                codigo: code,
+                grupo,
+                tempo,
+                destino,
+                origen: mZ ? Number(mZ[1]) : 0,
+                subzonaOrigen: mZ?.[2] || '',
+                zaguero: grupo === 'Pipe' || (mZ && [1, 5, 6, 7, 8, 9].includes(Number(mZ[1]))),
+                label: label.includes(`(${code})`) ? label : `${label} (${code})`
+            }
+        };
+        setPrefs({ combinacionesAtaqueDV: actuales });
+        renderPage(container);
+        showToast(`Combinación ${code} guardada`, 'success');
+    });
+    container.querySelectorAll('.btn-del-comb-dv').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const actuales = { ...obtenerCombinacionesDV(getPrefs().combinacionesAtaqueDV) };
+            delete actuales[btn.dataset.code];
+            setPrefs({ combinacionesAtaqueDV: Object.keys(actuales).length ? actuales : null });
+            renderPage(container);
+            showToast(`Combinación ${btn.dataset.code} eliminada`, 'info');
+        });
+    });
+    container.querySelector('#btn-reset-llamadas-dv')?.addEventListener('click', () => {
+        if (!confirm('¿Restablecer las llamadas del colocador y combinaciones de ataque predeterminadas?')) return;
+        setPrefs({ llamadasColocadorDV: null, combinacionesAtaqueDV: null });
+        renderPage(container);
+        showToast('Llamadas y combinaciones restablecidas', 'info');
     });
     container.querySelector('#video-seek-seconds')?.addEventListener('change', e => setPrefs({ videoSeekSeconds: Math.max(1, Math.min(60, Number(e.target.value) || 5)) }));
     container.querySelector('#video-default-speed')?.addEventListener('change', e => setPrefs({ videoDefaultSpeed: Number(e.target.value) }));

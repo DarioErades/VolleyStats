@@ -280,8 +280,8 @@ export async function dibujarMarcador(canvas, d) {
   // Tarjeta con las jugadas del punto: d.acciones = [{ dorsal, equipo, accion, detalle, resultado }].
   if (d.estilo === 'acciones' && d.acciones?.length) {
     const RES = {
-      '#': ['PUNTO', '#22c55e', '#052e16'], '=': ['ERROR', '#ef4444', '#fff'], '/': ['BLOQUEADO', '#ef4444', '#fff'],
-      '+': ['POSITIVA', '#38bdf8', '#082f49'], '!': ['NEGATIVA', '#f59e0b', '#451a03'], '-': ['POBRE', '#64748b', '#fff'],
+      '#': ['PUNTO', '#22c55e', '#052e16'], '=': ['ERROR', '#ef4444', '#fff'], '/': ['BARRA /', '#ef4444', '#fff'],
+      '+': ['POSITIVA', '#38bdf8', '#082f49'], '!': ['EXCLAMATIVA', '#f59e0b', '#451a03'], '-': ['NEGATIVA', '#64748b', '#fff'],
     };
     const FILA = 46, PAD = 16, DORSAL = 38, CABECERA = 34;
     const anchoChip = (r) => (RES[r] ? ancho(RES[r][0], 700, 18) + 22 : 0);

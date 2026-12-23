@@ -51,6 +51,8 @@ const DEFAULT_PREFS = {
     sistemaCodigos: 'volleystats', // 'volleystats' | 'datavolley' (solo pista)
     direccionAtaqueDV: 'zonas', // 'zonas' | 'conos' (solo pista en modo DataVolley)
     subtiposPorDefectoDV: {},
+    llamadasColocadorDV: null, // null = usar predeterminadas (K1, K2, K7, KC, KM, KP, KE, K0, KN)
+    combinacionesAtaqueDV: null, // null = usar predeterminadas (X1, X2, XC, V5, X5, XP, ...)
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

@@ -13,7 +13,10 @@ export function renderKeybindings(mode) {
 export function bindKeybindings(container, mode, rerender) {
     container.querySelectorAll('.key-capture').forEach(input => {
         const saveCaptured = (key) => {
-            const duplicate = Object.entries(getKeybindings(mode)).find(([id, value]) => id !== input.dataset.binding && value === key);
+            const esComplejo = input.dataset.binding.startsWith('complex-');
+            const duplicate = Object.entries(getKeybindings(mode)).find(([id, value]) =>
+                id !== input.dataset.binding && value === key && id.startsWith('complex-') === esComplejo
+            );
             if (duplicate) return showToast(`La tecla ${keyLabel(key)} ya está asignada. Elige otra.`, 'warning');
             saveKeybindings(mode, { [input.dataset.binding]: key });
             input.value = keyLabel(key); showToast('Atajo actualizado', 'success');

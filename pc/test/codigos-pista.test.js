@@ -240,3 +240,76 @@ test('DataVolley 4: una sola zona en ataque asigna zona de salida automática se
   // Sin zona destino no se inventa zona origen
   assert.equal(analizarPunto('4AT#', {}, dv).codigos[0].zonaOrigen, 0);
 });
+
+test('DataVolley 4: códigos completos reales con colocación, zona origen, llamada al central y subzonas de origen/destino', () => {
+  const dv = { sistema: 'datavolley', colocadores: { local: 3, rival: 18 } };
+
+  // Ejemplo 1 con colocador explícito: 77sq16a.12# a18eh3bk1f a23V54a7d.4D=
+  const p1 = analizarPunto('77sq16a.12# a18eh3bk1f a23V54a7d.4D=', {}, dv);
+  assert.equal(p1.avisos.length, 0);
+  assert.equal(p1.saque, 'local');
+  assert.equal(p1.ganador, 'rival');
+  assert.equal(p1.codigos.every((c) => c.valido), true);
+  assert.deepEqual(
+    p1.codigos.map((c) => [c.equipo, c.dorsal, c.tipo, c.resultado, etiquetaZona(c)]),
+    [
+      ['local', 77, 'saque', '-', 'Z1→Z6A'],
+      ['rival', 12, 'recepcion', '#', 'Z1→Z6A'],
+      ['rival', 18, 'colocacion', '+', 'Z3B'],
+      ['rival', 23, 'ataque', '#', 'Z4A→Z7D'],
+      ['local', 4, 'defensa', '=', 'Z7D']
+    ]
+  );
+  assert.equal(p1.codigos[2].llamada, 'K1');
+  assert.equal(p1.codigos[2].destinoColocacion, 'F');
+  assert.equal(p1.codigos[2].tempo, 'H');
+  assert.equal(p1.codigos[3].combinacion, 'V5');
+  assert.equal(p1.codigos[3].subzonaOrigen, 'A');
+  assert.equal(p1.codigos[3].subzonaDestino, 'D');
+
+  // Ejemplo 2 sin dorsal ni E del colocador (automático): 2S16A.6# 3BK1F a5V54A7D.9D=
+  const p2 = analizarPunto('2S16A.6# 3BK1F a5V54A7D.9D=', {}, dv);
+  assert.equal(p2.avisos.length, 0);
+  assert.equal(p2.saque, 'local');
+  assert.equal(p2.ganador, 'rival');
+  assert.equal(p2.codigos.every((c) => c.valido), true);
+  assert.deepEqual(
+    p2.codigos.map((c) => [c.equipo, c.dorsal, c.tipo, c.resultado, etiquetaZona(c)]),
+    [
+      ['local', 2, 'saque', '-', 'Z1→Z6A'],
+      ['rival', 6, 'recepcion', '#', 'Z1→Z6A'],
+      ['rival', 18, 'colocacion', '+', 'Z3B'],
+      ['rival', 5, 'ataque', '#', 'Z4A→Z7D'],
+      ['local', 9, 'defensa', '=', 'Z7D']
+    ]
+  );
+  assert.equal(p2.codigos[2].llamada, 'K1');
+  assert.equal(p2.codigos[2].destinoColocacion, 'F');
+});
+
+test('DataVolley 4: todas las llamadas del colocador, combinaciones nuevas y personalización', () => {
+  const dv = { sistema: 'datavolley', colocadores: { local: 3, rival: 18 } };
+  for (const call of ['K1', 'K2', 'K7', 'KC', 'KM', 'KP', 'KE', 'K0', 'KN']) {
+    const res = analizarPunto(`8R#6B 3B${call}F`, {}, dv);
+    assert.equal(res.codigos[1].valido, true, `Llamada ${call} debe ser válida`);
+    assert.equal(res.codigos[1].llamada, call);
+    assert.equal(res.codigos[1].zonaOrigen, 3);
+    assert.equal(res.codigos[1].subzonaOrigen, 'B');
+  }
+  for (const comb of ['XC', 'XB', 'XR', 'P2', 'CD', 'CF', 'CB', 'X0', 'X9', 'X4']) {
+    const res = analizarPunto(`10${comb}#5A`, {}, dv);
+    assert.equal(res.codigos[0].valido, true, `Combinación ${comb} debe ser válida`);
+    assert.equal(res.codigos[0].combinacion, comb);
+    assert.equal(res.codigos[0].tipo, 'ataque');
+  }
+  // Llamada y combinación personalizadas desde ajustes
+  const custom = analizarPunto('8R#6B 2CKZ 10ZZ#5A', {}, {
+    ...dv,
+    llamadasColocador: { KZ: 'Jugada especial' },
+    combinacionesAtaque: { ZZ: { codigo: 'ZZ', tempo: 'T', origen: 4, label: 'Especial (ZZ)' } }
+  });
+  assert.equal(custom.codigos[1].valido, true);
+  assert.equal(custom.codigos[1].llamada, 'KZ');
+  assert.equal(custom.codigos[2].valido, true);
+  assert.equal(custom.codigos[2].combinacion, 'ZZ');
+});
