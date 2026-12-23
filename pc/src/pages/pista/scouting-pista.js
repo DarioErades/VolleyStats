@@ -935,14 +935,16 @@ function refrescarModulos() {
     }
 
     if (moduloVisible('atajos')) {
-        const k = (id) => escapeHtml(({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante' }[keyFor('pista', id)] || keyFor('pista', id) || '—'));
+        const k = (id) => escapeHtml(({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante' }[keyFor('pista', id)] || keyFor('pista', id) || '—'));
         const filas = [
             ['Vídeo ▶/⏸', esModoComplejo() ? k('complex-video-play') : k('video-play')], ['Vídeo a 3×', k('video-speed-3x')],
-            ['Avanzar / retroceder', `${k('video-forward')} / ${k('video-backward')}`], ['Silbato anterior / siguiente', `${k('whistle-previous')} / ${k('whistle-next')}`],
+            ['Avanzar / retroceder', esModoComplejo() ? `${k('complex-video-forward')} / ${k('complex-video-backward')}` : `${k('video-forward')} / ${k('video-backward')}`], ['Silbato anterior / siguiente', `${k('whistle-previous')} / ${k('whistle-next')}`],
             ['Tiempo muerto', k('timeout')], ['Ajustes', k('open-settings')],
             ['Líberos (cuál juega / rece-defensa)', 'Ctrl+L'], ['Modo toma (pantalla completa)', 'Alt+Intro'], ['Barras de las ventanas (en modo toma)', 'Alt']
         ].concat(esModoCodigos()
-            ? [...(esDosEquipos() ? [[`Equipo rival (${getPrefs().sistemaCodigos === 'datavolley' ? 'a' : '*'})`, k('complex-rival')]] : []), ['Resultado #', k('complex-perfect')], ['Error =', k('complex-error')], ['Enviar punto', 'Intro']]
+            ? [...(esDosEquipos() ? [[`Equipo rival (${getPrefs().sistemaCodigos === 'datavolley' ? 'a' : '*'})`, k('complex-rival')]] : []),
+                ['Resultados (# + ! - / =)', `${k('complex-perfect')} ${k('complex-positive')} ${k('complex-exclamative')} ${k('complex-negative')} ${k('complex-slash')} ${k('complex-error')}`],
+                ['Mover cursor en código', '← / →'], ['Enviar punto', 'Intro']]
             : [['Punto / error', `${k('result-point')} / ${k('result-error')}`], ['Deshacer', k('undo')]]);
         pintarModulo('atajos', `<div class="mod-kvs">${filas.map(([n, v]) => `<div class="mod-kv"><span>${n}</span><kbd>${v}</kbd></div>`).join('')}</div>
             <p class="modulo-nota">Se cambian en Ajustes → Atajos de teclado.</p>`);
@@ -1181,7 +1183,9 @@ function opcionesCodigosActuales() {
         direccionAtaque: prefs.direccionAtaqueDV === 'conos' ? 'conos' : 'zonas',
         porDefecto: esDV ? (prefs.subtiposPorDefectoDV || {}) : (prefs.subtiposPorDefecto || {}),
         colocadores: { local: dorsalColocadorLocal(), rival: Number(datosRivalSet()?.colocador) || 0 },
-        origenesAtaque: origenesAtaqueEnPista()
+        origenesAtaque: origenesAtaqueEnPista(),
+        llamadasColocador: prefs.llamadasColocadorDV || null,
+        combinacionesAtaque: prefs.combinacionesAtaqueDV || null
     };
 }
 
@@ -1241,6 +1245,7 @@ function setupPanelComplejo() {
     if (!input) return;
     input.addEventListener('keydown', (e) => manejarTeclaCodigo(e, false));
     input.addEventListener('keyup', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) actualizarCodigos();
         // Shift solo (sin otra tecla entre medias) escribe el resultado #
         if (e.key !== 'Shift' || keyFor('pista', 'complex-perfect') !== 'Shift' || !scoutingState.shiftSolo) return;
         scoutingState.shiftSolo = false;
@@ -1379,7 +1384,13 @@ function manejarTeclaCodigo(e, desdeFuera) {
     // solo activa el vídeo a 3× cuando no se está a mitad de un código.
     if (es('video-speed-3x') && !(esDV && estado.enCurso)) { e.preventDefault(); return; }
     if (es('complex-video-play')) { e.preventDefault(); toggleVideoPlayPause(); return; }
+    if (es('complex-video-forward')) { e.preventDefault(); seekVideo(getPrefs().videoSeekSeconds || 5); return; }
+    if (es('complex-video-backward')) { e.preventDefault(); seekVideo(-(getPrefs().videoSeekSeconds || 5)); return; }
     if (es('complex-perfect')) { e.preventDefault(); insertarEnCodigo('#'); return; }
+    if (es('complex-positive')) { e.preventDefault(); insertarEnCodigo('+'); return; }
+    if (es('complex-exclamative')) { e.preventDefault(); insertarEnCodigo('!'); return; }
+    if (es('complex-negative')) { e.preventDefault(); insertarEnCodigo('-'); return; }
+    if (es('complex-slash')) { e.preventDefault(); insertarEnCodigo('/'); return; }
     if (es('complex-error')) { e.preventDefault(); insertarEnCodigo('='); return; }
     if (es('complex-rival')) { e.preventDefault(); alternarEquipoCodigo(); return; }
 
@@ -1389,11 +1400,6 @@ function manejarTeclaCodigo(e, desdeFuera) {
     if (!estado.enCurso && (shortcut?.action === 'whistlePrevious' || shortcut?.action === 'whistleNext') && !(esDigito && !modoPosiciones)) {
         e.preventDefault();
         irASilbato(shortcut.action === 'whistleNext' ? 1 : -1);
-        return;
-    }
-    if (shortcut?.action === 'videoForward' || shortcut?.action === 'videoBackward') {
-        e.preventDefault();
-        seekVideo((shortcut.action === 'videoForward' ? 1 : -1) * (getPrefs().videoSeekSeconds || 5));
         return;
     }
 
