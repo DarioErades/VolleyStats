@@ -100,6 +100,7 @@ contextBridge.exposeInMainWorld('apiPista', {
   createAccionPista: (data) => ipcRenderer.invoke('pista:acciones:create', data),
   createAccionesBatch: (lista) => ipcRenderer.invoke('pista:acciones:createBatch', lista),
   updateAccionPista: (id, data) => ipcRenderer.invoke('pista:acciones:update', id, data),
+  updateAccionesBatch: (lista) => ipcRenderer.invoke('pista:acciones:updateBatch', lista),
   updateFavoritoBatch: (ids, valor) => ipcRenderer.invoke('pista:acciones:updateFavoritoBatch', ids, valor),
   deleteAccionPista: (id) => ipcRenderer.invoke('pista:acciones:delete', id),
   deleteAccionesBatch: (ids) => ipcRenderer.invoke('pista:acciones:deleteBatch', ids),
