@@ -12,7 +12,7 @@ import {
     analizarPunto, estadoEscritura, trocearCodigos, tiempoCodigo, fueraDeCampo, dorsalPorTecla,
     lineupTrasGiros, rolesEnPista, rotacionDeColocador, leerRosterRival, rosterRivalDesdeJugadores,
     codigoDeAccion, ganadorCodigo, etiquetaZona, formatearCodigoNormalizado, COMBINACIONES_ATAQUE_DV,
-    TIPO_LETRA, LETRA_TIPO, TIPO_LETRA_DV, LETRA_TIPO_DV, ROLES_DESDE_COLOCADOR, TECLAS_POSICION
+    zonaOrigenAtaquePorRol, TIPO_LETRA, LETRA_TIPO, TIPO_LETRA_DV, LETRA_TIPO_DV, ROLES_DESDE_COLOCADOR, TECLAS_POSICION
 } from '../../utils/codigos-pista.js';
 import { montarPanelMapasZonas, renderizarSelectorZonaRapido } from '../../utils/mapas-zonas-pista.js';
 import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
@@ -1129,6 +1129,48 @@ function dorsalColocadorLocal() {
     return delRoster ? Number(delRoster.dorsal) : 0;
 }
 
+function origenesAtaqueEnPista() {
+    const origenes = { local: {}, rival: {} };
+    const esZaguero = (pos) => pos === 1 || pos === 5 || pos === 6;
+
+    const lineupLocal = {};
+    const baseLocal = scoutingState.rotacionesIniciales?.[scoutingState.setActual] || {};
+    for (let pos = 1; pos <= 6; pos++) {
+        const d = baseLocal[slotEnPosicion(pos, scoutingState.rotacionActual)];
+        if (d !== undefined && d !== null && d !== '') lineupLocal[pos] = Number(d);
+    }
+    const colLocal = dorsalColocadorLocal();
+    const rolesLocal = colLocal ? rolesEnPista(lineupLocal, colLocal) : {};
+    for (let pos = 1; pos <= 6; pos++) {
+        const d = lineupLocal[pos];
+        if (!d) continue;
+        const rol = rolesLocal[pos] || scoutingState.roster.find(j => Number(j.dorsal) === d)?.posicion || '';
+        const z = zonaOrigenAtaquePorRol(rol, esZaguero(pos));
+        if (z) origenes.local[d] = z;
+    }
+    scoutingState.roster.forEach(j => {
+        const d = Number(j.dorsal);
+        if (d && !origenes.local[d]) {
+            const z = zonaOrigenAtaquePorRol(j.posicion, false);
+            if (z) origenes.local[d] = z;
+        }
+    });
+
+    const datosRival = datosRivalSet();
+    if (datosRival) {
+        const lineupRival = lineupRivalActual();
+        const rolesRival = rolesEnPista(lineupRival, datosRival.colocador);
+        for (let pos = 1; pos <= 6; pos++) {
+            const d = lineupRival[pos];
+            if (!d) continue;
+            const rol = rolesRival[pos] || scoutingState.rosterRival.find(j => Number(j.dorsal) === d)?.posicion || '';
+            const z = zonaOrigenAtaquePorRol(rol, esZaguero(pos));
+            if (z) origenes.rival[d] = z;
+        }
+    }
+    return origenes;
+}
+
 function opcionesCodigosActuales() {
     const prefs = getPrefs();
     const esDV = prefs.sistemaCodigos === 'datavolley';
@@ -1137,7 +1179,8 @@ function opcionesCodigosActuales() {
         modo: modoDiseno(),
         direccionAtaque: prefs.direccionAtaqueDV === 'conos' ? 'conos' : 'zonas',
         porDefecto: esDV ? (prefs.subtiposPorDefectoDV || {}) : (prefs.subtiposPorDefecto || {}),
-        colocadores: { local: dorsalColocadorLocal(), rival: Number(datosRivalSet()?.colocador) || 0 }
+        colocadores: { local: dorsalColocadorLocal(), rival: Number(datosRivalSet()?.colocador) || 0 },
+        origenesAtaque: origenesAtaqueEnPista()
     };
 }
 

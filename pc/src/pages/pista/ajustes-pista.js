@@ -103,7 +103,7 @@ function renderPage(container) {
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
                     <h3 class="settings-section-title" style="margin:0;">⌨️ Sistema de códigos</h3>
-                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">📖 Guía completa y cursos DataVolley</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">📖 Guía completa de códigos</button>
                 </div>
                 <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:${prefs.sistemaCodigos === 'datavolley' ? '14px' : '0'};">
                     <div>
