@@ -15,9 +15,12 @@ import {
 import { detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
 import {
   obtenerEstadoModelo,
+  obtenerEstadoEnsemble,
   descargarModeloDefecto,
+  descargarEnsemble,
   cargarSesionModelo,
-  detectarBalonEnFramesGris
+  detectarBalonEnFramesGris,
+  combinarDeteccionesEnsemble
 } from './ia-modelo-onnx.js';
 import {
   GEMINI_MODELO_DEFECTO,
@@ -471,12 +474,13 @@ export async function analizarFuncionVideo({
   const cfg = normalizarIaConfig(iaConfig);
   const tfPorIndice = cfg.calibraciones.map((c) => crearTransformacionPista(c.esquinas));
   const usarGemini = motor === 'gemini';
+  const usarEnsemble = motor === 'ensemble';
 
   if (usarGemini) {
     if (!geminiConfig?.apiKey) throw new Error('Configura tu API Key de Gemini antes de analizar.');
   } else {
     if (!tfPorIndice.length || !tfPorIndice.some(Boolean)) {
-      throw new Error('Calibra las 4 esquinas de la pista antes de analizar en modo local.');
+      throw new Error('Calibra las 4 esquinas de la pista antes de analizar en modo local/ensemble.');
     }
     if (!modelosDir) throw new Error('No se configuró la carpeta de modelos IA.');
   }
@@ -487,8 +491,21 @@ export async function analizarFuncionVideo({
 
   try {
     let estadoLocal = modelosDir ? obtenerEstadoModelo(modelosDir) : null;
+    let estadoEns = modelosDir ? obtenerEstadoEnsemble(modelosDir) : null;
     let sesionLocal = null;
-    if (!usarGemini) {
+    let sesionGrid = null;
+    if (usarEnsemble) {
+      if (!estadoEns.listo) {
+        try {
+          estadoEns = await descargarEnsemble(modelosDir, { onProgreso: onProgresoModelo, signal });
+        } catch (err) {
+          if (err?.message === 'CANCELADO' || canceladoGlobal) return { resultados: [], cancelado: true };
+          throw err;
+        }
+      }
+      sesionLocal = await cargarSesionModelo(estadoEns.rutaV4c);
+      sesionGrid = await cargarSesionModelo(estadoEns.rutaGrid);
+    } else if (!usarGemini) {
       if (!estadoLocal.listo) {
         try {
           estadoLocal = await descargarModeloDefecto(modelosDir, { onProgreso: onProgresoModelo, signal });
@@ -651,14 +668,36 @@ export async function analizarFuncionVideo({
           };
         } else {
           if (!tf) throw new Error('Calibración de pista no válida en este instante');
-          const ext = await extraerFramesGrisVentana(videoPath, {
-            tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
-          });
-          if (ext.cancelado || canceladoGlobal) break;
-          const dets = await detectarBalonEnFramesGris(ext.frames, {
-            rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: modo === 'saques' ? 0.30 : 0.40, signal
-          });
-          if (canceladoGlobal || signal.aborted) break;
+          const umbralDet = modo === 'saques' ? 0.30 : 0.40;
+          let dets;
+          if (usarEnsemble && sesionGrid && estadoEns?.listo) {
+            const extA = await extraerFramesGrisVentana(videoPath, {
+              tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
+            });
+            if (extA.cancelado || canceladoGlobal) break;
+            const extB = await extraerFramesGrisVentana(videoPath, {
+              tInicio, duracion, fps, ancho: sesionGrid.ancho, alto: sesionGrid.alto
+            });
+            if (extB.cancelado || canceladoGlobal) break;
+            const detsA = await detectarBalonEnFramesGris(extA.frames, {
+              rutaModelo: estadoEns.rutaV4c, fps, tInicio, umbral: umbralDet, signal
+            });
+            if (canceladoGlobal || signal.aborted) break;
+            const detsB = await detectarBalonEnFramesGris(extB.frames, {
+              rutaModelo: estadoEns.rutaGrid, fps, tInicio, umbral: umbralDet, signal
+            });
+            if (canceladoGlobal || signal.aborted) break;
+            dets = combinarDeteccionesEnsemble(detsA, detsB, { umbralSolo: modo === 'saques' ? 0.35 : 0.42 });
+          } else {
+            const ext = await extraerFramesGrisVentana(videoPath, {
+              tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
+            });
+            if (ext.cancelado || canceladoGlobal) break;
+            dets = await detectarBalonEnFramesGris(ext.frames, {
+              rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: umbralDet, signal
+            });
+            if (canceladoGlobal || signal.aborted) break;
+          }
           let det;
           if (modo === 'saques') {
             det = detectarSaqueDesdeBalon(dets, { fps, tInicio }, {

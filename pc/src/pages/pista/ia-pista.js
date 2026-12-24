@@ -131,6 +131,7 @@ export function registerIaPista() {
     let progreso = { porcentaje: 0, texto: '' };
     let estadoGemini = null;
     let estadoModelo = null;
+    let estadoEnsemble = null;
     let probandoGemini = false;
     let descargandoModelo = false;
     let seleccionado = null;
@@ -501,12 +502,12 @@ export function registerIaPista() {
     async function ejecutarAnalisis(modo, { setNumero = null } = {}) {
       if (analizarEnCurso) return;
       const prefs = getPrefs();
-      const motor = prefs.iaMotor === 'local' ? 'local' : 'gemini';
+      const motor = ['local', 'ensemble'].includes(prefs.iaMotor) ? prefs.iaMotor : 'gemini';
       if (motor === 'gemini' && !estadoGemini?.tieneApiKey) {
         return showToast('Configura primero tu API Key de Gemini arriba', 'warning');
       }
-      if (motor === 'local' && !iaConfig.calibraciones.length) {
-        return showToast('Calibra la pista antes de usar el motor local', 'warning');
+      if ((motor === 'local' || motor === 'ensemble') && !iaConfig.calibraciones.length) {
+        return showToast('Calibra la pista antes de usar el motor local / ensemble', 'warning');
       }
       if (!videoLocalPath) {
         return showToast('Necesitas un vídeo local (o descargado de YouTube)', 'warning');
@@ -576,17 +577,19 @@ export function registerIaPista() {
     }
 
     function renderBarraMotor(prefs) {
-      const motor = prefs.iaMotor === 'local' ? 'local' : 'gemini';
+      const motor = ['local', 'ensemble'].includes(prefs.iaMotor) ? prefs.iaMotor : 'gemini';
       const gemListo = Boolean(estadoGemini?.tieneApiKey);
       const modelos = estadoGemini?.modelosDisponibles || [{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' }];
       const modActual = estadoGemini?.modelo || modelos[0]?.id || 'gemini-3.8-flash';
       const modListo = Boolean(estadoModelo?.listo);
+      const ensListo = Boolean(estadoEnsemble?.listo);
 
       return `
         <div class="ia-page-motor-bar">
-          <div class="ia-filtros" style="width:240px;">
+          <div class="ia-filtros" style="width:390px;">
             <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">✨ Gemini API</button>
-            <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 Local (VballNet)</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'ensemble' ? 'active' : ''}" data-ia-motor="ensemble" title="Combina VballNetV4c (512p) + VballNetGridV3 (768p) al estilo Volleyball-Metrics">📊 Volleyball-Metrics</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 VballNet</button>
           </div>
           ${motor === 'gemini' ? `
             <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `✓ ${escapeHtml(estadoGemini.apiKeyMask)}` : '⚠ Falta API Key'}</span>
@@ -596,6 +599,9 @@ export function registerIaPista() {
               ${modelos.map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === modActual ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
             </select>
             <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-gem-probar" ${probandoGemini || !gemListo ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : '✓ Probar'}</button>
+          ` : motor === 'ensemble' ? `
+            <span class="ia-badge ${ensListo ? 'ok' : 'pendiente'}">${ensListo ? '📊 V4c + GridV3 (768p) · Listo' : '📊 Ensemble V4c + GridV3 (~5.7 MB, gratis)'}</span>
+            ${!ensListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-ens" ${descargandoModelo ? 'disabled' : ''}>${descargandoModelo ? 'Descargando…' : '⬇ Descargar 2 modelos'}</button>` : ''}
           ` : `
             <span class="ia-badge ${modListo ? 'ok' : 'pendiente'}">${modListo ? `🧠 ${escapeHtml(estadoModelo.nombre)} · Listo` : '🧠 Modelo local (~1 MB)'}</span>
             ${!modListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-mod" ${descargandoModelo ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
@@ -922,7 +928,8 @@ export function registerIaPista() {
     function enlazarEventosDinamicos() {
       container.querySelectorAll('[data-ia-motor]').forEach((b) => {
         b.addEventListener('click', () => {
-          savePrefs({ iaMotor: b.dataset.iaMotor === 'local' ? 'local' : 'gemini' });
+          const m = ['local', 'ensemble'].includes(b.dataset.iaMotor) ? b.dataset.iaMotor : 'gemini';
+          savePrefs({ iaMotor: m });
           renderSecciones();
         });
       });
@@ -948,6 +955,20 @@ export function registerIaPista() {
           showToast(`Error: ${err.message || err}`, 'error');
         } finally {
           probandoGemini = false;
+          renderSecciones();
+        }
+      });
+      container.querySelector('#ia-btn-dl-ens')?.addEventListener('click', async () => {
+        descargandoModelo = true;
+        renderSecciones();
+        try {
+          estadoEnsemble = await window.apiPista.descargarEnsembleIA();
+          estadoModelo = await window.apiPista.estadoModeloIA?.().catch(() => estadoModelo);
+          showToast('Modelos V4c + GridV3 descargados', 'success');
+        } catch (err) {
+          showToast(`Error: ${err.message || err}`, 'error');
+        } finally {
+          descargandoModelo = false;
           renderSecciones();
         }
       });
@@ -1318,9 +1339,10 @@ export function registerIaPista() {
     svg?.addEventListener('pointerup', () => { indiceDrag = -1; });
 
     try {
-      [estadoGemini, estadoModelo] = await Promise.all([
+      [estadoGemini, estadoModelo, estadoEnsemble] = await Promise.all([
         window.apiPista.getGeminiConfigIA?.().catch(() => null),
-        window.apiPista.estadoModeloIA?.().catch(() => null)
+        window.apiPista.estadoModeloIA?.().catch(() => null),
+        window.apiPista.estadoEnsembleIA?.().catch(() => null)
       ]);
     } catch { /* noop */ }
     renderSecciones();

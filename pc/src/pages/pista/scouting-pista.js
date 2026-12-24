@@ -1778,7 +1778,7 @@ async function enviarPuntoComplejo() {
             const lanzarAuto = async (modo, ids) => {
                 if (!ids.length) return;
                 try {
-                    const motor = prefsIA.iaMotor === 'local' ? 'local' : 'gemini';
+                    const motor = ['local', 'ensemble'].includes(prefsIA.iaMotor) ? prefsIA.iaMotor : 'gemini';
                     const res = await window.apiPista.analizarFuncionIA({
                         partidoId: scoutingState.partidoId,
                         modo,

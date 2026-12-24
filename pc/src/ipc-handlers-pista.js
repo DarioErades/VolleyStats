@@ -22,7 +22,9 @@ import { analizarAtaquesVideo, analizarFuncionVideo, cancelarAnalisisIA } from '
 import { renderizarMapaPistaJpeg } from './utils/ia-mapa-render.js';
 import {
   obtenerEstadoModelo,
+  obtenerEstadoEnsemble,
   descargarModeloDefecto,
+  descargarEnsemble,
   guardarModeloPersonalizado,
   liberarSesionModelo
 } from './utils/ia-modelo-onnx.js';
@@ -910,6 +912,15 @@ ipcMain.handle('pista:ia:probarGemini', async (_event, datos = {}) => {
 
 ipcMain.handle('pista:ia:estadoModelo', () => obtenerEstadoModelo(getIaModelosDir()));
 
+ipcMain.handle('pista:ia:estadoEnsemble', () => obtenerEstadoEnsemble(getIaModelosDir()));
+
+ipcMain.handle('pista:ia:descargarEnsemble', async (event) => {
+  await descargarEnsemble(getIaModelosDir(), {
+    onProgreso: (p) => event.sender.send('pista:ia:modeloProgreso', p)
+  });
+  return obtenerEstadoEnsemble(getIaModelosDir());
+});
+
 ipcMain.handle('pista:ia:descargarModelo', async (event) => {
   await descargarModeloDefecto(getIaModelosDir(), {
     onProgreso: (p) => event.sender.send('pista:ia:modeloProgreso', p)
@@ -943,9 +954,9 @@ ipcMain.handle('pista:ia:analizarFuncion', async (event, opciones = {}) => {
   }
 
   const modo = ['tiempos', 'colocacion', 'saques', 'ataques_beta'].includes(opciones.modo) ? opciones.modo : 'colocacion';
-  const motor = opciones.motor === 'local' ? 'local' : 'gemini';
+  const motor = ['local', 'ensemble'].includes(opciones.motor) ? opciones.motor : 'gemini';
   const iaConfig = normalizarIaConfig(opciones.iaConfig ?? partido.ia_config);
-  if (motor === 'local') {
+  if (motor === 'local' || motor === 'ensemble') {
     const val = iaConfig.calibraciones.length
       ? validarEsquinas(iaConfig.calibraciones[0].esquinas)
       : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };

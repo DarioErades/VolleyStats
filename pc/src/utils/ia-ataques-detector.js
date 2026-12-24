@@ -761,14 +761,13 @@ export function filtrarOutliersBalon(detecciones) {
   });
 }
 
-export function construirTrayectoriasBalon(deteccionesFiltradas, { fps = 30 } = {}) {
+export function construirTrayectoriasBalon(deteccionesFiltradas, { fps = 30, maxGap = 4 } = {}) {
   const lista = (Array.isArray(deteccionesFiltradas) ? deteccionesFiltradas : [])
     .slice()
     .sort((a, b) => (a.frame ?? 0) - (b.frame ?? 0));
   if (!lista.length) return [];
 
   const dtFrame = 1 / Math.max(1, fps);
-  const maxGap = 4;
   const trazas = [];
 
   for (const det of lista) {
@@ -1087,7 +1086,7 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
     return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'VballNet no detectó el balón con claridad en este tramo' };
   }
 
-  const trazas = construirTrayectoriasBalon(filtradas, { fps });
+  const trazas = construirTrayectoriasBalon(filtradas, { fps, maxGap: 10 });
   if (!trazas.length) {
     return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'No se encontró una trayectoria continua del balón' };
   }
@@ -1183,7 +1182,7 @@ export function detectarSaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 
       motivo: 'VballNet no detectó el balón con claridad en este saque'
     };
   }
-  const trazas = construirTrayectoriasBalon(filtradas, { fps });
+  const trazas = construirTrayectoriasBalon(filtradas, { fps, maxGap: 10 });
   let mejor = null;
 
   for (const puntos of trazas) {

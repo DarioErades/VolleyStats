@@ -127,6 +127,8 @@ contextBridge.exposeInMainWorld('apiPista', {
   setGeminiConfigIA: (datos) => ipcRenderer.invoke('pista:ia:setGeminiConfig', datos),
   probarGeminiIA: (datos) => ipcRenderer.invoke('pista:ia:probarGemini', datos),
   estadoModeloIA: () => ipcRenderer.invoke('pista:ia:estadoModelo'),
+  estadoEnsembleIA: () => ipcRenderer.invoke('pista:ia:estadoEnsemble'),
+  descargarEnsembleIA: () => ipcRenderer.invoke('pista:ia:descargarEnsemble'),
   descargarModeloIA: () => ipcRenderer.invoke('pista:ia:descargarModelo'),
   elegirModeloLocalIA: () => ipcRenderer.invoke('pista:ia:elegirModeloLocal'),
   analizarFuncionIA: (opciones) => ipcRenderer.invoke('pista:ia:analizarFuncion', opciones),

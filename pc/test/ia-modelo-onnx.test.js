@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodificarSalidaVballNet } from '../src/utils/ia-modelo-onnx.js';
+import { decodificarSalidaVballNet, combinarDeteccionesEnsemble } from '../src/utils/ia-modelo-onnx.js';
 
 function ponerPicoGauss(data, offset, w, h, cx, cy, amp = 0.92, sigma = 1.6) {
   const x0 = Math.max(0, Math.floor(cx - 5));
@@ -79,4 +79,24 @@ test('decodifica salida grid de 4 planos (VballNetGridV2b)', () => {
   assert.ok(Math.abs(preds[0].v - 10.25 / rows) < 1e-4);
   assert.ok(Math.abs(preds[0].radioNorm - 0.021) < 1e-4);
   assert.equal(preds[1].visible, false);
+});
+
+test('combinarDeteccionesEnsemble refuerza consenso y recupera detecciones únicas fuertes', () => {
+  const detsA = [
+    { frame: 0, t: 0, visible: true, u: 0.50, v: 0.30, score: 0.70, radioNorm: 0.015 },
+    { frame: 1, t: 0.03, visible: false, u: 0, v: 0, score: 0.1, radioNorm: 0 },
+    { frame: 2, t: 0.06, visible: true, u: 0.10, v: 0.10, score: 0.30, radioNorm: 0 }
+  ];
+  const detsB = [
+    { frame: 0, t: 0, visible: true, u: 0.51, v: 0.31, score: 0.75, radioNorm: 0 },
+    { frame: 1, t: 0.03, visible: true, u: 0.54, v: 0.34, score: 0.65, radioNorm: 0 },
+    { frame: 2, t: 0.06, visible: false, u: 0, v: 0, score: 0.05, radioNorm: 0 }
+  ];
+  const out = combinarDeteccionesEnsemble(detsA, detsB);
+  assert.equal(out[0].visible, true);
+  assert.equal(out[0].consenso, true);
+  assert.ok(out[0].score > 0.85);
+  assert.equal(out[1].visible, true);
+  assert.equal(out[1].consenso, false);
+  assert.equal(out[2].visible, false);
 });

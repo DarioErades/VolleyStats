@@ -13,11 +13,22 @@ export const MODELO_DEFECTO = {
   alto: 288
 };
 
+export const MODELO_GRID_V3 = {
+  id: 'vballnet-gridv3',
+  nombre: 'VballNetGridV3',
+  archivo: 'VballNetGridV3_seq9_grayscale_20260908_225156.onnx',
+  url: 'https://raw.githubusercontent.com/asigatchov/fast-volleyball-tracking-inference/master/models/VballNetGridV3_seq9_grayscale_20260908_225156.onnx',
+  tamanoAproxBytes: 4720178,
+  seq: 9,
+  ancho: 768,
+  alto: 432
+};
+
 const CONFIG_FILE = 'modelo-config.json';
 const MIN_ONNX_BYTES = 200000;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-let sesionCache = null;
+const sesionesCache = new Map();
 
 function leerConfigModelo(modelosDir) {
   try {
@@ -101,20 +112,19 @@ export function restablecerModeloDefecto(modelosDir) {
   return obtenerEstadoModelo(modelosDir);
 }
 
-export async function descargarModeloDefecto(modelosDir, { onProgreso = () => {}, signal } = {}) {
-  fs.mkdirSync(modelosDir, { recursive: true });
-  const destino = path.join(modelosDir, MODELO_DEFECTO.archivo);
+async function descargarArchivoOnnx(url, destino, tamanoAprox, { onProgreso = () => {}, signal } = {}) {
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
   const tmpPath = `${destino}.tmp`;
   const limpiarTmp = () => {
     try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch { /* noop */ }
   };
 
   try {
-    const res = await fetch(MODELO_DEFECTO.url, { signal });
+    const res = await fetch(url, { signal });
     if (!res.ok) {
       throw new Error(`No se pudo descargar el modelo (HTTP ${res.status}).`);
     }
-    const total = Number(res.headers.get('content-length')) || MODELO_DEFECTO.tamanoAproxBytes;
+    const total = Number(res.headers.get('content-length')) || tamanoAprox;
     const reader = res.body?.getReader();
     if (!reader) {
       const buf = Buffer.from(await res.arrayBuffer());
@@ -157,7 +167,7 @@ export async function descargarModeloDefecto(modelosDir, { onProgreso = () => {}
 
     fs.renameSync(tmpPath, destino);
     onProgreso({ porcentaje: 100, descargados: stat.size, total: stat.size });
-    return obtenerEstadoModelo(modelosDir);
+    return destino;
   } catch (err) {
     limpiarTmp();
     if (err?.name === 'AbortError' || err?.message === 'CANCELADO') {
@@ -165,6 +175,95 @@ export async function descargarModeloDefecto(modelosDir, { onProgreso = () => {}
     }
     throw err;
   }
+}
+
+export async function descargarModeloDefecto(modelosDir, { onProgreso = () => {}, signal } = {}) {
+  const destino = path.join(modelosDir, MODELO_DEFECTO.archivo);
+  await descargarArchivoOnnx(MODELO_DEFECTO.url, destino, MODELO_DEFECTO.tamanoAproxBytes, { onProgreso, signal });
+  return obtenerEstadoModelo(modelosDir);
+}
+
+export function obtenerEstadoEnsemble(modelosDir) {
+  const rutaV4c = modelosDir ? path.join(modelosDir, MODELO_DEFECTO.archivo) : '';
+  const rutaGrid = modelosDir ? path.join(modelosDir, MODELO_GRID_V3.archivo) : '';
+  const okV4c = Boolean(rutaV4c && fs.existsSync(rutaV4c) && fs.statSync(rutaV4c).size >= MIN_ONNX_BYTES);
+  const okGrid = Boolean(rutaGrid && fs.existsSync(rutaGrid) && fs.statSync(rutaGrid).size >= MIN_ONNX_BYTES);
+  return {
+    listo: okV4c && okGrid,
+    okV4c,
+    okGrid,
+    rutaV4c,
+    rutaGrid,
+    tamanoAproxBytes: MODELO_DEFECTO.tamanoAproxBytes + MODELO_GRID_V3.tamanoAproxBytes
+  };
+}
+
+export async function descargarEnsemble(modelosDir, { onProgreso = () => {}, signal } = {}) {
+  const est = obtenerEstadoEnsemble(modelosDir);
+  if (!est.okV4c) {
+    await descargarArchivoOnnx(MODELO_DEFECTO.url, est.rutaV4c, MODELO_DEFECTO.tamanoAproxBytes, {
+      onProgreso: (p) => onProgreso({ porcentaje: Math.round((p.porcentaje || 0) * 0.2), texto: 'VballNetV4c' }),
+      signal
+    });
+  }
+  if (!est.okGrid) {
+    await descargarArchivoOnnx(MODELO_GRID_V3.url, est.rutaGrid, MODELO_GRID_V3.tamanoAproxBytes, {
+      onProgreso: (p) => onProgreso({ porcentaje: 20 + Math.round((p.porcentaje || 0) * 0.8), texto: 'VballNetGridV3' }),
+      signal
+    });
+  }
+  onProgreso({ porcentaje: 100, texto: 'Ensemble listo' });
+  return obtenerEstadoEnsemble(modelosDir);
+}
+
+export function combinarDeteccionesEnsemble(detsA, detsB, { distConsenso = 0.038, umbralSolo = 0.42 } = {}) {
+  const n = Math.max(Array.isArray(detsA) ? detsA.length : 0, Array.isArray(detsB) ? detsB.length : 0);
+  const salida = [];
+  for (let i = 0; i < n; i++) {
+    const a = detsA?.[i];
+    const b = detsB?.[i];
+    const okA = Boolean(a && a.visible);
+    const okB = Boolean(b && b.visible);
+    const frame = a?.frame ?? b?.frame ?? i;
+    const t = Number.isFinite(a?.t) ? a.t : (Number.isFinite(b?.t) ? b.t : 0);
+
+    if (okA && okB) {
+      const dist = Math.hypot(a.u - b.u, a.v - b.v);
+      if (dist <= distConsenso) {
+        const wA = Math.max(0.1, a.score || 0.5);
+        const wB = Math.max(0.1, b.score || 0.5);
+        salida.push({
+          frame,
+          t,
+          visible: true,
+          u: (a.u * wA + b.u * wB) / (wA + wB),
+          v: (a.v * wA + b.v * wB) / (wA + wB),
+          score: Math.min(0.99, Math.max(a.score, b.score) + 0.18),
+          radioNorm: a.radioNorm || b.radioNorm || 0,
+          consenso: true
+        });
+        continue;
+      }
+      const mejor = a.score >= b.score ? a : b;
+      salida.push({
+        frame,
+        t,
+        visible: mejor.score >= umbralSolo,
+        u: mejor.score >= umbralSolo ? mejor.u : 0,
+        v: mejor.score >= umbralSolo ? mejor.v : 0,
+        score: mejor.score * 0.85,
+        radioNorm: mejor.radioNorm || 0,
+        consenso: false
+      });
+    } else if (okA && a.score >= umbralSolo) {
+      salida.push({ frame, t, visible: true, u: a.u, v: a.v, score: a.score * 0.9, radioNorm: a.radioNorm || 0, consenso: false });
+    } else if (okB && b.score >= umbralSolo) {
+      salida.push({ frame, t, visible: true, u: b.u, v: b.v, score: b.score * 0.9, radioNorm: b.radioNorm || 0, consenso: false });
+    } else {
+      salida.push({ frame, t, visible: false, u: 0, v: 0, score: Math.max(a?.score || 0, b?.score || 0), radioNorm: 0, consenso: false });
+    }
+  }
+  return salida;
 }
 
 export function decodificarSalidaVballNet(data, dims, {
@@ -289,10 +388,9 @@ export async function cargarSesionModelo(rutaModelo) {
   if (!rutaModelo || !fs.existsSync(rutaModelo)) {
     throw new Error('Modelo ONNX no encontrado.');
   }
-  if (sesionCache && sesionCache.ruta === rutaModelo) {
-    return sesionCache;
+  if (sesionesCache.has(rutaModelo)) {
+    return sesionesCache.get(rutaModelo);
   }
-  await liberarSesionModelo();
 
   const req = createRequire(import.meta.url);
   const mod = req('onnxruntime-node');
@@ -306,20 +404,23 @@ export async function cargarSesionModelo(rutaModelo) {
   const outputName = session.outputNames[0];
   const inputMeta = session.inputMetadata?.[0];
   const dims = Array.isArray(inputMeta?.dimensions) ? inputMeta.dimensions : [];
+  const esGrid = /grid/i.test(path.basename(rutaModelo));
   const seq = leerDimension(dims[1], MODELO_DEFECTO.seq);
-  const alto = leerDimension(dims[2], MODELO_DEFECTO.alto);
-  const ancho = leerDimension(dims[3], MODELO_DEFECTO.ancho);
+  const alto = leerDimension(dims[2], esGrid ? MODELO_GRID_V3.alto : MODELO_DEFECTO.alto);
+  const ancho = leerDimension(dims[3], esGrid ? MODELO_GRID_V3.ancho : MODELO_DEFECTO.ancho);
 
-  sesionCache = { ruta: rutaModelo, ort, session, inputName, outputName, seq, alto, ancho };
-  return sesionCache;
+  const ctx = { ruta: rutaModelo, ort, session, inputName, outputName, seq, alto, ancho };
+  sesionesCache.set(rutaModelo, ctx);
+  return ctx;
 }
 
 export async function liberarSesionModelo() {
-  if (!sesionCache) return;
-  const prev = sesionCache.session;
-  sesionCache = null;
-  if (typeof prev?.release === 'function') {
-    try { await prev.release(); } catch { /* noop */ }
+  const prevs = [...sesionesCache.values()];
+  sesionesCache.clear();
+  for (const ctx of prevs) {
+    if (typeof ctx.session?.release === 'function') {
+      try { await ctx.session.release(); } catch { /* noop */ }
+    }
   }
 }
 
