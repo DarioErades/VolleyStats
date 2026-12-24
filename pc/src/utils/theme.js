@@ -62,6 +62,7 @@ const DEFAULT_PREFS = {
     iaUmbralAuto: 75,
     iaAutoAnalizarAlGuardar: false,
     iaAjustarTiempoAtaque: true,
+    iaMotor: 'gemini',
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

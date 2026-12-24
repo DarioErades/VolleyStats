@@ -107,6 +107,9 @@ export function crearControladorIA({
   let estadoModelo = null;
   let modeloCargando = false;
   let descargandoModelo = false;
+  let estadoGemini = null;
+  let geminiCargando = false;
+  let probandoGemini = false;
 
   const getIaConfig = () => normalizarIaConfig(getState()?.partido?.ia_config);
   const getModoDireccion = () => (getOpcionesCodigos?.().direccionAtaque === 'conos' ? 'conos' : 'zonas');
@@ -516,7 +519,7 @@ export function crearControladorIA({
         item.conoDestino = puntoPistaACono(item.zonaOrigen, pM.x, pM.y, item.ladoEquipo);
       } else {
         item.zonaDestino = z.zona;
-        item.subzonaDestino = z.subzona;
+        item.subzonaDestino = '';
         item.conoDestino = 0;
       }
     }
@@ -656,9 +659,17 @@ export function crearControladorIA({
     if (analizarEnCurso) return;
     const state = getState();
     const cfg = getIaConfig();
-    if (!cfg.esquinas) {
+    const prefs = getPrefs();
+    const motor = prefs.iaMotor === 'local' ? 'local' : 'gemini';
+    if (motor === 'local' && !cfg.esquinas) {
       showToast('Calibra primero las 4 esquinas de la pista en la pestaña «Campo»', 'warning');
       tabActiva = 'campo';
+      renderPanel();
+      return;
+    }
+    if (motor === 'gemini' && !estadoGemini?.tieneApiKey) {
+      showToast('Introduce y guarda tu API Key de Gemini antes de analizar', 'warning');
+      tabActiva = 'ataques';
       renderPanel();
       return;
     }
@@ -671,7 +682,6 @@ export function crearControladorIA({
       return;
     }
 
-    const prefs = getPrefs();
     analizarEnCurso = true;
     progreso = { actual: 0, total: 0, porcentaje: 0, texto: 'Preparando vídeo...' };
     if (!autoAplicar) {
@@ -707,6 +717,7 @@ export function crearControladorIA({
       const res = await window.apiPista.analizarAtaquesIA({
         partidoId: state.partidoId,
         iaConfig: cfg,
+        motor,
         setNumero,
         accionIds,
         soloSinDireccion: accionIds ? false : soloSinDireccion,
@@ -928,6 +939,17 @@ export function crearControladorIA({
       </div>`;
   }
 
+  async function cargarEstadoGemini() {
+    if (geminiCargando || !window.apiPista.getGeminiConfigIA) return;
+    geminiCargando = true;
+    try {
+      estadoGemini = await window.apiPista.getGeminiConfigIA();
+      if (tabActiva === 'ataques') renderPanel({ preservarFoco: true });
+    } catch { /* noop */ } finally {
+      geminiCargando = false;
+    }
+  }
+
   async function cargarEstadoModelo() {
     if (modeloCargando || !window.apiPista.estadoModeloIA) return;
     modeloCargando = true;
@@ -940,7 +962,9 @@ export function crearControladorIA({
   }
 
   function renderTabAtaques(cfg, state, prefs) {
-    if (!estadoModelo && !modeloCargando) cargarEstadoModelo();
+    const motor = prefs.iaMotor === 'local' ? 'local' : 'gemini';
+    if (motor === 'gemini' && !estadoGemini && !geminiCargando) cargarEstadoGemini();
+    if (motor === 'local' && !estadoModelo && !modeloCargando) cargarEstadoModelo();
     const setVista = getSetVista(state);
     const sets = setsDisponibles(state);
     const umbral = Number(prefs.iaUmbralAuto) || 75;
@@ -960,22 +984,54 @@ export function crearControladorIA({
         ? `<span class="ia-badge ok">🧠 ${modNombre} · Listo</span>`
         : '<span class="ia-badge pendiente">🧠 Modelo IA (~1 MB, gratis)</span>';
 
+    const gemListo = Boolean(estadoGemini?.tieneApiKey);
+    const modelosGem = estadoGemini?.modelosDisponibles || [
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (recomendado)' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (máxima precisión)' },
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (rápido)' }
+    ];
+    const modeloGemActual = estadoGemini?.modelo || 'gemini-2.5-flash';
+    const puedeAnalizar = !analizarEnCurso && !sinVideoLocal && (motor === 'gemini' ? gemListo : Boolean(cfg.esquinas));
+
+    const bloqueMotor = motor === 'gemini' ? `
+      <div class="ia-fila-estado" style="margin-bottom:6px;">
+        <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `✨ Gemini listo (${escapeHtml(estadoGemini.apiKeyMask)})` : '⚠ Configura API Key de Gemini'}</span>
+        <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-probar-gemini" ${probandoGemini || (!gemListo) ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : '✓ Probar'}</button>
+      </div>
+      <div style="display:flex;gap:4px;margin-bottom:6px;">
+        <input type="password" id="ia-inp-gemini-key" class="form-input" style="flex:1;font-size:12px;padding:4px 6px;" placeholder="${gemListo ? 'Cambiar API Key (AIza…)' : 'Pega tu API Key de Google AI Studio (AIza…)'}">
+        <button type="button" class="btn btn-sm btn-primary" id="ia-btn-guardar-gemini">Guardar</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+        <select id="ia-sel-gemini-modelo" class="form-input" style="flex:1;font-size:12px;padding:4px 6px;">
+          ${modelosGem.map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === modeloGemActual ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
+        </select>
+      </div>
+      ${!cfg.esquinas ? '<div class="ia-nota" style="margin-bottom:6px;">Consejo: calibra la pista en «Campo» para pasarle a Gemini las zonas Z1–Z9 exactas.</div>' : ''}
+    ` : `
+      <div class="ia-fila-estado" style="margin-bottom:6px;">
+        ${modBadge}
+        <div style="display:flex;gap:4px;">
+          ${!modListo ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-descargar-modelo" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-modelo-local" title="Seleccionar archivo .onnx local" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>📂 .onnx</button>
+        </div>
+      </div>
+    `;
+
     return `
       <div class="ia-seccion">
-        <div class="ia-fila-estado" style="margin-bottom:6px;">
-          ${modBadge}
-          <div style="display:flex;gap:4px;">
-            ${!modListo ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-descargar-modelo" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-modelo-local" title="Seleccionar archivo .onnx local" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>📂 .onnx</button>
-          </div>
+        <div class="ia-filtros" style="margin-bottom:8px;">
+          <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">✨ Gemini API</button>
+          <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 Local (VballNet)</button>
         </div>
+        ${bloqueMotor}
         ${sinVideoLocal ? '<div class="ia-aviso">Usa un vídeo local (o descarga el de YouTube) para ejecutar la detección automática.</div>' : ''}
         <div class="ia-botones-analisis" style="grid-template-columns: auto 1fr 1fr;">
           <select id="ia-set-analizar" class="form-input" style="padding:4px 6px;font-size:12px" title="Set a analizar">
             ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
           </select>
-          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Todo</button>
+          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${puedeAnalizar ? '' : 'disabled'}>▶ Analizar Set ${setVista}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${puedeAnalizar ? '' : 'disabled'}>▶ Todo</button>
         </div>
         <label class="ia-check">
           <input type="checkbox" id="ia-chk-solo-sin" ${soloSinDireccion ? 'checked' : ''}>
@@ -1028,6 +1084,7 @@ export function crearControladorIA({
                 <span class="ia-confianza ${it.detectado ? claseConfianza(it.confianza) : 'baja'}">${it.manual ? 'Manual' : (it.detectado ? `${it.confianza}%` : 'Sin det.')}</span>
               </div>
               <div class="ia-card-dir">${it.detectado ? escapeHtml(etiquetaDireccion(it)) : escapeHtml(it.motivo || 'Pulsa Ver para marcar en vídeo')}</div>
+              ${it.detectado && it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
               ${infoTiempo}
               <div class="ia-card-btns">
                 <button type="button" class="btn btn-sm btn-secondary" data-ia-ver="${it.accionId}">${seleccionadoId === it.accionId ? 'Ocultar' : '▶ Ver'}</button>
@@ -1250,6 +1307,53 @@ export function crearControladorIA({
       guardarIaConfig({ cambioSet5: { ...cfg.cambioSet5, puntoCambio } });
     });
 
+    cont.querySelectorAll('[data-ia-motor]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        savePrefs({ iaMotor: btn.dataset.iaMotor === 'local' ? 'local' : 'gemini' });
+        renderPanel();
+      });
+    });
+    cont.querySelector('#ia-btn-guardar-gemini')?.addEventListener('click', async () => {
+      const inp = cont.querySelector('#ia-inp-gemini-key');
+      const sel = cont.querySelector('#ia-sel-gemini-modelo');
+      const key = String(inp?.value || '').trim();
+      const modelo = sel?.value;
+      if (!key && !estadoGemini?.tieneApiKey) {
+        showToast('Pega primero tu API Key de Gemini', 'warning');
+        return;
+      }
+      try {
+        const datos = key ? { apiKey: key, modelo } : { modelo };
+        estadoGemini = await window.apiPista.setGeminiConfigIA(datos);
+        if (inp) inp.value = '';
+        showToast('Configuración de Gemini guardada', 'success');
+        renderPanel();
+      } catch (err) {
+        showToast(`Error guardando Gemini: ${err.message || err}`, 'error');
+      }
+    });
+    cont.querySelector('#ia-sel-gemini-modelo')?.addEventListener('change', async (e) => {
+      try {
+        estadoGemini = await window.apiPista.setGeminiConfigIA({ modelo: e.target.value });
+      } catch { /* noop */ }
+    });
+    cont.querySelector('#ia-btn-probar-gemini')?.addEventListener('click', async () => {
+      if (probandoGemini || !window.apiPista.probarGeminiIA) return;
+      const inp = cont.querySelector('#ia-inp-gemini-key');
+      const sel = cont.querySelector('#ia-sel-gemini-modelo');
+      const key = String(inp?.value || '').trim();
+      probandoGemini = true;
+      renderPanel();
+      try {
+        const res = await window.apiPista.probarGeminiIA({ apiKey: key || undefined, modelo: sel?.value });
+        showToast(`Gemini conectado (${res.modelo})`, 'success');
+      } catch (err) {
+        showToast(`Error probando Gemini: ${err.message || err}`, 'error');
+      } finally {
+        probandoGemini = false;
+        renderPanel();
+      }
+    });
     cont.querySelector('#ia-btn-descargar-modelo')?.addEventListener('click', async () => {
       if (descargandoModelo || !window.apiPista.descargarModeloIA) return;
       descargandoModelo = true;
