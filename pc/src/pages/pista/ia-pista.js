@@ -147,6 +147,7 @@ export function registerIaPista() {
 
     let filtroVelCol = 'todas';
     let tiemposTipoIA = 'ambos';
+    let saquesTipoIA = 'ambos';
     let tiemposFiltroAlcance = 'partido';
     let tiemposFiltroTipo = 'finalizadoras';
     let tiemposDelta = -1;
@@ -451,7 +452,8 @@ export function registerIaPista() {
         if (item.zonaOrigen >= 1 && item.zonaOrigen <= 6) data.zona_origen = item.zonaOrigen;
         if (item.zonaDestino >= 1 && item.zonaDestino <= 6) data.zona_destino = item.zonaDestino;
         data.subzona_destino = '';
-        if (item.tiempoGolpeo > 0) data.video_timestamp = item.tiempoGolpeo;
+        const tAjuste = item.tipoAccion === 'recepcion' ? (item.tiempoImpacto || item.tiempoGolpeo) : item.tiempoGolpeo;
+        if (tAjuste > 0) data.video_timestamp = tAjuste;
       } else if (modo === 'ataques_beta') {
         if (getModoDireccion() === 'conos' && item.conoDestino > 0) {
           data.cono_destino = item.conoDestino;
@@ -514,6 +516,7 @@ export function registerIaPista() {
       });
 
       const tiposTiempos = tiemposTipoIA === 'saques' ? ['saque'] : tiemposTipoIA === 'ataques' ? ['ataque'] : ['saque', 'ataque'];
+      const tiposSaques = saquesTipoIA === 'saques' ? ['saque'] : saquesTipoIA === 'recepcion' ? ['recepcion'] : ['saque', 'recepcion'];
       try {
         const res = await window.apiPista.analizarFuncionIA({
           partidoId,
@@ -522,7 +525,7 @@ export function registerIaPista() {
           iaConfig,
           setNumero,
           soloPendientes,
-          tipos: tiposTiempos,
+          tipos: modo === 'saques' ? tiposSaques : tiposTiempos,
           ventanaAntes: Number(prefs.iaVentanaAntes) || 4.5,
           ventanaDespues: Number(prefs.iaVentanaDespues) || 1.0,
           umbralRapida: Number(prefs.iaUmbralRapida) || 0.85,
@@ -621,7 +624,7 @@ export function registerIaPista() {
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
             <label class="ia-check"><input type="checkbox" id="ia-auto-tiempos" ${prefs.iaAutoTiemposEnVivo ? 'checked' : ''}><span>⏱️ Tiempos</span></label>
             <label class="ia-check"><input type="checkbox" id="ia-auto-col" ${prefs.iaAutoColocacionEnVivo ? 'checked' : ''}><span>🎈 Colocación</span></label>
-            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>🎯 Saques</span></label>
+            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>🎯 Saques y Rece</span></label>
           </div>
         </div>`;
     }
@@ -784,23 +787,30 @@ export function registerIaPista() {
       const pend = items.filter((it) => it.detectado && it.estado !== 'aplicado');
       return `
         <div class="ia-seccion">
-          <div class="ia-nota">Detecta automáticamente desde dónde saca el jugador y hacia dónde va el saque usando solo <strong>6 zonas (Z1–Z6)</strong>, obviando las zonas del medio.</div>
-          <div class="ia-botones-analisis" style="grid-template-columns:auto 1fr 1fr;">
-            <select id="ia-set-sel" class="form-input" style="padding:4px 6px;font-size:12px;">
+          <div class="ia-nota">Analiza <strong>saques propios y recepciones</strong> (saque del rival), detectando desde dónde saca y hacia dónde va usando solo <strong>6 zonas (Z1–Z6)</strong>, sin zonas del medio.</div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <select id="ia-saq-ia-tipo" class="form-input" style="flex:1;padding:4px 6px;font-size:12px;">
+              <option value="ambos" ${saquesTipoIA === 'ambos' ? 'selected' : ''}>Saques y Recepciones</option>
+              <option value="saques" ${saquesTipoIA === 'saques' ? 'selected' : ''}>Solo Saques propios</option>
+              <option value="recepcion" ${saquesTipoIA === 'recepcion' ? 'selected' : ''}>Solo Recepciones (saque rival)</option>
+            </select>
+            <select id="ia-set-sel" class="form-input" style="width:70px;padding:4px 6px;font-size:12px;">
               ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Saques Set ${setVista}</button>
+          </div>
+          <div class="ia-botones-analisis">
+            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
             <button type="button" class="btn btn-sm btn-secondary" data-run-modo="saques" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo</button>
           </div>
-          <label class="ia-check"><input type="checkbox" id="ia-chk-solo-pend" ${soloPendientes ? 'checked' : ''}><span>Solo saques sin zona asignada</span></label>
-          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="saques">✓ Aplicar ${pend.length} saques</button>` : ''}
+          <label class="ia-check"><input type="checkbox" id="ia-chk-solo-pend" ${soloPendientes ? 'checked' : ''}><span>Solo saques/rece sin zona asignada</span></label>
+          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="saques">✓ Aplicar ${pend.length} saques/rece</button>` : ''}
         </div>
         <div class="ia-seccion">
           <div class="ia-cola">
             ${items.length ? items.map((it) => `
               <div class="ia-card-ataque ${seleccionado?.accionId === it.accionId ? 'seleccionada' : ''} ${it.estado === 'aplicado' ? 'aplicada' : ''}">
                 <div class="ia-card-cab">
-                  <span><strong>#${it.dorsal}</strong> · S${it.setNumero} (${it.marcador})</span>
+                  <span><strong>#${it.dorsal}</strong> ${it.tipoAccion === 'recepcion' ? 'REC' : 'SAQ'} · S${it.setNumero} (${it.marcador})</span>
                   <span class="ia-confianza ${it.detectado ? 'alta' : 'baja'}">${it.detectado ? `Z${it.zonaOrigen || '?'} → Z${it.zonaDestino} (${it.confianza}%)` : 'Sin det.'}</span>
                 </div>
                 ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
@@ -809,7 +819,7 @@ export function registerIaPista() {
                   <button type="button" class="btn btn-sm btn-secondary" data-slow-item="saques:${it.accionId}">↺ 0.5×</button>
                   <button type="button" class="btn btn-sm btn-primary" data-ap-item="saques:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
                 </div>
-              </div>`).join('') : '<p class="modulo-vacio" style="padding:8px 0;">Pulsa «Saques» para detectar origen y destino en 6 zonas.</p>'}
+              </div>`).join('') : '<p class="modulo-vacio" style="padding:8px 0;">Pulsa «Analizar» para detectar origen y destino de saques y recepciones en 6 zonas.</p>'}
           </div>
         </div>`;
     }
@@ -871,7 +881,7 @@ export function registerIaPista() {
             <div class="ia-tabs" style="margin-bottom:10px;">
               <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-tab="tiempos">⏱️ Tiempos</button>
               <button type="button" class="ia-tab ${tabActiva === 'colocacion' ? 'active' : ''}" data-tab="colocacion">🎈 Colocación</button>
-              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">🎯 Saques</button>
+              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">🎯 Saques y Rece</button>
             </div>
             <div class="ia-tab-cuerpo">
               ${tabActiva === 'tiempos' ? renderTabTiempos() : tabActiva === 'colocacion' ? renderTabColocacion(prefs) : renderTabSaques()}
@@ -1024,6 +1034,7 @@ export function registerIaPista() {
       });
       container.querySelector('#ia-chk-solo-pend')?.addEventListener('change', (e) => { soloPendientes = e.target.checked; });
       container.querySelector('#ia-t-ia-tipo')?.addEventListener('change', (e) => { tiemposTipoIA = e.target.value; });
+      container.querySelector('#ia-saq-ia-tipo')?.addEventListener('change', (e) => { saquesTipoIA = e.target.value; });
       container.querySelector('#ia-u-rap')?.addEventListener('change', (e) => {
         savePrefs({ iaUmbralRapida: Math.max(0.2, Math.min(2, Number(e.target.value) || 0.85)) });
         renderSecciones();

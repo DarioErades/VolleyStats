@@ -1811,7 +1811,8 @@ async function enviarPuntoComplejo() {
                             if (r.zonaOrigen >= 1 && r.zonaOrigen <= 6) d.zona_origen = r.zonaOrigen;
                             if (r.zonaDestino >= 1 && r.zonaDestino <= 6) d.zona_destino = r.zonaDestino;
                             d.subzona_destino = '';
-                            if (r.tiempoGolpeo > 0) d.video_timestamp = r.tiempoGolpeo;
+                            const tAj = r.tipoAccion === 'recepcion' ? (r.tiempoImpacto || r.tiempoGolpeo) : r.tiempoGolpeo;
+                            if (tAj > 0) d.video_timestamp = tAj;
                         }
                         if (Object.keys(d).length) cambios.push({ id: r.accionId, data: d });
                     }
@@ -1824,8 +1825,9 @@ async function enviarPuntoComplejo() {
             };
             const idsAtaques = creadas.filter(({ f }) => f.tipo_accion === 'ataque' && f.equipo !== 'rival').map(({ id }) => id);
             const idsSaques = creadas.filter(({ f }) => f.tipo_accion === 'saque' && f.equipo !== 'rival').map(({ id }) => id);
+            const idsSaquesYRece = creadas.filter(({ f }) => (f.tipo_accion === 'saque' || f.tipo_accion === 'recepcion') && f.equipo !== 'rival').map(({ id }) => id);
             if (prefsIA.iaAutoColocacionEnVivo) lanzarAuto('colocacion', idsAtaques);
-            if (prefsIA.iaAutoSaqueEnVivo) lanzarAuto('saques', idsSaques);
+            if (prefsIA.iaAutoSaqueEnVivo) lanzarAuto('saques', idsSaquesYRece);
             if (prefsIA.iaAutoTiemposEnVivo) {
                 const idsT = [
                     ...(prefsIA.iaAutoSaqueEnVivo ? [] : idsSaques),

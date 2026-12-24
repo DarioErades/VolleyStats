@@ -519,19 +519,23 @@ export async function analizarFuncionVideo({
       const tf = activa ? tfPorIndice[activa.indice] : null;
 
       let salida;
+      const esRecepcion = a.tipo_accion === 'recepcion';
+      const ladoSacador = esRecepcion ? (ladoEquipo === 'cerca' ? 'lejos' : 'cerca') : ladoEquipo;
       try {
         if (usarGemini) {
           let mapaBuffer = null;
           if (modo === 'saques' && tf && typeof renderizarMapaPista === 'function') {
-            const clave = `6z_${activa.indice}_${ladoEquipo}`;
+            const clave = `6z_${activa.indice}_${ladoSacador}`;
             if (cacheMapas.has(clave)) {
               mapaBuffer = cacheMapas.get(clave);
             } else {
               try {
                 const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 960 });
                 if (!fr.cancelado && fr.buffer?.length) {
-                  const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, ladoEquipo);
-                  mapaBuffer = await renderizarMapaPista(fr.buffer, m6, { equipoNombre: equipoNombre || 'Tu equipo' });
+                  const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, ladoSacador);
+                  mapaBuffer = await renderizarMapaPista(fr.buffer, m6, {
+                    equipoNombre: esRecepcion ? 'Rival (saque)' : (equipoNombre || 'Tu equipo')
+                  });
                   if (mapaBuffer) cacheMapas.set(clave, mapaBuffer);
                 }
               } catch { /* noop */ }
@@ -595,7 +599,8 @@ export async function analizarFuncionVideo({
             }
           } else {
             const prompt = construirPromptSaqueGemini({
-              ladoEquipo,
+              ladoEquipo: ladoSacador,
+              esRecepcion,
               duracion,
               tRefRel: tRef - tInicio,
               equipoNombre,
@@ -618,7 +623,7 @@ export async function analizarFuncionVideo({
               duracion,
               HVideoAPista: tf?.HVideoAPista || null,
               HPistaAVideo: tf?.HPistaAVideo || null,
-              ladoEquipo
+              ladoEquipo: ladoSacador
             });
             if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
               try {
@@ -657,7 +662,7 @@ export async function analizarFuncionVideo({
           const base = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
             HVideoAPista: tf.HVideoAPista,
             HPistaAVideo: tf.HPistaAVideo,
-            ladoEquipo,
+            ladoEquipo: modo === 'saques' ? ladoSacador : ladoEquipo,
             zonaOrigenConocida: Number(a.zona_origen) || 0,
             resultadoAccion: a.resultado || '+',
             direccionModo: 'zonas',
@@ -679,8 +684,8 @@ export async function analizarFuncionVideo({
           } else if (modo === 'saques' && base.detectado) {
             const pO = base.puntoOrigen ? proyectarPunto(tf.HVideoAPista, base.puntoOrigen.u, base.puntoOrigen.v) : null;
             const pD = base.puntoDestino ? proyectarPunto(tf.HVideoAPista, base.puntoDestino.u, base.puntoDestino.v) : null;
-            const zO = pO ? puntoPistaAZona6(pO.x, pO.y, ladoEquipo, { mitadForzada: 'propia' }).zona : 0;
-            const zD = pD ? puntoPistaAZona6(pD.x, pD.y, ladoEquipo, { mitadForzada: 'rival' }).zona : 0;
+            const zO = pO ? puntoPistaAZona6(pO.x, pO.y, ladoSacador, { mitadForzada: 'propia' }).zona : 0;
+            const zD = pD ? puntoPistaAZona6(pD.x, pD.y, ladoSacador, { mitadForzada: 'rival' }).zona : 0;
             det = { ...base, tipoResultado: 'saque', zonaOrigen: zO, zonaDestino: zD, subzonaDestino: '', conoDestino: 0 };
           } else if (modo === 'tiempos') {
             det = { ...base, tipoResultado: 'tiempo' };

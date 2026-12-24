@@ -966,7 +966,7 @@ ipcMain.handle('pista:ia:analizarFuncion', async (event, opciones = {}) => {
   const setFiltro = opciones.setNumero ? Number(opciones.setNumero) : null;
   const soloPendientes = Boolean(opciones.soloPendientes);
   const tiposPermitidos = modo === 'saques'
-    ? ['saque']
+    ? (Array.isArray(opciones.tipos) && opciones.tipos.length ? opciones.tipos : ['saque', 'recepcion'])
     : modo === 'tiempos'
       ? (Array.isArray(opciones.tipos) && opciones.tipos.length ? opciones.tipos : ['saque', 'ataque'])
       : ['ataque'];

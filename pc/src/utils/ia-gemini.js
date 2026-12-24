@@ -717,6 +717,7 @@ export function parsearRespuestaColocacionGemini(data, {
 
 export function construirPromptSaqueGemini({
   ladoEquipo = 'cerca',
+  esRecepcion = false,
   duracion = 5.5,
   tRefRel = 4.5,
   equipoNombre = '',
@@ -725,23 +726,26 @@ export function construirPromptSaqueGemini({
   tieneReloj = false
 } = {}) {
   const ladoTxt = ladoEquipo === 'lejos'
-    ? 'campo LEJANO (mitad superior) y saca hacia el campo CERCANO (mitad inferior)'
-    : 'campo CERCANO (mitad inferior) y saca hacia el campo LEJANO (mitad superior)';
+    ? 'campo LEJANO (mitad superior) hacia el campo CERCANO (mitad inferior)'
+    : 'campo CERCANO (mitad inferior) hacia el campo LEJANO (mitad superior)';
+  const actorTxt = esRecepcion
+    ? `En esta jugada el RIVAL saca desde el ${ladoTxt} donde recepciona nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''}.`
+    : `En esta jugada nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''} saca desde el ${ladoTxt}.`;
   let mapaTxt = '';
   if (HPistaAVideo) {
     const m6 = mallaPista6ZonasEnVideo(HPistaAVideo, ladoEquipo);
-    const rival = m6.etiquetas.filter((e) => e.mitad === 'rival').sort((a, b) => a.zona - b.zona);
-    mapaTxt = `Centros de las 6 zonas del campo RIVAL (0..1000): ${rival.map((e) => `Z${e.zona}: (${Math.round(e.u * 1000)}, ${Math.round(e.v * 1000)})`).join(' | ')}`;
+    const dest = m6.etiquetas.filter((e) => e.mitad === 'rival').sort((a, b) => a.zona - b.zona);
+    mapaTxt = `Centros de las 6 zonas del campo RECEPTOR (0..1000): ${dest.map((e) => `Z${e.zona}: (${Math.round(e.u * 1000)}, ${Math.round(e.v * 1000)})`).join(' | ')}`;
   }
   return [
     'Eres un analista de voleibol. Analiza este SAQUE y su RECEPCIÓN usando ÚNICAMENTE 6 ZONAS (1 a 6, SIN zonas 7, 8 ni 9, y SIN letras).',
-    tieneMapaVisual ? 'La PRIMERA imagen adjunta muestra el mapa calibrado de 6 ZONAS (Z1..Z6 en verde sobre el campo rival y en azul sobre el propio).' : '',
+    tieneMapaVisual ? 'La PRIMERA imagen adjunta muestra el mapa calibrado de 6 ZONAS (Z1..Z6 en azul sobre el campo sacador y en verde sobre el campo receptor).' : '',
     tieneReloj ? 'LEE el cronómetro superior izquierdo del vídeo para segundo_golpeo (saque) y segundo_impacto (recepción/bote).' : '',
-    `Clip de ${round2(duracion)}s. Nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''} está en el ${ladoTxt}.`,
-    `El saque se apuntó sobre el segundo ${round2(tRefRel)}s (normalmente 1 a 2.5s después del golpeo).`,
+    `Clip de ${round2(duracion)}s. ${actorTxt}`,
+    `La acción se apuntó sobre el segundo ${round2(tRefRel)}s (normalmente 1 a 2.5s después de ocurrir).`,
     mapaTxt || 'Zonas (solo 1..6, sin zonas del medio): delanteras Z4 (izq), Z3 (centro), Z2 (der); zagueras Z5 (izq), Z6 (centro), Z1 (der).',
-    '- zona_origen: zona desde donde saca nuestro jugador (normalmente 1, 6 o 5; siempre entero 1..6).',
-    '- zona_destino: zona del campo RIVAL hacia donde va el saque / donde recepcionan (SIEMPRE entero 1..6, nunca 7, 8 ni 9).',
+    '- zona_origen: zona desde donde saca el jugador que realiza el saque (normalmente 1, 6 o 5; siempre entero 1..6).',
+    '- zona_destino: zona del campo RECEPTOR hacia donde va el saque / donde se recepciona (SIEMPRE entero 1..6, nunca 7, 8 ni 9).',
     '- trayectoria_saque: 4 a 7 puntos ({segundo, x, y} en 0..1000) desde el golpeo de saque hasta la recepción.',
     '- motivo: breve en español (ej. "Saque desde Z1 hacia Z6 recepcionado").'
   ].filter(Boolean).join('\n');
