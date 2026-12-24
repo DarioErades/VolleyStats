@@ -1165,7 +1165,9 @@ export function registerIaPista() {
     }
 
     const videoSrcUrl = videoLocalPath
-      ? (videoLocalPath.startsWith('http') ? videoLocalPath : `local-video://video?path=${encodeURIComponent(videoLocalPath)}`)
+      ? (/^(https?|local-video):\/\//i.test(videoLocalPath)
+        ? videoLocalPath
+        : `local-video://video?path=${encodeURIComponent(videoLocalPath)}`)
       : '';
 
     container.innerHTML = `
