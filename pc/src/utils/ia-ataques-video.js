@@ -8,7 +8,11 @@ import {
   crearTransformacionPista,
   ladoEquipoEnAccion,
   esquinasEnTiempo,
-  mallaPistaEnVideo
+  mallaPistaEnVideo,
+  mallaPista6ZonasEnVideo,
+  puntoPistaAZona6,
+  proyectarPunto,
+  clasificarVelocidadColocacion
 } from './ia-pista-geometria.js';
 import { detectarAtaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
 import {
@@ -19,9 +23,18 @@ import {
 } from './ia-modelo-onnx.js';
 import {
   GEMINI_MODELO_DEFECTO,
+  SCHEMA_COLOCACION,
+  SCHEMA_SAQUE,
+  SCHEMA_TIEMPO,
   construirPromptAtaqueGemini,
+  construirPromptColocacionGemini,
+  construirPromptSaqueGemini,
+  construirPromptTiempoGemini,
   analizarClipConGemini,
   parsearRespuestaGemini,
+  parsearRespuestaColocacionGemini,
+  parsearRespuestaSaqueGemini,
+  parsearRespuestaTiempoGemini,
   fusionarTrayectoriaConBalon
 } from './ia-gemini.js';
 
@@ -400,6 +413,299 @@ export async function analizarAtaquesVideo({
           motor: usarGemini ? 'gemini-api' : 'vballnet-onnx',
           confianza: 0,
           motivo: err.message || 'No se pudo analizar este ataque'
+        };
+      }
+
+      resultados.push(salida);
+      onProgreso({
+        actual: i + 1,
+        total: lista.length,
+        porcentaje: Math.round(((i + 1) / Math.max(1, lista.length)) * 100),
+        accionId: a.id,
+        resultado: salida
+      });
+    }
+
+    return { resultados, cancelado: canceladoGlobal };
+  } finally {
+    abortActivo = null;
+  }
+}
+
+export async function analizarFuncionVideo({
+  modo = 'colocacion',
+  videoPath,
+  acciones,
+  iaConfig,
+  motor = 'gemini',
+  geminiConfig = null,
+  equipoNombre = '',
+  modelosDir,
+  renderizarMapaPista = null,
+  ventanaAntes = 4.5,
+  ventanaDespues = 1.0,
+  umbralRapida = 0.85,
+  umbralAlta = 1.35,
+  direccionModo = 'zonas',
+  fps = 30,
+  onProgreso = () => {},
+  onProgresoModelo = () => {}
+}) {
+  if (modo === 'ataques_beta') {
+    return analizarAtaquesVideo({
+      videoPath,
+      ataques: acciones,
+      iaConfig,
+      motor,
+      geminiConfig,
+      equipoNombre,
+      modelosDir,
+      renderizarMapaPista,
+      ventanaAntes,
+      ventanaDespues,
+      direccionModo,
+      fps,
+      onProgreso,
+      onProgresoModelo
+    });
+  }
+
+  const cfg = normalizarIaConfig(iaConfig);
+  const tfPorIndice = cfg.calibraciones.map((c) => crearTransformacionPista(c.esquinas));
+  const usarGemini = motor === 'gemini';
+
+  if (usarGemini) {
+    if (!geminiConfig?.apiKey) throw new Error('Configura tu API Key de Gemini antes de analizar.');
+  } else {
+    if (!tfPorIndice.length || !tfPorIndice.some(Boolean)) {
+      throw new Error('Calibra las 4 esquinas de la pista antes de analizar en modo local.');
+    }
+    if (!modelosDir) throw new Error('No se configuró la carpeta de modelos IA.');
+  }
+
+  canceladoGlobal = false;
+  abortActivo = new AbortController();
+  const signal = abortActivo.signal;
+
+  try {
+    let estadoLocal = modelosDir ? obtenerEstadoModelo(modelosDir) : null;
+    let sesionLocal = null;
+    if (!usarGemini) {
+      if (!estadoLocal.listo) {
+        try {
+          estadoLocal = await descargarModeloDefecto(modelosDir, { onProgreso: onProgresoModelo, signal });
+        } catch (err) {
+          if (err?.message === 'CANCELADO' || canceladoGlobal) return { resultados: [], cancelado: true };
+          throw err;
+        }
+      }
+      sesionLocal = await cargarSesionModelo(estadoLocal.ruta);
+    } else if (estadoLocal?.listo) {
+      try { sesionLocal = await cargarSesionModelo(estadoLocal.ruta); } catch { sesionLocal = null; }
+    }
+
+    const lista = Array.isArray(acciones) ? acciones : [];
+    const resultados = [];
+    const cacheMapas = new Map();
+
+    for (let i = 0; i < lista.length; i++) {
+      if (canceladoGlobal || signal.aborted) break;
+      const a = lista[i];
+      const tRef = Math.max(0, Number(a.video_timestamp) || 0);
+      const tInicio = Math.max(0, tRef - Math.max(0.5, Number(ventanaAntes) || 4.5));
+      const duracion = (tRef - tInicio) + Math.max(0.5, Number(ventanaDespues) || 1.0);
+      const ladoEquipo = ladoEquipoEnAccion(cfg, a.set_numero, a.marcador_pre_local, a.marcador_pre_rival);
+      const activa = esquinasEnTiempo(cfg, tRef);
+      const tf = activa ? tfPorIndice[activa.indice] : null;
+
+      let salida;
+      try {
+        if (usarGemini) {
+          let mapaBuffer = null;
+          if (modo === 'saques' && tf && typeof renderizarMapaPista === 'function') {
+            const clave = `6z_${activa.indice}_${ladoEquipo}`;
+            if (cacheMapas.has(clave)) {
+              mapaBuffer = cacheMapas.get(clave);
+            } else {
+              try {
+                const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 960 });
+                if (!fr.cancelado && fr.buffer?.length) {
+                  const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, ladoEquipo);
+                  mapaBuffer = await renderizarMapaPista(fr.buffer, m6, { equipoNombre: equipoNombre || 'Tu equipo' });
+                  if (mapaBuffer) cacheMapas.set(clave, mapaBuffer);
+                }
+              } catch { /* noop */ }
+            }
+          }
+
+          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 12, ancho: 960, conReloj: true });
+          if (clip.cancelado || canceladoGlobal) break;
+
+          let det;
+          if (modo === 'tiempos') {
+            const prompt = construirPromptTiempoGemini({
+              tipoAccion: a.tipo_accion,
+              ladoEquipo,
+              duracion,
+              tRefRel: tRef - tInicio,
+              equipoNombre,
+              tieneReloj: Boolean(clip.conReloj)
+            });
+            const raw = await analizarClipConGemini({
+              clipBuffer: clip.buffer,
+              apiKey: geminiConfig.apiKey,
+              modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
+              fps: 6,
+              prompt,
+              schema: SCHEMA_TIEMPO,
+              signal
+            });
+            det = parsearRespuestaTiempoGemini(raw, { tInicio, duracion });
+          } else if (modo === 'colocacion') {
+            const prompt = construirPromptColocacionGemini({
+              ladoEquipo,
+              zonaOrigenConocida: Number(a.zona_origen) || 0,
+              duracion,
+              tRefRel: tRef - tInicio,
+              equipoNombre,
+              tieneReloj: Boolean(clip.conReloj)
+            });
+            const raw = await analizarClipConGemini({
+              clipBuffer: clip.buffer,
+              apiKey: geminiConfig.apiKey,
+              modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
+              fps: 6,
+              prompt,
+              schema: SCHEMA_COLOCACION,
+              signal
+            });
+            det = parsearRespuestaColocacionGemini(raw, { tInicio, duracion, umbralRapida, umbralAlta });
+            if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
+              try {
+                const ext = await extraerFramesGrisVentana(videoPath, {
+                  tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
+                });
+                if (!ext.cancelado && ext.frames?.length) {
+                  const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
+                    rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.38, signal
+                  });
+                  det = fusionarTrayectoriaConBalon(det, filtrarOutliersBalon(detsBalon));
+                }
+              } catch { /* noop */ }
+            }
+          } else {
+            const prompt = construirPromptSaqueGemini({
+              ladoEquipo,
+              duracion,
+              tRefRel: tRef - tInicio,
+              equipoNombre,
+              HPistaAVideo: tf?.HPistaAVideo || null,
+              tieneMapaVisual: Boolean(mapaBuffer),
+              tieneReloj: Boolean(clip.conReloj)
+            });
+            const raw = await analizarClipConGemini({
+              clipBuffer: clip.buffer,
+              mapaBuffer,
+              apiKey: geminiConfig.apiKey,
+              modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
+              fps: 6,
+              prompt,
+              schema: SCHEMA_SAQUE,
+              signal
+            });
+            det = parsearRespuestaSaqueGemini(raw, {
+              tInicio,
+              duracion,
+              HVideoAPista: tf?.HVideoAPista || null,
+              HPistaAVideo: tf?.HPistaAVideo || null,
+              ladoEquipo
+            });
+            if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
+              try {
+                const ext = await extraerFramesGrisVentana(videoPath, {
+                  tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
+                });
+                if (!ext.cancelado && ext.frames?.length) {
+                  const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
+                    rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.38, signal
+                  });
+                  det = fusionarTrayectoriaConBalon(det, filtrarOutliersBalon(detsBalon));
+                }
+              } catch { /* noop */ }
+            }
+          }
+
+          if (canceladoGlobal || signal.aborted) break;
+          salida = {
+            accionId: a.id,
+            tipoAccion: a.tipo_accion,
+            setNumero: Number(a.set_numero) || 1,
+            ladoEquipo,
+            calibracionDesde: activa?.desde ?? 0,
+            ...det
+          };
+        } else {
+          if (!tf) throw new Error('Calibración de pista no válida en este instante');
+          const ext = await extraerFramesGrisVentana(videoPath, {
+            tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
+          });
+          if (ext.cancelado || canceladoGlobal) break;
+          const dets = await detectarBalonEnFramesGris(ext.frames, {
+            rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.40, signal
+          });
+          if (canceladoGlobal || signal.aborted) break;
+          const base = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
+            HVideoAPista: tf.HVideoAPista,
+            HPistaAVideo: tf.HPistaAVideo,
+            ladoEquipo,
+            zonaOrigenConocida: Number(a.zona_origen) || 0,
+            resultadoAccion: a.resultado || '+',
+            direccionModo: 'zonas',
+            tReferencia: tRef
+          });
+          let det = base;
+          if (modo === 'colocacion' && base.detectado) {
+            const tv = (base.tiempoGolpeo > 0 && base.tiempoColocacion > 0)
+              ? Math.round(Math.max(0, base.tiempoGolpeo - base.tiempoColocacion) * 100) / 100
+              : 0;
+            det = {
+              ...base,
+              tipoResultado: 'colocacion',
+              detectado: tv > 0.05,
+              tiempoVuelo: tv,
+              velocidadColocacion: clasificarVelocidadColocacion(tv, { umbralRapida, umbralAlta }),
+              motivo: tv > 0.05 ? `Vuelo ${tv}s` : 'No se detectó la colocación previa'
+            };
+          } else if (modo === 'saques' && base.detectado) {
+            const pO = base.puntoOrigen ? proyectarPunto(tf.HVideoAPista, base.puntoOrigen.u, base.puntoOrigen.v) : null;
+            const pD = base.puntoDestino ? proyectarPunto(tf.HVideoAPista, base.puntoDestino.u, base.puntoDestino.v) : null;
+            const zO = pO ? puntoPistaAZona6(pO.x, pO.y, ladoEquipo, { mitadForzada: 'propia' }).zona : 0;
+            const zD = pD ? puntoPistaAZona6(pD.x, pD.y, ladoEquipo, { mitadForzada: 'rival' }).zona : 0;
+            det = { ...base, tipoResultado: 'saque', zonaOrigen: zO, zonaDestino: zD, subzonaDestino: '', conoDestino: 0 };
+          } else if (modo === 'tiempos') {
+            det = { ...base, tipoResultado: 'tiempo' };
+          }
+          salida = {
+            accionId: a.id,
+            tipoAccion: a.tipo_accion,
+            setNumero: Number(a.set_numero) || 1,
+            ladoEquipo,
+            calibracionDesde: activa.desde,
+            ...det
+          };
+        }
+      } catch (err) {
+        if (err?.message === 'CANCELADO' || canceladoGlobal) break;
+        salida = {
+          accionId: a.id,
+          tipoAccion: a.tipo_accion,
+          setNumero: Number(a.set_numero) || 1,
+          ladoEquipo,
+          calibracionDesde: activa?.desde ?? 0,
+          detectado: false,
+          motor: usarGemini ? 'gemini-api' : 'vballnet-onnx',
+          confianza: 0,
+          motivo: err.message || 'No se pudo analizar esta acción'
         };
       }
 

@@ -129,6 +129,7 @@ contextBridge.exposeInMainWorld('apiPista', {
   estadoModeloIA: () => ipcRenderer.invoke('pista:ia:estadoModelo'),
   descargarModeloIA: () => ipcRenderer.invoke('pista:ia:descargarModelo'),
   elegirModeloLocalIA: () => ipcRenderer.invoke('pista:ia:elegirModeloLocal'),
+  analizarFuncionIA: (opciones) => ipcRenderer.invoke('pista:ia:analizarFuncion', opciones),
   analizarAtaquesIA: (opciones) => ipcRenderer.invoke('pista:ia:analizarAtaques', opciones),
   cancelarAnalisisIA: () => ipcRenderer.invoke('pista:ia:cancelar'),
   onIaProgreso: (cb) => {

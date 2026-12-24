@@ -3,9 +3,13 @@ import path from 'node:path';
 import {
   proyectarPunto,
   puntoPistaAZona,
+  puntoPistaAZona6,
   puntoPistaACono,
   zonaAPuntoPista,
-  mallaPistaEnVideo
+  zona6APuntoPista,
+  mallaPistaEnVideo,
+  mallaPista6ZonasEnVideo,
+  clasificarVelocidadColocacion
 } from './ia-pista-geometria.js';
 
 export const GEMINI_MODELOS = [
@@ -489,6 +493,7 @@ export async function analizarClipConGemini({
   modelo = GEMINI_MODELO_DEFECTO,
   fps = 5,
   prompt,
+  schema = RESPONSE_SCHEMA,
   signal
 }) {
   if (!apiKey) throw new Error('Configura tu API Key de Gemini antes de analizar.');
@@ -510,7 +515,7 @@ export async function analizarClipConGemini({
     const generationConfig = {
       temperature: 0.1,
       responseMimeType: 'application/json',
-      responseSchema: RESPONSE_SCHEMA
+      responseSchema: schema || RESPONSE_SCHEMA
     };
     if (conAltaRes) generationConfig.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
     return { contents: [{ parts }], generationConfig };
@@ -553,4 +558,270 @@ export async function probarApiKeyGemini({ apiKey, modelo = GEMINI_MODELO_DEFECT
   });
   const txt = resp?.candidates?.[0]?.content?.parts?.[0]?.text || 'OK';
   return { ok: true, modelo, respuesta: txt.trim().slice(0, 30) };
+}
+
+export const SCHEMA_COLOCACION = {
+  type: 'OBJECT',
+  properties: {
+    detectado: { type: 'BOOLEAN' },
+    segundo_colocacion: { type: 'NUMBER' },
+    segundo_golpeo: { type: 'NUMBER' },
+    trayectoria_colocacion: { type: 'ARRAY', items: PUNTO_TRAY_SCHEMA },
+    confianza: { type: 'INTEGER' },
+    motivo: { type: 'STRING' }
+  },
+  required: ['detectado', 'segundo_colocacion', 'segundo_golpeo', 'trayectoria_colocacion', 'confianza', 'motivo']
+};
+
+export const SCHEMA_SAQUE = {
+  type: 'OBJECT',
+  properties: {
+    detectado: { type: 'BOOLEAN' },
+    segundo_golpeo: { type: 'NUMBER' },
+    segundo_impacto: { type: 'NUMBER' },
+    zona_origen: { type: 'INTEGER' },
+    zona_destino: { type: 'INTEGER' },
+    golpeo_x: { type: 'INTEGER' },
+    golpeo_y: { type: 'INTEGER' },
+    destino_x: { type: 'INTEGER' },
+    destino_y: { type: 'INTEGER' },
+    trayectoria_saque: { type: 'ARRAY', items: PUNTO_TRAY_SCHEMA },
+    confianza: { type: 'INTEGER' },
+    motivo: { type: 'STRING' }
+  },
+  required: [
+    'detectado', 'segundo_golpeo', 'segundo_impacto', 'zona_origen', 'zona_destino',
+    'golpeo_x', 'golpeo_y', 'destino_x', 'destino_y', 'trayectoria_saque', 'confianza', 'motivo'
+  ]
+};
+
+export const SCHEMA_TIEMPO = {
+  type: 'OBJECT',
+  properties: {
+    detectado: { type: 'BOOLEAN' },
+    segundo_golpeo: { type: 'NUMBER' },
+    confianza: { type: 'INTEGER' },
+    motivo: { type: 'STRING' }
+  },
+  required: ['detectado', 'segundo_golpeo', 'confianza', 'motivo']
+};
+
+const aZona6 = (z) => {
+  const n = Number(z);
+  if (n >= 1 && n <= 6) return n;
+  if (n === 7) return 5;
+  if (n === 8) return 6;
+  if (n === 9) return 1;
+  return 0;
+};
+
+export function construirPromptTiempoGemini({
+  tipoAccion = 'ataque',
+  ladoEquipo = 'cerca',
+  duracion = 5.5,
+  tRefRel = 4.5,
+  equipoNombre = '',
+  tieneReloj = false
+} = {}) {
+  const esSaque = tipoAccion === 'saque';
+  const ladoTxt = ladoEquipo === 'lejos' ? 'campo LEJANO (mitad superior)' : 'campo CERCANO (mitad inferior)';
+  return [
+    'Eres un analista de voleibol. Tu ÚNICA tarea es encontrar el segundo exacto del contacto con el balón.',
+    tieneReloj ? 'En la esquina superior izquierda del vídeo aparece el cronómetro (ej. 2.40s). LEE ese cronómetro directamente.' : '',
+    `Clip de ${round2(duracion)}s. Nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''} está en el ${ladoTxt}.`,
+    `El estadístico registró este ${esSaque ? 'SAQUE' : 'ATAQUE'} en el segundo ${round2(tRefRel)}s (normalmente 1 a 2.5s DESPUÉS del golpeo real).`,
+    esSaque
+      ? 'Devuelve en segundo_golpeo el instante exacto en que la mano del sacador golpea el balón en el saque.'
+      : 'Devuelve en segundo_golpeo el instante exacto en que la mano de nuestro atacante remata/golpea el balón hacia el campo rival (NO la colocación previa).',
+    'Si no ves esa acción clara, devuelve detectado=false.'
+  ].filter(Boolean).join('\n');
+}
+
+export function parsearRespuestaTiempoGemini(data, { tInicio = 0, duracion = 5.5 } = {}) {
+  if (!data || !data.detectado) {
+    return { detectado: false, motor: 'gemini-api', tipoResultado: 'tiempo', confianza: 0, motivo: String(data?.motivo || 'No detectado').slice(0, 140) };
+  }
+  const seg = clamp(Number(data.segundo_golpeo) || 0, 0, duracion);
+  return {
+    detectado: true,
+    motor: 'gemini-api',
+    tipoResultado: 'tiempo',
+    tiempoGolpeo: round2(tInicio + seg),
+    confianza: Math.round(clamp(Number(data.confianza) || 80, 1, 99)),
+    motivo: String(data.motivo || '').trim().slice(0, 140)
+  };
+}
+
+export function construirPromptColocacionGemini({
+  ladoEquipo = 'cerca',
+  zonaOrigenConocida = 0,
+  duracion = 5.5,
+  tRefRel = 4.5,
+  equipoNombre = '',
+  tieneReloj = false
+} = {}) {
+  const ladoTxt = ladoEquipo === 'lejos' ? 'campo LEJANO (mitad superior)' : 'campo CERCANO (mitad inferior)';
+  const oriTxt = (zonaOrigenConocida >= 1 && zonaOrigenConocida <= 9) ? `El ataque sale de Z${zonaOrigenConocida}.` : '';
+  return [
+    'Eres un analista de voleibol. Mide la duración exacta en el aire de la COLOCACIÓN (pase del colocador al atacante) y traza su arco.',
+    tieneReloj ? 'LEE el cronómetro de la esquina superior izquierda del vídeo para dar segundo_colocacion y segundo_golpeo con décimas de segundo.' : '',
+    `Clip de ${round2(duracion)}s. Nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''} está en el ${ladoTxt}. ${oriTxt}`,
+    `El ataque se registró alrededor del segundo ${round2(tRefRel)}s (1 a 2.5s después del remate).`,
+    '- segundo_colocacion: instante exacto en que el balón SALE de las manos del colocador.',
+    '- segundo_golpeo: instante exacto en que el atacante GOLPEA el balón.',
+    '- trayectoria_colocacion: 5 a 8 puntos ({segundo, x, y} en 0..1000) siguiendo el balón en el aire desde el colocador hasta el atacante.',
+    '- motivo: frase corta en español (ej. "Colocación tensa a Z4" o "Bola alta a Z2").'
+  ].filter(Boolean).join('\n');
+}
+
+export function parsearRespuestaColocacionGemini(data, {
+  tInicio = 0,
+  duracion = 5.5,
+  umbralRapida = 0.85,
+  umbralAlta = 1.35
+} = {}) {
+  if (!data || !data.detectado) {
+    return { detectado: false, motor: 'gemini-api', tipoResultado: 'colocacion', confianza: 0, motivo: String(data?.motivo || 'No se vio la colocación').slice(0, 140) };
+  }
+  const segGolpe = clamp(Number(data.segundo_golpeo) || 0, 0, duracion);
+  const segCol = clamp(Number(data.segundo_colocacion) || 0, 0, segGolpe);
+  const tiempoVuelo = round2(Math.max(0, segGolpe - segCol));
+  const pts = [];
+  if (Array.isArray(data.trayectoria_colocacion)) {
+    for (const p of data.trayectoria_colocacion) {
+      const s = Number(p?.segundo);
+      const px = Number(p?.x);
+      const py = Number(p?.y);
+      if (![s, px, py].every(Number.isFinite) || px < 0 || px > 1000 || py < 0 || py > 1000) continue;
+      pts.push({ t: round2(tInicio + clamp(s, segCol, segGolpe)), u: clamp(px / 1000, 0, 1), v: clamp(py / 1000, 0, 1) });
+    }
+    pts.sort((a, b) => a.t - b.t);
+  }
+  const velocidadColocacion = clasificarVelocidadColocacion(tiempoVuelo, { umbralRapida, umbralAlta });
+  return {
+    detectado: tiempoVuelo > 0.05,
+    motor: 'gemini-api',
+    tipoResultado: 'colocacion',
+    confianza: Math.round(clamp(Number(data.confianza) || 80, 1, 99)),
+    tiempoColocacion: round2(tInicio + segCol),
+    tiempoGolpeo: round2(tInicio + segGolpe),
+    tiempoVuelo,
+    velocidadColocacion,
+    puntoColocador: pts.length ? { u: pts[0].u, v: pts[0].v } : null,
+    puntoGolpeo: pts.length ? { u: pts[pts.length - 1].u, v: pts[pts.length - 1].v } : null,
+    trayectoriaColocacion: pts,
+    trayectoria: [],
+    motivo: String(data.motivo || '').trim().slice(0, 140)
+  };
+}
+
+export function construirPromptSaqueGemini({
+  ladoEquipo = 'cerca',
+  duracion = 5.5,
+  tRefRel = 4.5,
+  equipoNombre = '',
+  HPistaAVideo = null,
+  tieneMapaVisual = false,
+  tieneReloj = false
+} = {}) {
+  const ladoTxt = ladoEquipo === 'lejos'
+    ? 'campo LEJANO (mitad superior) y saca hacia el campo CERCANO (mitad inferior)'
+    : 'campo CERCANO (mitad inferior) y saca hacia el campo LEJANO (mitad superior)';
+  let mapaTxt = '';
+  if (HPistaAVideo) {
+    const m6 = mallaPista6ZonasEnVideo(HPistaAVideo, ladoEquipo);
+    const rival = m6.etiquetas.filter((e) => e.mitad === 'rival').sort((a, b) => a.zona - b.zona);
+    mapaTxt = `Centros de las 6 zonas del campo RIVAL (0..1000): ${rival.map((e) => `Z${e.zona}: (${Math.round(e.u * 1000)}, ${Math.round(e.v * 1000)})`).join(' | ')}`;
+  }
+  return [
+    'Eres un analista de voleibol. Analiza este SAQUE y su RECEPCIÓN usando ÚNICAMENTE 6 ZONAS (1 a 6, SIN zonas 7, 8 ni 9, y SIN letras).',
+    tieneMapaVisual ? 'La PRIMERA imagen adjunta muestra el mapa calibrado de 6 ZONAS (Z1..Z6 en verde sobre el campo rival y en azul sobre el propio).' : '',
+    tieneReloj ? 'LEE el cronómetro superior izquierdo del vídeo para segundo_golpeo (saque) y segundo_impacto (recepción/bote).' : '',
+    `Clip de ${round2(duracion)}s. Nuestro equipo${equipoNombre ? ` (${equipoNombre})` : ''} está en el ${ladoTxt}.`,
+    `El saque se apuntó sobre el segundo ${round2(tRefRel)}s (normalmente 1 a 2.5s después del golpeo).`,
+    mapaTxt || 'Zonas (solo 1..6, sin zonas del medio): delanteras Z4 (izq), Z3 (centro), Z2 (der); zagueras Z5 (izq), Z6 (centro), Z1 (der).',
+    '- zona_origen: zona desde donde saca nuestro jugador (normalmente 1, 6 o 5; siempre entero 1..6).',
+    '- zona_destino: zona del campo RIVAL hacia donde va el saque / donde recepcionan (SIEMPRE entero 1..6, nunca 7, 8 ni 9).',
+    '- trayectoria_saque: 4 a 7 puntos ({segundo, x, y} en 0..1000) desde el golpeo de saque hasta la recepción.',
+    '- motivo: breve en español (ej. "Saque desde Z1 hacia Z6 recepcionado").'
+  ].filter(Boolean).join('\n');
+}
+
+export function parsearRespuestaSaqueGemini(data, {
+  tInicio = 0,
+  duracion = 5.5,
+  HVideoAPista = null,
+  HPistaAVideo = null,
+  ladoEquipo = 'cerca'
+} = {}) {
+  if (!data || !data.detectado) {
+    return { detectado: false, motor: 'gemini-api', tipoResultado: 'saque', confianza: 0, motivo: String(data?.motivo || 'No se detectó el saque').slice(0, 140) };
+  }
+  const segGolpe = clamp(Number(data.segundo_golpeo) || 0, 0, duracion);
+  const segImpacto = clamp(Number(data.segundo_impacto) || segGolpe, segGolpe, duracion);
+  const gx = Number(data.golpeo_x);
+  const gy = Number(data.golpeo_y);
+  const dx = Number(data.destino_x);
+  const dy = Number(data.destino_y);
+  const puntoGolpeo = ([gx, gy].every(Number.isFinite) && gx >= 0 && gx <= 1000 && gy >= 0 && gy <= 1000)
+    ? { u: clamp(gx / 1000, 0, 1), v: clamp(gy / 1000, 0, 1) } : null;
+  let puntoDestino = ([dx, dy].every(Number.isFinite) && dx >= 0 && dx <= 1000 && dy >= 0 && dy <= 1000)
+    ? { u: clamp(dx / 1000, 0, 1), v: clamp(dy / 1000, 0, 1) } : null;
+
+  let zonaOrigen = aZona6(data.zona_origen);
+  let zonaDestino = aZona6(data.zona_destino);
+
+  if (HVideoAPista && puntoGolpeo && !zonaOrigen) {
+    const pO = proyectarPunto(HVideoAPista, puntoGolpeo.u, puntoGolpeo.v);
+    if (pO) zonaOrigen = puntoPistaAZona6(pO.x, pO.y, ladoEquipo, { mitadForzada: 'propia' }).zona;
+  }
+  if (HVideoAPista && puntoDestino) {
+    const pD = proyectarPunto(HVideoAPista, puntoDestino.u, puntoDestino.v);
+    if (pD) {
+      const z6 = puntoPistaAZona6(pD.x, pD.y, ladoEquipo, { mitadForzada: 'rival' });
+      if (!zonaDestino) zonaDestino = z6.zona;
+      if (z6.margenFuera > 2.5 && zonaDestino && HPistaAVideo) {
+        const pZ = zona6APuntoPista(zonaDestino, { mitad: 'rival', ladoEquipo });
+        const pV = pZ ? proyectarPunto(HPistaAVideo, pZ.x, pZ.y) : null;
+        if (pV) puntoDestino = { u: clamp(pV.x, 0, 1), v: clamp(pV.y, 0, 1) };
+      }
+    }
+  }
+  if (!zonaDestino) {
+    return { detectado: false, motor: 'gemini-api', tipoResultado: 'saque', confianza: 0, motivo: 'Sin zona destino válida (1-6)' };
+  }
+
+  const pts = [];
+  if (Array.isArray(data.trayectoria_saque)) {
+    for (const p of data.trayectoria_saque) {
+      const s = Number(p?.segundo);
+      const px = Number(p?.x);
+      const py = Number(p?.y);
+      if (![s, px, py].every(Number.isFinite) || px < 0 || px > 1000 || py < 0 || py > 1000) continue;
+      pts.push({ t: round2(tInicio + clamp(s, segGolpe, segImpacto)), u: clamp(px / 1000, 0, 1), v: clamp(py / 1000, 0, 1) });
+    }
+    pts.sort((a, b) => a.t - b.t);
+  }
+  if (pts.length < 2 && puntoGolpeo && puntoDestino) {
+    pts.push({ t: round2(tInicio + segGolpe), u: puntoGolpeo.u, v: puntoGolpeo.v });
+    pts.push({ t: round2(tInicio + segImpacto), u: puntoDestino.u, v: puntoDestino.v });
+  }
+
+  return {
+    detectado: true,
+    motor: 'gemini-api',
+    tipoResultado: 'saque',
+    confianza: Math.round(clamp(Number(data.confianza) || 80, 1, 99)),
+    zonaOrigen,
+    zonaDestino,
+    subzonaDestino: '',
+    conoDestino: 0,
+    tiempoGolpeo: round2(tInicio + segGolpe),
+    tiempoImpacto: round2(tInicio + segImpacto),
+    puntoOrigen: puntoGolpeo,
+    puntoGolpeo,
+    puntoDestino,
+    trayectoria: pts,
+    motivo: String(data.motivo || '').trim().slice(0, 140)
+  };
 }

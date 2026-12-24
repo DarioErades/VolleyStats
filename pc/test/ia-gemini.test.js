@@ -14,6 +14,9 @@ import {
   filtrarModelosGemini,
   construirPromptAtaqueGemini,
   parsearRespuestaGemini,
+  parsearRespuestaColocacionGemini,
+  parsearRespuestaSaqueGemini,
+  parsearRespuestaTiempoGemini,
   fusionarTrayectoriaConBalon
 } from '../src/utils/ia-gemini.js';
 
@@ -161,4 +164,59 @@ test('parsearRespuestaGemini maneja detectado=false', () => {
   assert.equal(res.detectado, false);
   assert.equal(res.motor, 'gemini-api');
   assert.match(res.motivo, /Sin ataque/);
+});
+
+test('parsearRespuestaColocacionGemini calcula tiempo de vuelo y clasifica velocidad', () => {
+  const res = parsearRespuestaColocacionGemini({
+    detectado: true,
+    segundo_colocacion: 1.5,
+    segundo_golpeo: 3.0,
+    trayectoria_colocacion: [
+      { segundo: 1.5, x: 500, y: 400 },
+      { segundo: 2.2, x: 350, y: 180 },
+      { segundo: 3.0, x: 220, y: 260 }
+    ],
+    confianza: 88,
+    motivo: 'Bola alta a Z4'
+  }, { tInicio: 50, duracion: 5.5, umbralRapida: 0.85, umbralAlta: 1.35 });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.tiempoVuelo, 1.5);
+  assert.equal(res.velocidadColocacion, 'alta');
+  assert.equal(res.trayectoriaColocacion.length, 3);
+  assert.equal(res.tiempoGolpeo, 53);
+});
+
+test('parsearRespuestaSaqueGemini usa estrictamente 6 zonas sin zonas del medio ni subzonas', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const res = parsearRespuestaSaqueGemini({
+    detectado: true,
+    segundo_golpeo: 2.1,
+    segundo_impacto: 3.2,
+    zona_origen: 1,
+    zona_destino: 8,
+    golpeo_x: 780,
+    golpeo_y: 860,
+    destino_x: 500,
+    destino_y: 350,
+    trayectoria_saque: [
+      { segundo: 2.1, x: 780, y: 860 },
+      { segundo: 2.6, x: 640, y: 450 },
+      { segundo: 3.2, x: 500, y: 350 }
+    ],
+    confianza: 90,
+    motivo: 'Saque desde Z1 a Z6'
+  }, { tInicio: 20, duracion: 5.5, HVideoAPista: tf.HVideoAPista, HPistaAVideo: tf.HPistaAVideo, ladoEquipo: 'cerca' });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.zonaOrigen, 1);
+  assert.equal(res.zonaDestino, 6);
+  assert.equal(res.subzonaDestino, '');
+  assert.equal(res.trayectoria.length, 3);
+});
+
+test('parsearRespuestaTiempoGemini corrige el instante de contacto', () => {
+  const res = parsearRespuestaTiempoGemini({ detectado: true, segundo_golpeo: 2.45, confianza: 91, motivo: 'Golpeo claro' }, { tInicio: 100, duracion: 5.5 });
+  assert.equal(res.detectado, true);
+  assert.equal(res.tiempoGolpeo, 102.45);
 });
