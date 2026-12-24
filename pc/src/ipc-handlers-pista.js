@@ -25,6 +25,12 @@ import {
   guardarModeloPersonalizado,
   liberarSesionModelo
 } from './utils/ia-modelo-onnx.js';
+import {
+  leerConfigGemini,
+  guardarConfigGemini,
+  resumenConfigGemini,
+  probarApiKeyGemini
+} from './utils/ia-gemini.js';
 import { normalizarIaConfig, validarEsquinas } from './utils/ia-pista-geometria.js';
 import { randomUUID } from 'node:crypto';
 
@@ -857,6 +863,20 @@ ipcMain.handle('pista:video:cancel', () => {
 });
 
 const getIaModelosDir = () => path.join(app.getPath('userData'), 'ia-modelos');
+const getIaConfigDir = () => app.getPath('userData');
+
+ipcMain.handle('pista:ia:getGeminiConfig', () => resumenConfigGemini(leerConfigGemini(getIaConfigDir())));
+
+ipcMain.handle('pista:ia:setGeminiConfig', (_event, datos = {}) => {
+  return guardarConfigGemini(getIaConfigDir(), datos);
+});
+
+ipcMain.handle('pista:ia:probarGemini', async (_event, datos = {}) => {
+  const actual = leerConfigGemini(getIaConfigDir());
+  const apiKey = datos?.apiKey ? String(datos.apiKey).trim() : actual.apiKey;
+  const modelo = datos?.modelo || actual.modelo;
+  return probarApiKeyGemini({ apiKey, modelo });
+});
 
 ipcMain.handle('pista:ia:estadoModelo', () => obtenerEstadoModelo(getIaModelosDir()));
 
@@ -892,11 +912,18 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
     throw new Error('La detección IA está disponible por ahora solo en modo avanzado (1 equipo).');
   }
 
+  const motor = opciones.motor === 'local' ? 'local' : 'gemini';
   const iaConfig = normalizarIaConfig(opciones.iaConfig ?? partido.ia_config);
-  const val = iaConfig.calibraciones.length
-    ? validarEsquinas(iaConfig.calibraciones[0].esquinas)
-    : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };
-  if (!val.valido) throw new Error(val.error);
+  if (motor === 'local') {
+    const val = iaConfig.calibraciones.length
+      ? validarEsquinas(iaConfig.calibraciones[0].esquinas)
+      : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };
+    if (!val.valido) throw new Error(val.error);
+  }
+  const geminiConfig = motor === 'gemini' ? leerConfigGemini(getIaConfigDir()) : null;
+  if (motor === 'gemini' && !geminiConfig?.apiKey) {
+    throw new Error('Configura tu API Key de Gemini en el panel de Ataques IA.');
+  }
 
   const videoPath = await resolverVideoPath(partido, (prog) => {
     event.sender.send('pista:ia:descarga', prog);
@@ -927,6 +954,9 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
     videoPath,
     ataques,
     iaConfig,
+    motor,
+    geminiConfig,
+    equipoNombre: partido.equipo_nombre || '',
     modelosDir: getIaModelosDir(),
     ventanaAntes: Number(opciones.ventanaAntes) || 4.5,
     ventanaDespues: Number(opciones.ventanaDespues) || 1.0,

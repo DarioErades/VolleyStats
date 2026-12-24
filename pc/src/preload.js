@@ -123,6 +123,9 @@ contextBridge.exposeInMainWorld('apiPista', {
     ipcRenderer.on('pista:video:downloading', (_event, progress) => callback(progress));
   },
   // ia ataques
+  getGeminiConfigIA: () => ipcRenderer.invoke('pista:ia:getGeminiConfig'),
+  setGeminiConfigIA: (datos) => ipcRenderer.invoke('pista:ia:setGeminiConfig', datos),
+  probarGeminiIA: (datos) => ipcRenderer.invoke('pista:ia:probarGemini', datos),
   estadoModeloIA: () => ipcRenderer.invoke('pista:ia:estadoModelo'),
   descargarModeloIA: () => ipcRenderer.invoke('pista:ia:descargarModelo'),
   elegirModeloLocalIA: () => ipcRenderer.invoke('pista:ia:elegirModeloLocal'),
