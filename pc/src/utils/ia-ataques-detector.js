@@ -4,6 +4,7 @@ import {
   Y_RED,
   proyectarPunto,
   puntoPistaAZona,
+  puntoPistaAZona6,
   puntoPistaACono,
   zonaAPuntoPista,
   escalaBalonEnImagen,
@@ -1155,4 +1156,126 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
 
   const { score: _s, ...salida } = mejor;
   return { ...salida, motivo: '' };
+}
+
+export function detectarSaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 0 } = {}, {
+  HVideoAPista,
+  HPistaAVideo,
+  ladoSacador = 'cerca',
+  esRecepcion = false,
+  tReferencia = 0
+} = {}) {
+  if (!HVideoAPista || !HPistaAVideo) {
+    return { detectado: false, motor: 'vballnet-onnx', tipoResultado: 'saque', confianza: 0, motivo: 'Pista sin calibrar' };
+  }
+  const normalizadas = (Array.isArray(deteccionesBalon) ? deteccionesBalon : []).map((d, i) => ({
+    ...d,
+    frame: d.frame ?? i,
+    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
+  }));
+  const filtradas = filtrarOutliersBalon(normalizadas);
+  if (filtradas.length < 4) {
+    return {
+      detectado: false,
+      motor: 'vballnet-onnx',
+      tipoResultado: 'saque',
+      confianza: 0,
+      motivo: 'VballNet no detectó el balón con claridad en este saque'
+    };
+  }
+  const trazas = construirTrayectoriasBalon(filtradas, { fps });
+  let mejor = null;
+
+  for (const puntos of trazas) {
+    const contactos = detectarContactosBalon(puntos);
+    const cortes = [0, ...contactos, puntos.length - 1];
+    const cands = [];
+    for (let k = 0; k < cortes.length - 1; k++) {
+      cands.push(puntos.slice(cortes[k], cortes[k + 1] + 1));
+      if (k + 2 < cortes.length) cands.push(puntos.slice(cortes[k], cortes[k + 2] + 1));
+    }
+
+    for (const seg of cands) {
+      const reales = seg.filter((p) => !p.interpolado);
+      if (reales.length < 4) continue;
+      const pIni = seg[0];
+      const pFin = seg[seg.length - 1];
+      const dur = pFin.t - pIni.t;
+      if (dur < 0.22 || dur > 3.2) continue;
+
+      const oriObj = proyectarOrigenAlto(HPistaAVideo, HVideoAPista, pIni.u, pIni.v, 2.2);
+      const finCorr = corregirParalajeAltura(HPistaAVideo, HVideoAPista, pFin.u, pFin.v, 0.9);
+      const finPista = proyectarPunto(HVideoAPista, finCorr.u, finCorr.v) || proyectarPunto(HVideoAPista, pFin.u, pFin.v);
+      const oriPista = oriObj.pista;
+      if (!oriPista || !finPista) continue;
+      if (finPista.x < -3.5 || finPista.x > ANCHO_PISTA + 3.5) continue;
+
+      if (ladoSacador === 'cerca') {
+        if (finPista.y > Y_RED + 1.5 || finPista.y < -3.5) continue;
+      } else {
+        if (finPista.y < Y_RED - 1.5 || finPista.y > LARGO_PISTA + 3.5) continue;
+      }
+
+      const avanza = ladoSacador === 'cerca' ? (oriPista.y - finPista.y) : (finPista.y - oriPista.y);
+      const avanzaImg = ladoSacador === 'lejos' ? (pFin.v - pIni.v) : (pIni.v - pFin.v);
+      if (avanza < 3.0 && avanzaImg < 0.08) continue;
+
+      const ts = seg.map((p) => p.t);
+      const suaveU = r2Lineal(ts, seg.map((p) => p.u));
+      const { r2: suaveV, c2 } = ajusteCuadratico(ts, seg.map((p) => p.v));
+      if (c2 < -0.4) continue;
+      const suavidad = 0.45 * suaveU + 0.55 * suaveV;
+      if (suavidad < 0.5) continue;
+
+      let factorT = 0.9;
+      if (Number.isFinite(tReferencia) && tReferencia > 0) {
+        const tEsp = esRecepcion ? (tReferencia - 1.2) : (tReferencia - 1.4);
+        const tComp = esRecepcion ? pFin.t : pIni.t;
+        const dt = tComp - tEsp;
+        factorT = 0.5 + 0.5 * Math.exp(-(dt * dt) / (2 * 2.5 * 2.5));
+      }
+
+      const scoreLong = clamp(reales.length / 14, 0.35, 1);
+      const scoreAv = clamp(Math.max(avanza, 4) / 14, 0.3, 1);
+      const scoreDet = clamp(reales.reduce((a, p) => a + (Number(p.score) || 0), 0) / reales.length, 0.3, 1);
+      const bruto = (suavidad * 0.35 + scoreAv * 0.25 + scoreLong * 0.22 + scoreDet * 0.18) * factorT;
+
+      if (!mejor || bruto > mejor.score) {
+        const zO = puntoPistaAZona6(oriPista.x, oriPista.y, ladoSacador, { mitadForzada: 'propia' });
+        const zD = puntoPistaAZona6(finPista.x, finPista.y, ladoSacador, { mitadForzada: 'rival' });
+        mejor = {
+          detectado: true,
+          motor: 'vballnet-onnx',
+          tipoResultado: 'saque',
+          score: bruto,
+          confianza: Math.round(clamp(bruto * 102, 0, 99)),
+          zonaOrigen: zO.zona,
+          zonaDestino: zD.zona,
+          subzonaDestino: '',
+          conoDestino: 0,
+          tiempoGolpeo: Math.round(pIni.t * 100) / 100,
+          tiempoImpacto: Math.round(pFin.t * 100) / 100,
+          puntoOrigen: { u: oriObj.uCorr, v: oriObj.vCorr },
+          puntoGolpeo: { u: pIni.u, v: pIni.v },
+          puntoDestino: { u: finCorr.u, v: finCorr.v },
+          trayectoria: seg.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v })),
+          motivo: esRecepcion ? `Saque rival Z${zO.zona} → Z${zD.zona}` : `Saque Z${zO.zona} → Z${zD.zona}`
+        };
+      }
+    }
+  }
+
+  if (!mejor || mejor.confianza < 25) {
+    return {
+      detectado: false,
+      motor: 'vballnet-onnx',
+      tipoResultado: 'saque',
+      confianza: mejor?.confianza || 0,
+      motivo: esRecepcion
+        ? 'No se detectó el vuelo del saque rival hacia nuestro campo'
+        : 'No se detectó el vuelo del saque hacia campo rival'
+    };
+  }
+  const { score: _s, ...salida } = mejor;
+  return salida;
 }

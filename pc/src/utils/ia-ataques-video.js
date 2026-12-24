@@ -10,11 +10,9 @@ import {
   esquinasEnTiempo,
   mallaPistaEnVideo,
   mallaPista6ZonasEnVideo,
-  puntoPistaAZona6,
-  proyectarPunto,
   clasificarVelocidadColocacion
 } from './ia-pista-geometria.js';
-import { detectarAtaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
+import { detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
 import {
   obtenerEstadoModelo,
   descargarModeloDefecto,
@@ -659,36 +657,41 @@ export async function analizarFuncionVideo({
             rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.40, signal
           });
           if (canceladoGlobal || signal.aborted) break;
-          const base = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
-            HVideoAPista: tf.HVideoAPista,
-            HPistaAVideo: tf.HPistaAVideo,
-            ladoEquipo: modo === 'saques' ? ladoSacador : ladoEquipo,
-            zonaOrigenConocida: Number(a.zona_origen) || 0,
-            resultadoAccion: a.resultado || '+',
-            direccionModo: 'zonas',
-            tReferencia: tRef
-          });
-          let det = base;
-          if (modo === 'colocacion' && base.detectado) {
-            const tv = (base.tiempoGolpeo > 0 && base.tiempoColocacion > 0)
-              ? Math.round(Math.max(0, base.tiempoGolpeo - base.tiempoColocacion) * 100) / 100
-              : 0;
-            det = {
-              ...base,
-              tipoResultado: 'colocacion',
-              detectado: tv > 0.05,
-              tiempoVuelo: tv,
-              velocidadColocacion: clasificarVelocidadColocacion(tv, { umbralRapida, umbralAlta }),
-              motivo: tv > 0.05 ? `Vuelo ${tv}s` : 'No se detectó la colocación previa'
-            };
-          } else if (modo === 'saques' && base.detectado) {
-            const pO = base.puntoOrigen ? proyectarPunto(tf.HVideoAPista, base.puntoOrigen.u, base.puntoOrigen.v) : null;
-            const pD = base.puntoDestino ? proyectarPunto(tf.HVideoAPista, base.puntoDestino.u, base.puntoDestino.v) : null;
-            const zO = pO ? puntoPistaAZona6(pO.x, pO.y, ladoSacador, { mitadForzada: 'propia' }).zona : 0;
-            const zD = pD ? puntoPistaAZona6(pD.x, pD.y, ladoSacador, { mitadForzada: 'rival' }).zona : 0;
-            det = { ...base, tipoResultado: 'saque', zonaOrigen: zO, zonaDestino: zD, subzonaDestino: '', conoDestino: 0 };
-          } else if (modo === 'tiempos') {
-            det = { ...base, tipoResultado: 'tiempo' };
+          let det;
+          if (modo === 'saques') {
+            det = detectarSaqueDesdeBalon(dets, { fps, tInicio }, {
+              HVideoAPista: tf.HVideoAPista,
+              HPistaAVideo: tf.HPistaAVideo,
+              ladoSacador,
+              esRecepcion,
+              tReferencia: tRef
+            });
+          } else {
+            const base = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
+              HVideoAPista: tf.HVideoAPista,
+              HPistaAVideo: tf.HPistaAVideo,
+              ladoEquipo,
+              zonaOrigenConocida: Number(a.zona_origen) || 0,
+              resultadoAccion: a.resultado || '+',
+              direccionModo: 'zonas',
+              tReferencia: tRef
+            });
+            det = base;
+            if (modo === 'colocacion' && base.detectado) {
+              const tv = (base.tiempoGolpeo > 0 && base.tiempoColocacion > 0)
+                ? Math.round(Math.max(0, base.tiempoGolpeo - base.tiempoColocacion) * 100) / 100
+                : 0;
+              det = {
+                ...base,
+                tipoResultado: 'colocacion',
+                detectado: tv > 0.05,
+                tiempoVuelo: tv,
+                velocidadColocacion: clasificarVelocidadColocacion(tv, { umbralRapida, umbralAlta }),
+                motivo: tv > 0.05 ? `Vuelo ${tv}s` : 'No se detectó la colocación previa'
+              };
+            } else if (modo === 'tiempos') {
+              det = { ...base, tipoResultado: 'tiempo' };
+            }
           }
           salida = {
             accionId: a.id,

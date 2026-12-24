@@ -6,7 +6,7 @@ import {
   proyectarPunto,
   zonaAPuntoPista
 } from '../src/utils/ia-pista-geometria.js';
-import { detectarAtaqueEnVentana, detectarAtaqueDesdeBalon } from '../src/utils/ia-ataques-detector.js';
+import { detectarAtaqueEnVentana, detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon } from '../src/utils/ia-ataques-detector.js';
 
 function pintarCirculo(buf, ancho, alto, cx, cy, radio, r, g, b) {
   const x0 = Math.max(0, Math.floor(cx - radio - 1));
@@ -322,4 +322,41 @@ test('VballNet solver: permite ataque bloqueado (resultado "/") aunque no cruce 
 
   assert.equal(res.detectado, true);
   assert.equal(res.motor, 'vballnet-onnx');
+});
+
+test('detectarSaqueDesdeBalon: detecta saque rival (recepción) de lejos a cerca en 6 zonas', () => {
+  const fps = 30;
+  const tInicio = 28.0;
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const ori = { x: 1.5, y: 0.5 };
+  const dst = { x: 4.5, y: 15.5 };
+  const oriV = proyectarPunto(tf.HPistaAVideo, ori.x, ori.y);
+  const dstV = proyectarPunto(tf.HPistaAVideo, dst.x, dst.y);
+  const dets = [];
+
+  for (let f = 0; f <= 36; f++) {
+    const k = f / 36;
+    dets.push({
+      frame: f,
+      t: tInicio + f / fps,
+      visible: true,
+      u: oriV.x + (dstV.x - oriV.x) * k,
+      v: (oriV.y - 0.1) + (dstV.y - (oriV.y - 0.1)) * k - 0.12 * Math.sin(Math.PI * k),
+      score: 0.9,
+      radioNorm: 0.01 + 0.008 * k
+    });
+  }
+
+  const res = detectarSaqueDesdeBalon(dets, { fps, tInicio }, {
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoSacador: 'lejos',
+    esRecepcion: true,
+    tReferencia: 31.0
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.zonaOrigen, 1);
+  assert.equal(res.zonaDestino, 6);
+  assert.equal(res.subzonaDestino, '');
 });
