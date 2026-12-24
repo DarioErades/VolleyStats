@@ -29,6 +29,7 @@ import {
   leerConfigGemini,
   guardarConfigGemini,
   resumenConfigGemini,
+  listarModelosGemini,
   probarApiKeyGemini
 } from './utils/ia-gemini.js';
 import { normalizarIaConfig, validarEsquinas } from './utils/ia-pista-geometria.js';
@@ -865,16 +866,43 @@ ipcMain.handle('pista:video:cancel', () => {
 const getIaModelosDir = () => path.join(app.getPath('userData'), 'ia-modelos');
 const getIaConfigDir = () => app.getPath('userData');
 
-ipcMain.handle('pista:ia:getGeminiConfig', () => resumenConfigGemini(leerConfigGemini(getIaConfigDir())));
+ipcMain.handle('pista:ia:getGeminiConfig', async () => {
+  const cfg = leerConfigGemini(getIaConfigDir());
+  let modelos = null;
+  if (cfg.apiKey) {
+    try { modelos = await listarModelosGemini({ apiKey: cfg.apiKey }); } catch { /* noop */ }
+  }
+  const resumen = resumenConfigGemini(cfg, modelos);
+  if (cfg.apiKey && resumen.modelo !== cfg.modelo) {
+    guardarConfigGemini(getIaConfigDir(), { modelo: resumen.modelo });
+  }
+  return resumen;
+});
 
-ipcMain.handle('pista:ia:setGeminiConfig', (_event, datos = {}) => {
-  return guardarConfigGemini(getIaConfigDir(), datos);
+ipcMain.handle('pista:ia:setGeminiConfig', async (_event, datos = {}) => {
+  guardarConfigGemini(getIaConfigDir(), datos);
+  const cfg = leerConfigGemini(getIaConfigDir());
+  let modelos = null;
+  if (cfg.apiKey) {
+    try { modelos = await listarModelosGemini({ apiKey: cfg.apiKey, forzar: Boolean(datos?.apiKey) }); } catch { /* noop */ }
+  }
+  const resumen = resumenConfigGemini(cfg, modelos);
+  if (cfg.apiKey && resumen.modelo !== cfg.modelo) {
+    guardarConfigGemini(getIaConfigDir(), { modelo: resumen.modelo });
+  }
+  return resumen;
 });
 
 ipcMain.handle('pista:ia:probarGemini', async (_event, datos = {}) => {
   const actual = leerConfigGemini(getIaConfigDir());
   const apiKey = datos?.apiKey ? String(datos.apiKey).trim() : actual.apiKey;
-  const modelo = datos?.modelo || actual.modelo;
+  let modelo = datos?.modelo || actual.modelo;
+  try {
+    const modelos = await listarModelosGemini({ apiKey, forzar: true });
+    if (modelos.length && !modelos.some((m) => m.id === modelo)) {
+      modelo = modelos[0].id;
+    }
+  } catch { /* noop */ }
   return probarApiKeyGemini({ apiKey, modelo });
 });
 

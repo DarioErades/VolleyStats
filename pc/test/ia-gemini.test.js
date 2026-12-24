@@ -11,6 +11,7 @@ import {
   guardarConfigGemini,
   leerConfigGemini,
   resumenConfigGemini,
+  filtrarModelosGemini,
   construirPromptAtaqueGemini,
   parsearRespuestaGemini
 } from '../src/utils/ia-gemini.js';
@@ -18,18 +19,29 @@ import {
 test('guarda, lee y enmascara la config de Gemini', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-gem-'));
   try {
-    const res = guardarConfigGemini(dir, { apiKey: 'AIzaSy1234567890ABCD', modelo: 'gemini-2.5-pro' });
+    const res = guardarConfigGemini(dir, { apiKey: 'AIzaSy1234567890ABCD', modelo: 'gemini-3.8-flash' });
     assert.equal(res.tieneApiKey, true);
     assert.equal(res.apiKeyMask, 'AIza…ABCD');
-    assert.equal(res.modelo, 'gemini-2.5-pro');
+    assert.equal(res.modelo, 'gemini-3.8-flash');
 
     const leida = leerConfigGemini(dir);
     assert.equal(leida.apiKey, 'AIzaSy1234567890ABCD');
-    assert.equal(leida.modelo, 'gemini-2.5-pro');
+    assert.equal(leida.modelo, 'gemini-3.8-flash');
     assert.equal(resumenConfigGemini({ apiKey: '' }).tieneApiKey, false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('filtrarModelosGemini prioriza modelos Gemini recientes con generateContent', () => {
+  const lista = filtrarModelosGemini([
+    { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] },
+    { name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.8-flash', displayName: 'Gemini 3.8 Flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3.0-pro', displayName: 'Gemini 3.0 Pro', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-2.5-flash-tts', displayName: 'TTS', supportedGenerationMethods: ['generateContent'] }
+  ]);
+  assert.deepEqual(lista.map((m) => m.id), ['gemini-3.8-flash', 'gemini-3.0-pro', 'gemini-2.5-flash']);
 });
 
 test('construirPromptAtaqueGemini incluye mapa de zonas rival si hay calibración', () => {

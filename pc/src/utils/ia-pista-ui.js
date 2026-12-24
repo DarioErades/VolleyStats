@@ -986,11 +986,11 @@ export function crearControladorIA({
 
     const gemListo = Boolean(estadoGemini?.tieneApiKey);
     const modelosGem = estadoGemini?.modelosDisponibles || [
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (recomendado)' },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (máxima precisión)' },
-      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (rápido)' }
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (recomendado)' },
+      { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
     ];
-    const modeloGemActual = estadoGemini?.modelo || 'gemini-2.5-flash';
+    const modeloGemActual = estadoGemini?.modelo || modelosGem[0]?.id || 'gemini-3.8-flash';
     const puedeAnalizar = !analizarEnCurso && !sinVideoLocal && (motor === 'gemini' ? gemListo : Boolean(cfg.esquinas));
 
     const bloqueMotor = motor === 'gemini' ? `
@@ -1346,6 +1346,7 @@ export function crearControladorIA({
       renderPanel();
       try {
         const res = await window.apiPista.probarGeminiIA({ apiKey: key || undefined, modelo: sel?.value });
+        if (window.apiPista.getGeminiConfigIA) estadoGemini = await window.apiPista.getGeminiConfigIA();
         showToast(`Gemini conectado (${res.modelo})`, 'success');
       } catch (err) {
         showToast(`Error probando Gemini: ${err.message || err}`, 'error');

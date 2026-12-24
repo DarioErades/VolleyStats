@@ -8,16 +8,24 @@ import {
 } from './ia-pista-geometria.js';
 
 export const GEMINI_MODELOS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (recomendado)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (máxima precisión)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (rápido)' }
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (recomendado)' },
+  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
 ];
 
-export const GEMINI_MODELO_DEFECTO = 'gemini-2.5-flash';
+export const GEMINI_MODELO_DEFECTO = 'gemini-3.8-flash';
 
 const CONFIG_GEMINI_FILE = 'ia-gemini.json';
+const MODELOS_EXCLUIDOS = /(embedding|imagen|veo|tts|audio|robotics|computer-use|aqa|bisoci|learnlm)/i;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const round2 = (n) => Math.round(n * 100) / 100;
+
+let cacheModelos = { apiKey: '', ts: 0, lista: null };
+
+export function normalizarIdModelo(id) {
+  const limpio = String(id || '').trim().replace(/^models\//i, '');
+  return /^[a-zA-Z0-9._-]{3,80}$/.test(limpio) ? limpio : '';
+}
 
 const RESULTADO_DESC = {
   '#': 'punto directo (el balón cae al suelo en campo rival o toca bloqueo fuera)',
@@ -65,8 +73,8 @@ export function leerConfigGemini(configDir) {
     const raw = fs.readFileSync(path.join(configDir, CONFIG_GEMINI_FILE), 'utf8');
     const obj = JSON.parse(raw);
     const apiKey = typeof obj?.apiKey === 'string' ? obj.apiKey.trim() : '';
-    const modeloValido = GEMINI_MODELOS.some((m) => m.id === obj?.modelo) ? obj.modelo : GEMINI_MODELO_DEFECTO;
-    return { apiKey, modelo: modeloValido };
+    const modelo = normalizarIdModelo(obj?.modelo) || GEMINI_MODELO_DEFECTO;
+    return { apiKey, modelo };
   } catch {
     return defecto;
   }
@@ -75,7 +83,7 @@ export function leerConfigGemini(configDir) {
 export function guardarConfigGemini(configDir, { apiKey, modelo } = {}) {
   const actual = leerConfigGemini(configDir);
   const nuevaKey = apiKey !== undefined ? String(apiKey || '').trim() : actual.apiKey;
-  const nuevoModelo = GEMINI_MODELOS.some((m) => m.id === modelo) ? modelo : actual.modelo;
+  const nuevoModelo = normalizarIdModelo(modelo) || actual.modelo || GEMINI_MODELO_DEFECTO;
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(
     path.join(configDir, CONFIG_GEMINI_FILE),
@@ -85,15 +93,72 @@ export function guardarConfigGemini(configDir, { apiKey, modelo } = {}) {
   return resumenConfigGemini({ apiKey: nuevaKey, modelo: nuevoModelo });
 }
 
-export function resumenConfigGemini(cfg) {
+export function resumenConfigGemini(cfg, modelosDisponibles = null) {
   const key = String(cfg?.apiKey || '').trim();
   const mask = key.length >= 8 ? `${key.slice(0, 4)}…${key.slice(-4)}` : (key ? '••••' : '');
+  const lista = Array.isArray(modelosDisponibles) && modelosDisponibles.length ? modelosDisponibles : GEMINI_MODELOS;
+  const actual = normalizarIdModelo(cfg?.modelo) || lista[0]?.id || GEMINI_MODELO_DEFECTO;
+  const modelo = lista.some((m) => m.id === actual) ? actual : (lista[0]?.id || actual);
   return {
     tieneApiKey: Boolean(key),
     apiKeyMask: mask,
-    modelo: GEMINI_MODELOS.some((m) => m.id === cfg?.modelo) ? cfg.modelo : GEMINI_MODELO_DEFECTO,
-    modelosDisponibles: GEMINI_MODELOS
+    modelo,
+    modelosDisponibles: lista
   };
+}
+
+function prioridadModelo(id) {
+  const s = id.toLowerCase();
+  let p = 0;
+  const ver = s.match(/gemini-(\d+)(?:\.(\d+))?/);
+  if (ver) p += (Number(ver[1]) * 100) + (Number(ver[2] || 0) * 10);
+  if (s.includes('flash') && !s.includes('lite')) p += 25;
+  else if (s.includes('pro')) p += 18;
+  else if (s.includes('lite')) p += 8;
+  if (s.includes('latest')) p -= 5;
+  if (s.includes('exp') || s.includes('thinking')) p -= 12;
+  return p;
+}
+
+export function filtrarModelosGemini(listaApi) {
+  const items = Array.isArray(listaApi) ? listaApi : [];
+  const salida = [];
+  const vistos = new Set();
+  for (const m of items) {
+    const metodos = Array.isArray(m?.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+    if (!metodos.includes('generateContent')) continue;
+    const id = normalizarIdModelo(m?.name);
+    if (!id || !id.toLowerCase().startsWith('gemini-')) continue;
+    if (MODELOS_EXCLUIDOS.test(id)) continue;
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    const nombre = String(m?.displayName || '').trim();
+    salida.push({
+      id,
+      label: nombre && nombre.toLowerCase() !== id.toLowerCase() ? `${nombre} (${id})` : id
+    });
+  }
+  salida.sort((a, b) => prioridadModelo(b.id) - prioridadModelo(a.id) || a.id.localeCompare(b.id));
+  return salida;
+}
+
+export async function listarModelosGemini({ apiKey, forzar = false } = {}) {
+  const key = String(apiKey || '').trim();
+  if (!key) return GEMINI_MODELOS;
+  if (!forzar && cacheModelos.apiKey === key && cacheModelos.lista?.length && (Date.now() - cacheModelos.ts) < 600000) {
+    return cacheModelos.lista;
+  }
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+    headers: { 'x-goog-api-key': key }
+  });
+  if (!res.ok) return GEMINI_MODELOS;
+  const json = await res.json();
+  const filtrados = filtrarModelosGemini(json?.models);
+  if (filtrados.length) {
+    cacheModelos = { apiKey: key, ts: Date.now(), lista: filtrados };
+    return filtrados;
+  }
+  return GEMINI_MODELOS;
 }
 
 export function mapaZonasRivalParaPrompt(HPistaAVideo, ladoEquipo) {
