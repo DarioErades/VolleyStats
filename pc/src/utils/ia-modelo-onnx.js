@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
 export const MODELO_DEFECTO = {
   id: 'vballnet-v4c',
@@ -293,7 +294,8 @@ export async function cargarSesionModelo(rutaModelo) {
   }
   await liberarSesionModelo();
 
-  const mod = await import('onnxruntime-node');
+  const req = createRequire(import.meta.url);
+  const mod = req('onnxruntime-node');
   const ort = mod.default?.InferenceSession ? mod.default : mod;
   const session = await ort.InferenceSession.create(rutaModelo, {
     executionProviders: ['cpu'],
