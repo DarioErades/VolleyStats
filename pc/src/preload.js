@@ -123,6 +123,9 @@ contextBridge.exposeInMainWorld('apiPista', {
     ipcRenderer.on('pista:video:downloading', (_event, progress) => callback(progress));
   },
   // ia ataques
+  estadoModeloIA: () => ipcRenderer.invoke('pista:ia:estadoModelo'),
+  descargarModeloIA: () => ipcRenderer.invoke('pista:ia:descargarModelo'),
+  elegirModeloLocalIA: () => ipcRenderer.invoke('pista:ia:elegirModeloLocal'),
   analizarAtaquesIA: (opciones) => ipcRenderer.invoke('pista:ia:analizarAtaques', opciones),
   cancelarAnalisisIA: () => ipcRenderer.invoke('pista:ia:cancelar'),
   onIaProgreso: (cb) => {
@@ -132,6 +135,10 @@ contextBridge.exposeInMainWorld('apiPista', {
   onIaDescarga: (cb) => {
     ipcRenderer.removeAllListeners('pista:ia:descarga');
     ipcRenderer.on('pista:ia:descarga', (_event, p) => cb(p));
+  },
+  onIaModeloProgreso: (cb) => {
+    ipcRenderer.removeAllListeners('pista:ia:modeloProgreso');
+    ipcRenderer.on('pista:ia:modeloProgreso', (_event, p) => cb(p));
   },
   // db
   backupDatabasePista: () => ipcRenderer.invoke('pista:db:backup'),

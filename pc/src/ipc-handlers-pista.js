@@ -19,6 +19,12 @@ import {
 } from './utils/partido-transfer.js';
 import { decodificarDVW, esContenidoDVW, parsearDVW } from './utils/dvw-import.js';
 import { analizarAtaquesVideo, cancelarAnalisisIA } from './utils/ia-ataques-video.js';
+import {
+  obtenerEstadoModelo,
+  descargarModeloDefecto,
+  guardarModeloPersonalizado,
+  liberarSesionModelo
+} from './utils/ia-modelo-onnx.js';
 import { normalizarIaConfig, validarEsquinas } from './utils/ia-pista-geometria.js';
 import { randomUUID } from 'node:crypto';
 
@@ -850,6 +856,30 @@ ipcMain.handle('pista:video:cancel', () => {
   return false;
 });
 
+const getIaModelosDir = () => path.join(app.getPath('userData'), 'ia-modelos');
+
+ipcMain.handle('pista:ia:estadoModelo', () => obtenerEstadoModelo(getIaModelosDir()));
+
+ipcMain.handle('pista:ia:descargarModelo', async (event) => {
+  await descargarModeloDefecto(getIaModelosDir(), {
+    onProgreso: (p) => event.sender.send('pista:ia:modeloProgreso', p)
+  });
+  await liberarSesionModelo();
+  return obtenerEstadoModelo(getIaModelosDir());
+});
+
+ipcMain.handle('pista:ia:elegirModeloLocal', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: 'Seleccionar modelo ONNX de voleibol',
+    filters: [{ name: 'Modelo ONNX', extensions: ['onnx'] }],
+    properties: ['openFile']
+  });
+  if (canceled || !filePaths?.length) return null;
+  const estado = guardarModeloPersonalizado(getIaModelosDir(), filePaths[0]);
+  await liberarSesionModelo();
+  return estado;
+});
+
 ipcMain.handle('pista:ia:cancelar', () => cancelarAnalisisIA());
 
 ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
@@ -897,10 +927,12 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
     videoPath,
     ataques,
     iaConfig,
-    ventanaAntes: Number(opciones.ventanaAntes) || 4.0,
-    ventanaDespues: Number(opciones.ventanaDespues) || 0.8,
+    modelosDir: getIaModelosDir(),
+    ventanaAntes: Number(opciones.ventanaAntes) || 4.5,
+    ventanaDespues: Number(opciones.ventanaDespues) || 1.0,
     direccionModo: opciones.direccionModo === 'conos' ? 'conos' : 'zonas',
-    onProgreso: (p) => event.sender.send('pista:ia:progreso', p)
+    onProgreso: (p) => event.sender.send('pista:ia:progreso', p),
+    onProgresoModelo: (p) => event.sender.send('pista:ia:modeloProgreso', p)
   });
 
   const detectados = res.resultados.filter((r) => r.detectado).length;
