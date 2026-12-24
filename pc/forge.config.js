@@ -3,13 +3,14 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 
 // copiamos recursivamente un directorio
-function copiarDirectorio(src, dest) {
+function copiarDirectorio(src, dest, filtro) {
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     const srcPath = path.join(src, entry.name);
+    if (filtro && !filtro(srcPath, entry)) continue;
     const destPath = path.join(dest, entry.name);
     if (entry.isDirectory()) {
-      copiarDirectorio(srcPath, destPath);
+      copiarDirectorio(srcPath, destPath, filtro);
     } else {
       fs.copyFileSync(srcPath, destPath);
     }
@@ -29,7 +30,7 @@ module.exports = {
     afterCopy: [
       // copiamos sql.js al node_modules del paquete
       (buildPath, electronVersion, platform, arch, callback) => {
-        const modulosACopiar = ['sql.js', 'ffmpeg-static'];
+        const modulosACopiar = ['sql.js', 'ffmpeg-static', 'onnxruntime-common'];
         const nodeModulesSrc = path.resolve(__dirname, 'node_modules');
         const nodeModulesDest = path.join(buildPath, 'node_modules');
 
@@ -39,6 +40,20 @@ module.exports = {
           if (fs.existsSync(src)) {
             copiarDirectorio(src, dest);
           }
+        }
+
+        const ortSrc = path.join(nodeModulesSrc, 'onnxruntime-node');
+        const ortDest = path.join(nodeModulesDest, 'onnxruntime-node');
+        if (fs.existsSync(ortSrc)) {
+          const binRoot = path.join(ortSrc, 'bin');
+          copiarDirectorio(ortSrc, ortDest, (p) => {
+            const rel = path.relative(binRoot, p);
+            if (!rel || rel.startsWith('..')) return true;
+            const partes = rel.split(path.sep);
+            if (partes.length >= 2 && partes[1] !== platform) return false;
+            if (partes.length >= 3 && partes[2] !== arch) return false;
+            return true;
+          });
         }
         callback();
       }
