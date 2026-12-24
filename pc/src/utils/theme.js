@@ -57,11 +57,11 @@ const DEFAULT_PREFS = {
     iaOffsetSaque: -1.5,
     iaOffsetAtaque: -1.0,
     iaOffsetFinalizador: -1.5,
-    iaVentanaAntes: 2.5,
-    iaVentanaDespues: 2.0,
+    iaVentanaAntes: 4.0,
+    iaVentanaDespues: 0.8,
     iaUmbralAuto: 75,
     iaAutoAnalizarAlGuardar: false,
-    iaAjustarTiempoAtaque: false,
+    iaAjustarTiempoAtaque: true,
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

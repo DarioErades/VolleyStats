@@ -103,6 +103,7 @@ export function crearControladorIA({
   let tiemposListaTipo = 'finalizadoras';
   let onKeyEsc = null;
   let soloSinDireccion = true;
+  let slowMoCleanup = null;
 
   const getIaConfig = () => normalizarIaConfig(getState()?.partido?.ia_config);
   const getModoDireccion = () => (getOpcionesCodigos?.().direccionAtaque === 'conos' ? 'conos' : 'zonas');
@@ -569,20 +570,59 @@ export function crearControladorIA({
     renderPanel();
   }
 
+  function detenerClipSlowMo() {
+    if (slowMoCleanup) {
+      slowMoCleanup();
+      slowMoCleanup = null;
+    }
+  }
+
+  function reproducirClipSlowMo(accionId) {
+    const item = cola.get(accionId);
+    const video = document.getElementById('local-video');
+    if (!item || !video || !(item.tiempoGolpeo > 0)) return;
+    detenerClipSlowMo();
+    if (seleccionadoId !== accionId) {
+      calibrando = false;
+      seleccionadoId = accionId;
+      onResaltarAccion?.(accionId);
+      actualizarOverlay();
+      renderPanel();
+    }
+    const tIni = Math.max(0, item.tiempoGolpeo - 0.45);
+    const tFin = Math.max(tIni + 0.5, (item.tiempoImpacto || item.tiempoGolpeo + 0.6) + 0.45);
+    const velPrevia = video.playbackRate || 1;
+    const alTiempo = () => {
+      if (video.currentTime >= tFin) {
+        detenerClipSlowMo();
+        video.pause();
+      }
+    };
+    slowMoCleanup = () => {
+      video.removeEventListener('timeupdate', alTiempo);
+      video.playbackRate = velPrevia;
+    };
+    video.addEventListener('timeupdate', alTiempo);
+    video.currentTime = tIni;
+    video.playbackRate = 0.5;
+    video.play().catch(() => {});
+  }
+
   async function aplicarItem(accionId, { silencioso = false } = {}) {
     const item = cola.get(accionId);
     if (!item || !item.detectado) return false;
-    const ok = await onAplicarDireccion(item, {
-      ajustarTiempo: Boolean(getPrefs().iaAjustarTiempoAtaque && item.tiempoGolpeo > 0)
-    });
+    const ajustarTiempo = Boolean(getPrefs().iaAjustarTiempoAtaque !== false && item.tiempoGolpeo > 0);
+    const ok = await onAplicarDireccion(item, { ajustarTiempo });
     if (ok) {
       item.estado = 'aplicado';
       if (seleccionadoId === accionId) {
+        detenerClipSlowMo();
         seleccionadoId = null;
         onResaltarAccion?.(null);
       }
       if (!silencioso) {
-        showToast(`Dirección aplicada: ${etiquetaDireccion(item)}`, 'success');
+        const extraTiempo = ajustarTiempo ? ` · tiempo ${formatTimestamp(item.tiempoGolpeo)}` : '';
+        showToast(`Dirección aplicada: ${etiquetaDireccion(item)}${extraTiempo}`, 'success');
         renderPanel();
         actualizarOverlay();
       }
@@ -655,8 +695,8 @@ export function crearControladorIA({
         setNumero,
         accionIds,
         soloSinDireccion: accionIds ? false : soloSinDireccion,
-        ventanaAntes: Number(prefs.iaVentanaAntes) || 2.5,
-        ventanaDespues: Number(prefs.iaVentanaDespues) || 2.0,
+        ventanaAntes: Number(prefs.iaVentanaAntes) || 4.0,
+        ventanaDespues: Number(prefs.iaVentanaDespues) || 0.8,
         direccionModo: getModoDireccion()
       });
 
@@ -716,6 +756,7 @@ export function crearControladorIA({
   }
 
   function seleccionarItem(accionId) {
+    detenerClipSlowMo();
     if (seleccionadoId === accionId) {
       seleccionadoId = null;
       onResaltarAccion?.(null);
@@ -730,7 +771,7 @@ export function crearControladorIA({
     const accion = (getState()?.acciones || []).find((a) => Number(a.id) === Number(accionId));
     const tAccion = accion ? (Number(accion.video_timestamp) || 0) : (Number(item.videoTimestamp) || 0);
     item.videoTimestamp = tAccion;
-    const tSalto = item.tiempoGolpeo > 0 ? Math.max(0, item.tiempoGolpeo - 0.25) : Math.max(0, tAccion);
+    const tSalto = item.tiempoGolpeo > 0 ? Math.max(0, item.tiempoGolpeo - 0.15) : Math.max(0, tAccion);
     const video = document.getElementById('local-video');
     if (video && tSalto >= 0) {
       video.pause();
@@ -906,8 +947,8 @@ export function crearControladorIA({
         <details class="ia-detalles">
           <summary>Ajustes de detección</summary>
           <div class="ia-grid-ajustes">
-            <label>Antes (s)<input type="number" id="ia-pref-antes" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaAntes ?? 2.5}"></label>
-            <label>Después (s)<input type="number" id="ia-pref-despues" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaDespues ?? 2.0}"></label>
+            <label>Antes (s)<input type="number" id="ia-pref-antes" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaAntes ?? 4.0}"></label>
+            <label>Después (s)<input type="number" id="ia-pref-despues" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaDespues ?? 0.8}"></label>
             <label>Umbral (%)<input type="number" id="ia-pref-umbral" class="form-input ia-num-mini" step="5" min="30" max="99" value="${umbral}"></label>
           </div>
           <label class="ia-check">
@@ -915,8 +956,8 @@ export function crearControladorIA({
             <span>Auto-analizar ataques al guardar punto</span>
           </label>
           <label class="ia-check">
-            <input type="checkbox" id="ia-pref-ajustar-t" ${prefs.iaAjustarTiempoAtaque ? 'checked' : ''}>
-            <span>Ajustar tiempo del ataque al golpeo detectado</span>
+            <input type="checkbox" id="ia-pref-ajustar-t" ${prefs.iaAjustarTiempoAtaque !== false ? 'checked' : ''}>
+            <span>Corregir tiempo del ataque al golpeo detectado</span>
           </label>
         </details>
       </div>
@@ -931,19 +972,27 @@ export function crearControladorIA({
           <button type="button" class="ia-filtro-btn ${filtroCola === 'todos' ? 'active' : ''}" data-filtro="todos">Todos</button>
         </div>
         <div class="ia-cola">
-          ${lista.length ? lista.map((it) => `
+          ${lista.length ? lista.map((it) => {
+            const diffT = (it.detectado && it.tiempoGolpeo > 0 && it.videoTimestamp > 0) ? round2(it.tiempoGolpeo - it.videoTimestamp) : null;
+            const infoTiempo = (it.detectado && it.tiempoGolpeo > 0)
+              ? `<div class="ia-nota">⏱ ${formatTimestamp(it.tiempoGolpeo)}${diffT !== null && Math.abs(diffT) >= 0.1 ? ` (${diffT > 0 ? '+' : ''}${diffT}s)` : ''}</div>`
+              : '';
+            return `
             <div class="ia-card-ataque ${seleccionadoId === it.accionId ? 'seleccionada' : ''} ${it.estado === 'aplicado' ? 'aplicada' : ''}" data-ia-id="${it.accionId}">
               <div class="ia-card-cab">
                 <span><strong>#${it.dorsal}</strong> · S${it.setNumero} (${it.marcador}) · ${it.ladoEquipo === 'cerca' ? '↓' : '↑'}</span>
                 <span class="ia-confianza ${it.detectado ? claseConfianza(it.confianza) : 'baja'}">${it.manual ? 'Manual' : (it.detectado ? `${it.confianza}%` : 'Sin det.')}</span>
               </div>
               <div class="ia-card-dir">${it.detectado ? escapeHtml(etiquetaDireccion(it)) : escapeHtml(it.motivo || 'Pulsa Ver para marcar en vídeo')}</div>
+              ${infoTiempo}
               <div class="ia-card-btns">
                 <button type="button" class="btn btn-sm btn-secondary" data-ia-ver="${it.accionId}">${seleccionadoId === it.accionId ? 'Ocultar' : '▶ Ver'}</button>
+                ${it.detectado && it.tiempoGolpeo > 0 ? `<button type="button" class="btn btn-sm btn-secondary" data-ia-slow="${it.accionId}" title="Reproducir el ataque a cámara lenta (0.5×)">↺ 0.5×</button>` : ''}
                 <button type="button" class="btn btn-sm btn-primary" data-ia-aplicar="${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
                 <button type="button" class="btn btn-sm btn-secondary" data-ia-quitar="${it.accionId}" title="Descartar">✕</button>
               </div>
-            </div>`).join('') : '<p class="modulo-vacio" style="padding:6px 0">Pulsa «Analizar» para detectar direcciones de ataque o elige un ataque en el historial.</p>'}
+            </div>`;
+          }).join('') : '<p class="modulo-vacio" style="padding:6px 0">Pulsa «Analizar» para detectar direcciones de ataque o elige un ataque en el historial.</p>'}
         </div>
       </div>`;
   }
@@ -969,6 +1018,9 @@ export function crearControladorIA({
     });
 
     return `
+      <div class="ia-aviso" style="color:var(--text-secondary);background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.3);">
+        El tiempo real de los ataques lo corrige la IA automáticamente al analizar y aplicar. Esta pestaña es opcional para mover en lote saques o acciones finalizadoras (o alinear saques con silbatos).
+      </div>
       <div class="ia-seccion">
         <div class="ia-subtitulo"><span>Desfases automáticos al guardar</span></div>
         <label class="ia-check">
@@ -1172,10 +1224,10 @@ export function crearControladorIA({
       soloSinDireccion = e.target.checked;
     });
     cont.querySelector('#ia-pref-antes')?.addEventListener('change', (e) => {
-      savePrefs({ iaVentanaAntes: Math.max(0.5, Math.min(8, Number(e.target.value) || 2.5)) });
+      savePrefs({ iaVentanaAntes: Math.max(0.5, Math.min(8, Number(e.target.value) || 4.0)) });
     });
     cont.querySelector('#ia-pref-despues')?.addEventListener('change', (e) => {
-      savePrefs({ iaVentanaDespues: Math.max(0.5, Math.min(8, Number(e.target.value) || 2.0)) });
+      savePrefs({ iaVentanaDespues: Math.max(0.5, Math.min(8, Number(e.target.value) || 0.8)) });
     });
     cont.querySelector('#ia-pref-umbral')?.addEventListener('change', (e) => {
       savePrefs({ iaUmbralAuto: Math.max(30, Math.min(99, Math.round(Number(e.target.value) || 75))) });
@@ -1197,6 +1249,9 @@ export function crearControladorIA({
     cont.querySelectorAll('[data-ia-ver]').forEach((btn) => {
       btn.addEventListener('click', () => seleccionarItem(Number(btn.dataset.iaVer)));
     });
+    cont.querySelectorAll('[data-ia-slow]').forEach((btn) => {
+      btn.addEventListener('click', () => reproducirClipSlowMo(Number(btn.dataset.iaSlow)));
+    });
     cont.querySelectorAll('[data-ia-aplicar]').forEach((btn) => {
       btn.addEventListener('click', () => aplicarItem(Number(btn.dataset.iaAplicar)));
     });
@@ -1205,6 +1260,7 @@ export function crearControladorIA({
         const id = Number(btn.dataset.iaQuitar);
         cola.delete(id);
         if (seleccionadoId === id) {
+          detenerClipSlowMo();
           seleccionadoId = null;
           onResaltarAccion?.(null);
         }
@@ -1344,6 +1400,7 @@ export function crearControladorIA({
       ejecutarAnalisis({ accionIds, autoAplicar: true });
     },
     destroy: () => {
+      detenerClipSlowMo();
       if (analizarEnCurso) window.apiPista.cancelarAnalisisIA?.();
       onResaltarAccion?.(null);
       destruirOverlay();

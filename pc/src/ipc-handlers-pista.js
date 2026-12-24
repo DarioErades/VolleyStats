@@ -897,8 +897,8 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
     videoPath,
     ataques,
     iaConfig,
-    ventanaAntes: Number(opciones.ventanaAntes) || 2.5,
-    ventanaDespues: Number(opciones.ventanaDespues) || 2.0,
+    ventanaAntes: Number(opciones.ventanaAntes) || 4.0,
+    ventanaDespues: Number(opciones.ventanaDespues) || 0.8,
     direccionModo: opciones.direccionModo === 'conos' ? 'conos' : 'zonas',
     onProgreso: (p) => event.sender.send('pista:ia:progreso', p)
   });
