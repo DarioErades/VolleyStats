@@ -980,7 +980,7 @@ ipcMain.handle('pista:ia:analizarFuncion', async (event, opciones = {}) => {
       if (setFiltro && Number(a.set_numero) !== setFiltro) return false;
       if (soloPendientes) {
         if (modo === 'colocacion' && Number(a.tiempo_vuelo) > 0) return false;
-        if (modo === 'saques' && Number(a.zona_destino) > 0) return false;
+        if (modo === 'saques' && Number(a.zona_origen) > 0 && Number(a.zona_destino) > 0) return false;
         if (modo === 'ataques_beta' && (Number(a.zona_destino) > 0 || Number(a.cono_destino) > 0)) return false;
       }
       return true;

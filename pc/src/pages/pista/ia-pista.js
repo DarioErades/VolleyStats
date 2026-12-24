@@ -169,6 +169,26 @@ export function registerIaPista() {
     const getVideoEl = () => container.querySelector('#ia-video-local');
     const getModoDireccion = () => (getPrefs().direccionAtaqueDV === 'conos' ? 'conos' : 'zonas');
 
+    const contarAccionesModo = (modo, setNum = null) => {
+      const tipos = modo === 'saques'
+        ? (saquesTipoIA === 'saques' ? ['saque'] : saquesTipoIA === 'recepcion' ? ['recepcion'] : ['saque', 'recepcion'])
+        : modo === 'tiempos'
+          ? (tiemposTipoIA === 'saques' ? ['saque'] : tiemposTipoIA === 'ataques' ? ['ataque'] : ['saque', 'ataque'])
+          : ['ataque'];
+      return acciones.filter((a) => {
+        if (!tipos.includes(a.tipo_accion)) return false;
+        if (a.equipo === 'rival') return false;
+        if (!(Number(a.video_timestamp) > 0)) return false;
+        if (setNum && Number(a.set_numero) !== Number(setNum)) return false;
+        if (soloPendientes) {
+          if (modo === 'colocacion' && Number(a.tiempo_vuelo) > 0) return false;
+          if (modo === 'saques' && Number(a.zona_origen) > 0 && Number(a.zona_destino) > 0) return false;
+          if (modo === 'ataques_beta' && (Number(a.zona_destino) > 0 || Number(a.cono_destino) > 0)) return false;
+        }
+        return true;
+      }).length;
+    };
+
     async function recargarAcciones() {
       acciones = await window.apiPista.getAccionesPista(partidoId);
     }
@@ -533,7 +553,13 @@ export function registerIaPista() {
           direccionModo: getModoDireccion()
         });
         if (!res?.resultados?.length) {
-          showToast('No hay acciones que cumplan el filtro', 'info');
+          const esperadas = contarAccionesModo(modo, setNumero);
+          showToast(
+            esperadas > 0
+              ? `Hay ${esperadas} acción(es) pero el proceso principal no las cargó. Cierra VolleyStats y reinicia npm start.`
+              : 'No hay acciones que cumplan el filtro',
+            esperadas > 0 ? 'warning' : 'info'
+          );
         } else {
           showToast(
             res.cancelado ? `Cancelado (${res.totalAnalizados} procesadas)` : `Completado: ${res.detectados}/${res.totalAnalizados} detectadas`,
@@ -799,8 +825,8 @@ export function registerIaPista() {
             </select>
           </div>
           <div class="ia-botones-analisis">
-            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="saques" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo</button>
+            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista} (${contarAccionesModo('saques', setVista)})</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="saques" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo (${contarAccionesModo('saques', null)})</button>
           </div>
           <label class="ia-check"><input type="checkbox" id="ia-chk-solo-pend" ${soloPendientes ? 'checked' : ''}><span>Solo saques/rece sin zona asignada</span></label>
           ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="saques">✓ Aplicar ${pend.length} saques/rece</button>` : ''}
@@ -1032,9 +1058,18 @@ export function registerIaPista() {
         setSeleccionado = Number(e.target.value) || 1;
         renderSecciones();
       });
-      container.querySelector('#ia-chk-solo-pend')?.addEventListener('change', (e) => { soloPendientes = e.target.checked; });
-      container.querySelector('#ia-t-ia-tipo')?.addEventListener('change', (e) => { tiemposTipoIA = e.target.value; });
-      container.querySelector('#ia-saq-ia-tipo')?.addEventListener('change', (e) => { saquesTipoIA = e.target.value; });
+      container.querySelector('#ia-chk-solo-pend')?.addEventListener('change', (e) => {
+        soloPendientes = e.target.checked;
+        renderSecciones();
+      });
+      container.querySelector('#ia-t-ia-tipo')?.addEventListener('change', (e) => {
+        tiemposTipoIA = e.target.value;
+        renderSecciones();
+      });
+      container.querySelector('#ia-saq-ia-tipo')?.addEventListener('change', (e) => {
+        saquesTipoIA = e.target.value;
+        renderSecciones();
+      });
       container.querySelector('#ia-u-rap')?.addEventListener('change', (e) => {
         savePrefs({ iaUmbralRapida: Math.max(0.2, Math.min(2, Number(e.target.value) || 0.85)) });
         renderSecciones();
