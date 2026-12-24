@@ -7,6 +7,7 @@ import { actionsForReview, reviewCategories } from '../../utils/scouting-review.
 import { resumirRallies, rendimientoPorRotacion, resumenSet, vistaLocal, vistaRival } from '../../utils/rallies-pista.js';
 import { leerRosterRival } from '../../utils/codigos-pista.js';
 import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
+import { montarMapaTrayectoriasColocacion } from '../../utils/mapa-trayectorias-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 
 let chartInstances = [];
@@ -431,6 +432,11 @@ export function registerInformePista() {
                     <div id="panel-mapas-zonas-informe"></div>
                 </div>
 
+                <div class="report-section" style="margin-top: 24px;" data-pdf-sec="colocaciones" data-pdf-label="Mapa de trayectorias de colocación y velocidad">
+                    <h2 class="report-section-title">🎈 Mapa de Trayectorias de Colocación</h2>
+                    <div id="panel-trayectorias-colocacion-informe"></div>
+                </div>
+
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="marcador">
                     <h2 class="report-section-title">📋 Marcador Punto a Punto</h2>
                     ${renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival)}
@@ -448,12 +454,14 @@ export function registerInformePista() {
         };
         renderReviewQueue();
         montarPanelMapasZonas(container.querySelector('#panel-mapas-zonas-informe'), acciones, roster, { idSufijo: 'inf' });
+        montarMapaTrayectoriasColocacion(container.querySelector('#panel-trayectorias-colocacion-informe'), acciones, roster);
         container.querySelectorAll('.btn-review-filter-pista').forEach(button => button.addEventListener('click', () => {
             currentReviewCategory = button.dataset.category;
             container.querySelectorAll('.btn-review-filter-pista').forEach(b => b.classList.toggle('btn-primary', b === button));
             container.querySelectorAll('.btn-review-filter-pista').forEach(b => b.classList.toggle('btn-secondary', b !== button));
             renderReviewQueue();
         montarPanelMapasZonas(container.querySelector('#panel-mapas-zonas-informe'), acciones, roster, { idSufijo: 'inf' });
+        montarMapaTrayectoriasColocacion(container.querySelector('#panel-trayectorias-colocacion-informe'), acciones, roster);
         }));
 
         // Renderizar charts si Chart.js está disponible

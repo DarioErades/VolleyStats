@@ -206,6 +206,8 @@ export function crearControladorIA({
       const idx = activa ? activa.indice : -1;
       if (!calibrando && seleccionadoId != null) {
         actualizarOverlay();
+      } else if (!calibrando && getPrefs().iaMostrarTrayectoriaColocacion !== false) {
+        actualizarOverlay();
       }
       if (idx === ultimoIndiceCalibVideo) return;
       ultimoIndiceCalibVideo = idx;
@@ -494,7 +496,23 @@ export function crearControladorIA({
     }
     const cfg = getIaConfig();
     const itemRev = seleccionadoId != null ? cola.get(seleccionadoId) : null;
-    const necesitaOverlay = calibrando || cfg.mostrarMalla || !!itemRev;
+    const mostrarTrayCol = getPrefs().iaMostrarTrayectoriaColocacion !== false;
+    const videoEl = document.getElementById('local-video');
+    const tVidNow = videoEl ? Number(videoEl.currentTime) : 0;
+    let trayGuardadaActiva = null;
+    if (!calibrando && !itemRev && mostrarTrayCol) {
+      for (const a of (getState()?.acciones || [])) {
+        if (!a.trayectoria_colocacion) continue;
+        let pts = null;
+        try { pts = JSON.parse(a.trayectoria_colocacion); } catch { pts = null; }
+        if (!Array.isArray(pts) || pts.length < 2) continue;
+        if (tVidNow >= pts[0].t - 0.1 && tVidNow <= pts[pts.length - 1].t + 0.35) {
+          trayGuardadaActiva = { trayectoriaColocacion: pts, trayectoria: [] };
+          break;
+        }
+      }
+    }
+    const necesitaOverlay = calibrando || cfg.mostrarMalla || !!itemRev || !!trayGuardadaActiva;
     if (!necesitaOverlay) {
       destruirOverlay();
       return;
@@ -537,6 +555,7 @@ export function crearControladorIA({
         if (tf) contenido += svgMalla(tf, ladoMostrar, setMostrar);
       }
       if (itemRev) contenido += svgRevisionAtaque(itemRev);
+      else if (trayGuardadaActiva) contenido += svgRevisionAtaque(trayGuardadaActiva);
     }
 
     svg.innerHTML = contenido;

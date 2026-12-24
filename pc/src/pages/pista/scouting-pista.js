@@ -836,7 +836,10 @@ function setupDiseno() {
     });
 
     document.getElementById('btn-modulos')?.addEventListener('click', (e) => abrirMenuModulos(e.currentTarget));
-    document.getElementById('btn-ia-ataques')?.addEventListener('click', () => abrirModuloIA());
+    document.getElementById('btn-ia-ataques')?.addEventListener('click', () => {
+        limpiarShortcuts();
+        router.navigate('ia-pista', { partidoId: scoutingState.partidoId });
+    });
     setupModoToma();
 
     let temporizadorNotas = null;
@@ -1770,12 +1773,66 @@ async function enviarPuntoComplejo() {
         actualizarCodigos();
         updateUI();
         refreshTimelineAndStats();
-        if (esModoAvanzado() && prefsIA.iaAutoAnalizarAlGuardar && Array.isArray(idsCreados)) {
-            const idsAtaquesSinDir = filasAGuardar
-                .map((f, idx) => ({ f, id: idsCreados[idx] }))
-                .filter(({ f, id }) => id && f.tipo_accion === 'ataque' && f.equipo !== 'rival' && !(Number(f.zona_destino) > 0 || Number(f.cono_destino) > 0))
-                .map(({ id }) => id);
-            if (idsAtaquesSinDir.length) iaController?.analizarRecienGuardados(idsAtaquesSinDir);
+        if (esModoAvanzado() && Array.isArray(idsCreados) && document.getElementById('local-video')) {
+            const creadas = filasAGuardar.map((f, idx) => ({ f, id: idsCreados[idx] })).filter(({ id }) => id);
+            const lanzarAuto = async (modo, ids) => {
+                if (!ids.length) return;
+                try {
+                    const motor = prefsIA.iaMotor === 'local' ? 'local' : 'gemini';
+                    const res = await window.apiPista.analizarFuncionIA({
+                        partidoId: scoutingState.partidoId,
+                        modo,
+                        motor,
+                        iaConfig: scoutingState.partido?.ia_config,
+                        accionIds: ids,
+                        soloPendientes: false,
+                        ventanaAntes: Number(prefsIA.iaVentanaAntes) || 4.5,
+                        ventanaDespues: Number(prefsIA.iaVentanaDespues) || 1.0,
+                        umbralRapida: Number(prefsIA.iaUmbralRapida) || 0.85,
+                        umbralAlta: Number(prefsIA.iaUmbralAlta) || 1.35
+                    });
+                    const cambios = [];
+                    for (const r of (res?.resultados || [])) {
+                        if (!r.detectado) continue;
+                        const d = {};
+                        if (modo === 'tiempos' && r.tiempoGolpeo > 0) d.video_timestamp = r.tiempoGolpeo;
+                        if (modo === 'colocacion') {
+                            d.tiempo_vuelo = Number(r.tiempoVuelo) || 0;
+                            d.velocidad_colocacion = r.velocidadColocacion || '';
+                            if (Array.isArray(r.trayectoriaColocacion) && r.trayectoriaColocacion.length >= 2) {
+                                d.trayectoria_colocacion = JSON.stringify(r.trayectoriaColocacion);
+                            }
+                            if (r.tiempoGolpeo > 0) d.video_timestamp = r.tiempoGolpeo;
+                            if (prefsIA.iaAutoBolaAlta && r.velocidadColocacion === 'alta') {
+                                d.subtipo = prefsIA.sistemaCodigos === 'datavolley' ? 'H' : 'alta';
+                            }
+                        }
+                        if (modo === 'saques') {
+                            if (r.zonaOrigen >= 1 && r.zonaOrigen <= 6) d.zona_origen = r.zonaOrigen;
+                            if (r.zonaDestino >= 1 && r.zonaDestino <= 6) d.zona_destino = r.zonaDestino;
+                            d.subzona_destino = '';
+                            if (r.tiempoGolpeo > 0) d.video_timestamp = r.tiempoGolpeo;
+                        }
+                        if (Object.keys(d).length) cambios.push({ id: r.accionId, data: d });
+                    }
+                    if (cambios.length) {
+                        await window.apiPista.updateAccionesBatch(cambios);
+                        scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
+                        refreshTimelineAndStats();
+                    }
+                } catch { /* noop */ }
+            };
+            const idsAtaques = creadas.filter(({ f }) => f.tipo_accion === 'ataque' && f.equipo !== 'rival').map(({ id }) => id);
+            const idsSaques = creadas.filter(({ f }) => f.tipo_accion === 'saque' && f.equipo !== 'rival').map(({ id }) => id);
+            if (prefsIA.iaAutoColocacionEnVivo) lanzarAuto('colocacion', idsAtaques);
+            if (prefsIA.iaAutoSaqueEnVivo) lanzarAuto('saques', idsSaques);
+            if (prefsIA.iaAutoTiemposEnVivo) {
+                const idsT = [
+                    ...(prefsIA.iaAutoSaqueEnVivo ? [] : idsSaques),
+                    ...(prefsIA.iaAutoColocacionEnVivo ? [] : idsAtaques)
+                ];
+                lanzarAuto('tiempos', idsT);
+            }
         }
         const panel = document.querySelector('.action-panel');
         panel?.classList.add('action-flash');
