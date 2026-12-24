@@ -136,3 +136,52 @@ test('devuelve detectado=false si no hay balón en movimiento', () => {
   assert.equal(res.detectado, false);
   assert.equal(res.confianza, 0);
 });
+
+test('con retraso al escribir (1.5s tarde) encuentra el ataque real e ignora movimiento posterior', () => {
+  const ancho = 240;
+  const alto = 135;
+  const fps = 30;
+  const tInicio = 8.5;
+  const nFrames = 125;
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const ori = zonaAPuntoPista(4, { mitad: 'propia', ladoEquipo: 'cerca' });
+  const dst = zonaAPuntoPista(5, { mitad: 'rival', ladoEquipo: 'cerca' });
+
+  const frames = [];
+  const pIniV = proyectarPunto(tf.HPistaAVideo, ori.x, ori.y);
+  const pFinV = proyectarPunto(tf.HPistaAVideo, dst.x, dst.y);
+  const pIniPx = { x: pIniV.x * ancho, y: pIniV.y * alto - 14 };
+  const pFinPx = { x: pFinV.x * ancho, y: pFinV.y * alto };
+
+  const fGolpe = Math.round((10.6 - tInicio) * fps);
+  const fImpacto = Math.round((11.2 - tInicio) * fps);
+  const fDistIni = Math.round((12.0 - tInicio) * fps);
+  const fDistFin = Math.round((12.6 - tInicio) * fps);
+
+  for (let f = 0; f < nFrames; f++) {
+    const buf = Buffer.alloc(ancho * alto * 3, 45);
+    if (f >= fGolpe && f <= fImpacto) {
+      const t = (f - fGolpe) / (fImpacto - fGolpe);
+      const bx = pIniPx.x + (pFinPx.x - pIniPx.x) * t;
+      const by = pIniPx.y + (pFinPx.y - pIniPx.y) * t - 8 * Math.sin(Math.PI * t);
+      pintarCirculo(buf, ancho, alto, bx, by, 2.2, 245, 230, 80);
+    }
+    if (f >= fDistIni && f <= fDistFin) {
+      const t = (f - fDistIni) / (fDistFin - fDistIni);
+      pintarCirculo(buf, ancho, alto, ancho * (0.35 + 0.18 * t), alto * (0.65 - 0.25 * t), 2.2, 230, 230, 230);
+    }
+    frames.push(buf);
+  }
+
+  const res = detectarAtaqueEnVentana(frames, { ancho, alto, fps, tInicio }, {
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoEquipo: 'cerca',
+    zonaOrigenConocida: 4,
+    tReferencia: 12.1
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.zonaDestino, 5);
+  assert.ok(Math.abs(res.tiempoGolpeo - 10.6) <= 0.25, `tiempoGolpeo=${res.tiempoGolpeo}`);
+});

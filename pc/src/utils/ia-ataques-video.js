@@ -79,12 +79,12 @@ export async function analizarAtaquesVideo({
   videoPath,
   ataques,
   iaConfig,
-  ventanaAntes = 2.5,
-  ventanaDespues = 2.0,
+  ventanaAntes = 4.0,
+  ventanaDespues = 0.8,
   direccionModo = 'zonas',
-  fps = 25,
-  ancho = 480,
-  alto = 270,
+  fps = 30,
+  ancho = 768,
+  alto = 432,
   onProgreso = () => {}
 }) {
   const cfg = normalizarIaConfig(iaConfig);
