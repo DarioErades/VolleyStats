@@ -12,7 +12,7 @@ import {
   mallaPista6ZonasEnVideo,
   clasificarVelocidadColocacion
 } from './ia-pista-geometria.js';
-import { detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
+import { detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon } from './ia-ataques-detector.js';
 import {
   obtenerEstadoModelo,
   obtenerEstadoEnsemble,
@@ -35,25 +35,45 @@ import {
   parsearRespuestaGemini,
   parsearRespuestaColocacionGemini,
   parsearRespuestaSaqueGemini,
-  parsearRespuestaTiempoGemini,
-  fusionarTrayectoriaConBalon
+  parsearRespuestaTiempoGemini
 } from './ia-gemini.js';
 
-let procesoActivo = null;
+const CONCURRENCIA_GEMINI = 4;
+const procesosActivos = new Set();
 let abortActivo = null;
 let canceladoGlobal = false;
+
+async function ejecutarEnParalelo(items, concurrencia, worker) {
+  let siguiente = 0;
+  const n = Math.max(1, Math.min(concurrencia, items.length));
+  const hilos = Array.from({ length: n }, async () => {
+    while (siguiente < items.length) {
+      if (canceladoGlobal || abortActivo?.signal?.aborted) return;
+      const idx = siguiente++;
+      await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(hilos);
+}
+
+async function obtenerMapaPistaCacheado(cacheMapas, clave, creador) {
+  if (cacheMapas.has(clave)) return cacheMapas.get(clave);
+  const promesa = Promise.resolve().then(creador).catch(() => null);
+  cacheMapas.set(clave, promesa);
+  return promesa;
+}
 
 export function cancelarAnalisisIA() {
   canceladoGlobal = true;
   if (abortActivo) {
     try { abortActivo.abort(); } catch { /* noop */ }
   }
-  if (procesoActivo) {
-    try { procesoActivo.kill('SIGKILL'); } catch { /* noop */ }
-    procesoActivo = null;
-    return true;
+  let matado = false;
+  for (const proc of procesosActivos) {
+    try { proc.kill('SIGKILL'); matado = true; } catch { /* noop */ }
   }
-  return Boolean(abortActivo);
+  procesosActivos.clear();
+  return matado || Boolean(abortActivo);
 }
 
 function ejecutarFfmpegArchivo(args, salidaPath) {
@@ -62,16 +82,16 @@ function ejecutarFfmpegArchivo(args, salidaPath) {
   };
   return new Promise((resolve, reject) => {
     const proc = spawn(getFfmpegPath(), args);
-    procesoActivo = proc;
+    procesosActivos.add(proc);
     let errText = '';
     proc.stderr.on('data', (chunk) => { errText += chunk.toString(); });
     proc.on('error', (err) => {
-      if (procesoActivo === proc) procesoActivo = null;
+      procesosActivos.delete(proc);
       limpiar();
       reject(err);
     });
     proc.on('close', (code) => {
-      if (procesoActivo === proc) procesoActivo = null;
+      procesosActivos.delete(proc);
       if (canceladoGlobal) {
         limpiar();
         resolve({ buffer: null, cancelado: true });
@@ -105,8 +125,8 @@ function filtroRelojDrawtext() {
 export async function extraerClipMp4Ventana(videoPath, {
   tInicio = 0,
   duracion = 5.5,
-  fps = 12,
-  ancho = 960,
+  fps = 8,
+  ancho = 768,
   conReloj = true
 } = {}) {
   const baseArgs = (vf) => [
@@ -119,7 +139,7 @@ export async function extraerClipMp4Ventana(videoPath, {
     '-vf', vf,
     '-c:v', 'libx264',
     '-preset', 'ultrafast',
-    '-crf', '21',
+    '-crf', '24',
     '-pix_fmt', 'yuv420p',
     '-movflags', '+faststart'
   ];
@@ -175,7 +195,7 @@ export function extraerFramesGrisVentana(videoPath, {
 
   return new Promise((resolve, reject) => {
     const proc = spawn(getFfmpegPath(), args);
-    procesoActivo = proc;
+    procesosActivos.add(proc);
     const frames = [];
     let pendiente = Buffer.alloc(0);
     let errText = '';
@@ -194,12 +214,12 @@ export function extraerFramesGrisVentana(videoPath, {
     });
 
     proc.on('error', (err) => {
-      if (procesoActivo === proc) procesoActivo = null;
+      procesosActivos.delete(proc);
       reject(err);
     });
 
     proc.on('close', (code) => {
-      if (procesoActivo === proc) procesoActivo = null;
+      procesosActivos.delete(proc);
       if (canceladoGlobal) {
         resolve({ frames: [], cancelado: true });
         return;
@@ -251,7 +271,7 @@ export async function analizarAtaquesVideo({
   const signal = abortActivo.signal;
 
   try {
-    let estadoLocal = modelosDir ? obtenerEstadoModelo(modelosDir) : null;
+    let estadoLocal = (!usarGemini && modelosDir) ? obtenerEstadoModelo(modelosDir) : null;
     let sesionLocal = null;
     if (!usarGemini) {
       if (!estadoLocal.listo) {
@@ -265,17 +285,15 @@ export async function analizarAtaquesVideo({
         }
       }
       sesionLocal = await cargarSesionModelo(estadoLocal.ruta);
-    } else if (estadoLocal?.listo) {
-      try { sesionLocal = await cargarSesionModelo(estadoLocal.ruta); } catch { sesionLocal = null; }
     }
 
     const lista = Array.isArray(ataques) ? ataques : [];
-    const resultados = [];
+    const resultados = new Array(lista.length);
     const cacheMapas = new Map();
+    let completados = 0;
 
-    for (let i = 0; i < lista.length; i++) {
-      if (canceladoGlobal || signal.aborted) break;
-      const a = lista[i];
+    await ejecutarEnParalelo(lista, usarGemini ? CONCURRENCIA_GEMINI : 1, async (a, i) => {
+      if (canceladoGlobal || signal.aborted) return;
       const tRef = Math.max(0, Number(a.video_timestamp) || 0);
       const tInicio = Math.max(0, tRef - Math.max(0.5, Number(ventanaAntes) || 4.5));
       const duracion = (tRef - tInicio) + Math.max(0.5, Number(ventanaDespues) || 1.0);
@@ -289,22 +307,16 @@ export async function analizarAtaquesVideo({
           let mapaBuffer = null;
           if (tf && typeof renderizarMapaPista === 'function') {
             const claveMapa = `${activa.indice}_${ladoEquipo}`;
-            if (cacheMapas.has(claveMapa)) {
-              mapaBuffer = cacheMapas.get(claveMapa);
-            } else {
-              try {
-                const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 960 });
-                if (!fr.cancelado && fr.buffer?.length) {
-                  const malla = mallaPistaEnVideo(tf.HPistaAVideo, ladoEquipo);
-                  mapaBuffer = await renderizarMapaPista(fr.buffer, malla, { equipoNombre: equipoNombre || 'Tu equipo' });
-                  if (mapaBuffer) cacheMapas.set(claveMapa, mapaBuffer);
-                }
-              } catch { /* noop */ }
-            }
+            mapaBuffer = await obtenerMapaPistaCacheado(cacheMapas, claveMapa, async () => {
+              const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 768 });
+              if (fr.cancelado || !fr.buffer?.length) return null;
+              const malla = mallaPistaEnVideo(tf.HPistaAVideo, ladoEquipo);
+              return renderizarMapaPista(fr.buffer, malla, { equipoNombre: equipoNombre || 'Tu equipo' });
+            });
           }
 
-          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 12, ancho: 960, conReloj: true });
-          if (clip.cancelado || canceladoGlobal) break;
+          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 8, ancho: 768, conReloj: true });
+          if (clip.cancelado || canceladoGlobal) return;
           const prompt = construirPromptAtaqueGemini({
             ladoEquipo,
             zonaOrigenConocida: Number(a.zona_origen) || 0,
@@ -321,12 +333,12 @@ export async function analizarAtaquesVideo({
             mapaBuffer,
             apiKey: geminiConfig.apiKey,
             modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
-            fps: 6,
+            fps: 4,
             prompt,
             signal
           });
-          if (canceladoGlobal || signal.aborted) break;
-          let det = parsearRespuestaGemini(raw, {
+          if (canceladoGlobal || signal.aborted) return;
+          const det = parsearRespuestaGemini(raw, {
             tInicio,
             duracion,
             HVideoAPista: tf?.HVideoAPista || null,
@@ -336,30 +348,6 @@ export async function analizarAtaquesVideo({
             resultadoAccion: a.resultado || '+',
             direccionModo
           });
-
-          // Si VballNet local está listo, afinamos el rastro del balón a 30fps con los tiempos de Gemini
-          if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
-            try {
-              const ext = await extraerFramesGrisVentana(videoPath, {
-                tInicio,
-                duracion,
-                fps,
-                ancho: sesionLocal.ancho,
-                alto: sesionLocal.alto
-              });
-              if (!ext.cancelado && ext.frames?.length) {
-                const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
-                  rutaModelo: estadoLocal.ruta,
-                  fps,
-                  tInicio,
-                  umbral: 0.38,
-                  signal
-                });
-                const limpios = filtrarOutliersBalon(detsBalon);
-                det = fusionarTrayectoriaConBalon(det, limpios);
-              }
-            } catch { /* noop */ }
-          }
 
           salida = {
             accionId: a.id,
@@ -377,7 +365,7 @@ export async function analizarAtaquesVideo({
             ancho: sesionLocal.ancho,
             alto: sesionLocal.alto
           });
-          if (ext.cancelado || canceladoGlobal) break;
+          if (ext.cancelado || canceladoGlobal) return;
           const dets = await detectarBalonEnFramesGris(ext.frames, {
             rutaModelo: estadoLocal.ruta,
             fps,
@@ -385,7 +373,7 @@ export async function analizarAtaquesVideo({
             umbral: 0.40,
             signal
           });
-          if (canceladoGlobal || signal.aborted) break;
+          if (canceladoGlobal || signal.aborted) return;
           const det = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
             HVideoAPista: tf.HVideoAPista,
             HPistaAVideo: tf.HPistaAVideo,
@@ -404,7 +392,7 @@ export async function analizarAtaquesVideo({
           };
         }
       } catch (err) {
-        if (err?.message === 'CANCELADO' || canceladoGlobal) break;
+        if (err?.message === 'CANCELADO' || canceladoGlobal) return;
         salida = {
           accionId: a.id,
           setNumero: Number(a.set_numero) || 1,
@@ -417,17 +405,18 @@ export async function analizarAtaquesVideo({
         };
       }
 
-      resultados.push(salida);
+      resultados[i] = salida;
+      completados += 1;
       onProgreso({
-        actual: i + 1,
+        actual: completados,
         total: lista.length,
-        porcentaje: Math.round(((i + 1) / Math.max(1, lista.length)) * 100),
+        porcentaje: Math.round((completados / Math.max(1, lista.length)) * 100),
         accionId: a.id,
         resultado: salida
       });
-    }
+    });
 
-    return { resultados, cancelado: canceladoGlobal };
+    return { resultados: resultados.filter(Boolean), cancelado: canceladoGlobal };
   } finally {
     abortActivo = null;
   }
@@ -490,8 +479,8 @@ export async function analizarFuncionVideo({
   const signal = abortActivo.signal;
 
   try {
-    let estadoLocal = modelosDir ? obtenerEstadoModelo(modelosDir) : null;
-    let estadoEns = modelosDir ? obtenerEstadoEnsemble(modelosDir) : null;
+    let estadoLocal = (!usarGemini && modelosDir) ? obtenerEstadoModelo(modelosDir) : null;
+    let estadoEns = (usarEnsemble && modelosDir) ? obtenerEstadoEnsemble(modelosDir) : null;
     let sesionLocal = null;
     let sesionGrid = null;
     if (usarEnsemble) {
@@ -515,17 +504,15 @@ export async function analizarFuncionVideo({
         }
       }
       sesionLocal = await cargarSesionModelo(estadoLocal.ruta);
-    } else if (estadoLocal?.listo) {
-      try { sesionLocal = await cargarSesionModelo(estadoLocal.ruta); } catch { sesionLocal = null; }
     }
 
     const lista = Array.isArray(acciones) ? acciones : [];
-    const resultados = [];
+    const resultados = new Array(lista.length);
     const cacheMapas = new Map();
+    let completados = 0;
 
-    for (let i = 0; i < lista.length; i++) {
-      if (canceladoGlobal || signal.aborted) break;
-      const a = lista[i];
+    await ejecutarEnParalelo(lista, usarGemini ? CONCURRENCIA_GEMINI : 1, async (a, i) => {
+      if (canceladoGlobal || signal.aborted) return;
       const tRef = Math.max(0, Number(a.video_timestamp) || 0);
       const antes = modo === 'saques' ? Math.max(6.0, Number(ventanaAntes) || 4.5) : Math.max(0.5, Number(ventanaAntes) || 4.5);
       const despues = modo === 'saques' ? Math.max(2.2, Number(ventanaDespues) || 1.0) : Math.max(0.5, Number(ventanaDespues) || 1.0);
@@ -543,24 +530,18 @@ export async function analizarFuncionVideo({
           let mapaBuffer = null;
           if (modo === 'saques' && tf && typeof renderizarMapaPista === 'function') {
             const clave = `6z_${activa.indice}_${ladoSacador}`;
-            if (cacheMapas.has(clave)) {
-              mapaBuffer = cacheMapas.get(clave);
-            } else {
-              try {
-                const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 960 });
-                if (!fr.cancelado && fr.buffer?.length) {
-                  const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, ladoSacador);
-                  mapaBuffer = await renderizarMapaPista(fr.buffer, m6, {
-                    equipoNombre: esRecepcion ? 'Rival (saque)' : (equipoNombre || 'Tu equipo')
-                  });
-                  if (mapaBuffer) cacheMapas.set(clave, mapaBuffer);
-                }
-              } catch { /* noop */ }
-            }
+            mapaBuffer = await obtenerMapaPistaCacheado(cacheMapas, clave, async () => {
+              const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 768 });
+              if (fr.cancelado || !fr.buffer?.length) return null;
+              const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, ladoSacador);
+              return renderizarMapaPista(fr.buffer, m6, {
+                equipoNombre: esRecepcion ? 'Rival (saque)' : (equipoNombre || 'Tu equipo')
+              });
+            });
           }
 
-          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 12, ancho: 960, conReloj: true });
-          if (clip.cancelado || canceladoGlobal) break;
+          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 8, ancho: 768, conReloj: true });
+          if (clip.cancelado || canceladoGlobal) return;
 
           let det;
           if (modo === 'tiempos') {
@@ -576,7 +557,7 @@ export async function analizarFuncionVideo({
               clipBuffer: clip.buffer,
               apiKey: geminiConfig.apiKey,
               modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
-              fps: 6,
+              fps: 4,
               prompt,
               schema: SCHEMA_TIEMPO,
               signal
@@ -595,25 +576,12 @@ export async function analizarFuncionVideo({
               clipBuffer: clip.buffer,
               apiKey: geminiConfig.apiKey,
               modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
-              fps: 6,
+              fps: 4,
               prompt,
               schema: SCHEMA_COLOCACION,
               signal
             });
             det = parsearRespuestaColocacionGemini(raw, { tInicio, duracion, umbralRapida, umbralAlta });
-            if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
-              try {
-                const ext = await extraerFramesGrisVentana(videoPath, {
-                  tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
-                });
-                if (!ext.cancelado && ext.frames?.length) {
-                  const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
-                    rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.38, signal
-                  });
-                  det = fusionarTrayectoriaConBalon(det, filtrarOutliersBalon(detsBalon));
-                }
-              } catch { /* noop */ }
-            }
           } else {
             const prompt = construirPromptSaqueGemini({
               ladoEquipo: ladoSacador,
@@ -630,7 +598,7 @@ export async function analizarFuncionVideo({
               mapaBuffer,
               apiKey: geminiConfig.apiKey,
               modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
-              fps: 6,
+              fps: 4,
               prompt,
               schema: SCHEMA_SAQUE,
               signal
@@ -642,22 +610,9 @@ export async function analizarFuncionVideo({
               HPistaAVideo: tf?.HPistaAVideo || null,
               ladoEquipo: ladoSacador
             });
-            if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
-              try {
-                const ext = await extraerFramesGrisVentana(videoPath, {
-                  tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
-                });
-                if (!ext.cancelado && ext.frames?.length) {
-                  const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
-                    rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.38, signal
-                  });
-                  det = fusionarTrayectoriaConBalon(det, filtrarOutliersBalon(detsBalon));
-                }
-              } catch { /* noop */ }
-            }
           }
 
-          if (canceladoGlobal || signal.aborted) break;
+          if (canceladoGlobal || signal.aborted) return;
           salida = {
             accionId: a.id,
             tipoAccion: a.tipo_accion,
@@ -674,29 +629,29 @@ export async function analizarFuncionVideo({
             const extA = await extraerFramesGrisVentana(videoPath, {
               tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
             });
-            if (extA.cancelado || canceladoGlobal) break;
+            if (extA.cancelado || canceladoGlobal) return;
             const extB = await extraerFramesGrisVentana(videoPath, {
               tInicio, duracion, fps, ancho: sesionGrid.ancho, alto: sesionGrid.alto
             });
-            if (extB.cancelado || canceladoGlobal) break;
+            if (extB.cancelado || canceladoGlobal) return;
             const detsA = await detectarBalonEnFramesGris(extA.frames, {
               rutaModelo: estadoEns.rutaV4c, fps, tInicio, umbral: umbralDet, signal
             });
-            if (canceladoGlobal || signal.aborted) break;
+            if (canceladoGlobal || signal.aborted) return;
             const detsB = await detectarBalonEnFramesGris(extB.frames, {
               rutaModelo: estadoEns.rutaGrid, fps, tInicio, umbral: umbralDet, signal
             });
-            if (canceladoGlobal || signal.aborted) break;
+            if (canceladoGlobal || signal.aborted) return;
             dets = combinarDeteccionesEnsemble(detsA, detsB, { umbralSolo: modo === 'saques' ? 0.35 : 0.42 });
           } else {
             const ext = await extraerFramesGrisVentana(videoPath, {
               tInicio, duracion, fps, ancho: sesionLocal.ancho, alto: sesionLocal.alto
             });
-            if (ext.cancelado || canceladoGlobal) break;
+            if (ext.cancelado || canceladoGlobal) return;
             dets = await detectarBalonEnFramesGris(ext.frames, {
               rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: umbralDet, signal
             });
-            if (canceladoGlobal || signal.aborted) break;
+            if (canceladoGlobal || signal.aborted) return;
           }
           let det;
           if (modo === 'saques') {
@@ -744,7 +699,7 @@ export async function analizarFuncionVideo({
           };
         }
       } catch (err) {
-        if (err?.message === 'CANCELADO' || canceladoGlobal) break;
+        if (err?.message === 'CANCELADO' || canceladoGlobal) return;
         salida = {
           accionId: a.id,
           tipoAccion: a.tipo_accion,
@@ -758,17 +713,18 @@ export async function analizarFuncionVideo({
         };
       }
 
-      resultados.push(salida);
+      resultados[i] = salida;
+      completados += 1;
       onProgreso({
-        actual: i + 1,
+        actual: completados,
         total: lista.length,
-        porcentaje: Math.round(((i + 1) / Math.max(1, lista.length)) * 100),
+        porcentaje: Math.round((completados / Math.max(1, lista.length)) * 100),
         accionId: a.id,
         resultado: salida
       });
-    }
+    });
 
-    return { resultados, cancelado: canceladoGlobal };
+    return { resultados: resultados.filter(Boolean), cancelado: canceladoGlobal };
   } finally {
     abortActivo = null;
   }
