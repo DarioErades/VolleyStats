@@ -621,7 +621,7 @@ export function registerIaPista() {
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
             <label class="ia-check"><input type="checkbox" id="ia-auto-tiempos" ${prefs.iaAutoTiemposEnVivo ? 'checked' : ''}><span>⏱️ Tiempos</span></label>
             <label class="ia-check"><input type="checkbox" id="ia-auto-col" ${prefs.iaAutoColocacionEnVivo ? 'checked' : ''}><span>🎈 Colocación</span></label>
-            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>🎯 Saques (6z)</span></label>
+            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>🎯 Saques</span></label>
           </div>
         </div>`;
     }
@@ -871,7 +871,7 @@ export function registerIaPista() {
             <div class="ia-tabs" style="margin-bottom:10px;">
               <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-tab="tiempos">⏱️ Tiempos</button>
               <button type="button" class="ia-tab ${tabActiva === 'colocacion' ? 'active' : ''}" data-tab="colocacion">🎈 Colocación</button>
-              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">🎯 Saques (6z)</button>
+              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">🎯 Saques</button>
             </div>
             <div class="ia-tab-cuerpo">
               ${tabActiva === 'tiempos' ? renderTabTiempos() : tabActiva === 'colocacion' ? renderTabColocacion(prefs) : renderTabSaques()}
@@ -1164,6 +1164,10 @@ export function registerIaPista() {
       });
     }
 
+    const videoSrcUrl = videoLocalPath
+      ? (videoLocalPath.startsWith('http') ? videoLocalPath : `local-video://video?path=${encodeURIComponent(videoLocalPath)}`)
+      : '';
+
     container.innerHTML = `
       <div class="ia-page">
         <div class="ia-page-header">
@@ -1177,8 +1181,8 @@ export function registerIaPista() {
         <div class="ia-page-grid">
           <div class="ia-page-izq">
             <div class="ia-video-wrap" id="ia-video-wrap">
-              ${videoLocalPath
-                ? `<video id="ia-video-local" controls src="file:///${videoLocalPath.replace(/\\/g, '/').replace(/^\/+/, '')}"></video>`
+              ${videoSrcUrl
+                ? `<video id="ia-video-local" controls preload="metadata" src="${videoSrcUrl}"></video>`
                 : '<div class="ia-aviso" style="padding:32px;text-align:center;">Este partido no tiene un vídeo local descargado. Abre el scouting y descarga el vídeo de YouTube o selecciona un archivo local.</div>'}
               <svg id="ia-overlay-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" class="ia-overlay-svg"></svg>
             </div>
