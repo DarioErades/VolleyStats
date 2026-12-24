@@ -85,6 +85,8 @@ export function crearControladorIA({
   let ultimoIndiceCalibVideo = -1;
   let videoEscuchado = null;
   let onVideoTiempoCambio = null;
+  let onVideoPlayAnim = null;
+  let rafRastroId = null;
   let resizeObserver = null;
   let overlayEl = null;
   let barraEl = null;
@@ -159,13 +161,37 @@ export function crearControladorIA({
     actualizarOverlay();
   }
 
+  function detenerAnimacionRastro() {
+    if (rafRastroId != null) {
+      cancelAnimationFrame(rafRastroId);
+      rafRastroId = null;
+    }
+  }
+
+  function iniciarAnimacionRastro() {
+    if (rafRastroId != null) return;
+    const paso = () => {
+      const videoEl = document.getElementById('local-video');
+      if (!videoEl || videoEl.paused || seleccionadoId == null || calibrando) {
+        rafRastroId = null;
+        return;
+      }
+      actualizarOverlay();
+      rafRastroId = requestAnimationFrame(paso);
+    };
+    rafRastroId = requestAnimationFrame(paso);
+  }
+
   function desenlazarTiempoVideo() {
+    detenerAnimacionRastro();
     if (videoEscuchado && onVideoTiempoCambio) {
       videoEscuchado.removeEventListener('timeupdate', onVideoTiempoCambio);
       videoEscuchado.removeEventListener('seeked', onVideoTiempoCambio);
+      if (onVideoPlayAnim) videoEscuchado.removeEventListener('play', onVideoPlayAnim);
     }
     videoEscuchado = null;
     onVideoTiempoCambio = null;
+    onVideoPlayAnim = null;
   }
 
   function enlazarTiempoVideo() {
@@ -178,6 +204,9 @@ export function crearControladorIA({
       const cfg = getIaConfig();
       const activa = esquinasEnTiempo(cfg, videoEl.currentTime || 0);
       const idx = activa ? activa.indice : -1;
+      if (!calibrando && seleccionadoId != null) {
+        actualizarOverlay();
+      }
       if (idx === ultimoIndiceCalibVideo) return;
       ultimoIndiceCalibVideo = idx;
       if (!calibrando && seleccionadoId == null) {
@@ -185,8 +214,12 @@ export function crearControladorIA({
         if (tabActiva === 'campo') renderPanel({ preservarFoco: true });
       }
     };
+    onVideoPlayAnim = () => {
+      if (!calibrando && seleccionadoId != null) iniciarAnimacionRastro();
+    };
     videoEl.addEventListener('timeupdate', onVideoTiempoCambio);
     videoEl.addEventListener('seeked', onVideoTiempoCambio);
+    videoEl.addEventListener('play', onVideoPlayAnim);
   }
 
   function destruirOverlay() {
@@ -357,24 +390,88 @@ export function crearControladorIA({
     `;
   }
 
+  function recortarTrayectoriaHasta(pts, tActual) {
+    if (!Array.isArray(pts) || pts.length < 2) return { puntos: [], cabeza: null, activo: false };
+    if (tActual == null) return { puntos: pts, cabeza: null, activo: false };
+    if (tActual < pts[0].t) return { puntos: [], cabeza: null, activo: false };
+    const ult = pts[pts.length - 1];
+    if (tActual >= ult.t) return { puntos: pts, cabeza: null, activo: false };
+    const salida = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.t <= tActual) {
+        salida.push(p);
+      } else {
+        const prev = pts[i - 1];
+        const dt = Math.max(1e-4, p.t - prev.t);
+        const a = Math.max(0, Math.min(1, (tActual - prev.t) / dt));
+        const inter = {
+          t: tActual,
+          u: prev.u + (p.u - prev.u) * a,
+          v: prev.v + (p.v - prev.v) * a
+        };
+        salida.push(inter);
+        return { puntos: salida, cabeza: inter, activo: true };
+      }
+    }
+    return { puntos: salida, cabeza: salida[salida.length - 1], activo: true };
+  }
+
+  function svgRastroSegmentos(pts, color, grosorMax = 7) {
+    if (!Array.isArray(pts) || pts.length < 2) return '';
+    const n = pts.length - 1;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const frac = (i + 1) / n;
+      const op = (0.24 + 0.72 * frac).toFixed(2);
+      const sw = (2.5 + (grosorMax - 2.5) * frac).toFixed(1);
+      out.push(`<line x1="${pts[i].u * 1000}" y1="${pts[i].v * 1000}" x2="${pts[i + 1].u * 1000}" y2="${pts[i + 1].v * 1000}" stroke="${color}" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round" />`);
+    }
+    return out.join('');
+  }
+
   function svgRevisionAtaque(item) {
     if (!item) return '';
     const partes = [];
-    if (Array.isArray(item.trayectoria) && item.trayectoria.length >= 2) {
-      const pts = item.trayectoria.map((p) => `${p.u * 1000},${p.v * 1000}`).join(' ');
-      partes.push(`<polyline points="${pts}" class="ia-trayectoria-linea" />`);
+    const videoEl = document.getElementById('local-video');
+    const colPts = Array.isArray(item.trayectoriaColocacion) ? item.trayectoriaColocacion : [];
+    const atkPts = Array.isArray(item.trayectoria) ? item.trayectoria : [];
+
+    const tMin = colPts.length >= 2 ? colPts[0].t : (atkPts.length >= 2 ? atkPts[0].t : 0);
+    const tMax = atkPts.length >= 2 ? atkPts[atkPts.length - 1].t : (colPts.length >= 2 ? colPts[colPts.length - 1].t : 0);
+    const tVid = videoEl ? Number(videoEl.currentTime) : null;
+    const enRangoAnim = videoEl && tVid != null && tMax > tMin && (!videoEl.paused || (tVid >= tMin - 0.15 && tVid <= tMax + 0.05));
+    const tCorte = enRangoAnim ? tVid : null;
+
+    const colRec = recortarTrayectoriaHasta(colPts, tCorte);
+    const atkRec = recortarTrayectoriaHasta(atkPts, tCorte);
+
+    if (colRec.puntos.length >= 2) {
+      partes.push(svgRastroSegmentos(colRec.puntos, '#38bdf8', 6.5));
+      const pCol = colRec.puntos[0];
+      partes.push(`<circle cx="${pCol.u * 1000}" cy="${pCol.v * 1000}" r="9" class="ia-pt-colocador" />`);
     }
+    if (atkRec.puntos.length >= 2) {
+      partes.push(svgRastroSegmentos(atkRec.puntos, '#facc15', 7.5));
+    }
+
     const ori = item.puntoOrigen || item.puntoGolpeo;
     const dst = item.puntoDestino;
-    if (ori && dst) {
+    if (ori && dst && !enRangoAnim) {
       partes.push(`<line x1="${ori.u * 1000}" y1="${ori.v * 1000}" x2="${dst.u * 1000}" y2="${dst.v * 1000}" class="ia-trayectoria-vector" />`);
     }
-    if (ori) {
-      partes.push(`<circle cx="${ori.u * 1000}" cy="${ori.v * 1000}" r="14" class="ia-pt-origen" />`);
+    if (ori && (!enRangoAnim || tVid >= (item.tiempoGolpeo || 0) - 0.05)) {
+      partes.push(`<circle cx="${ori.u * 1000}" cy="${ori.v * 1000}" r="12" class="ia-pt-origen" />`);
     }
-    if (item.puntoGolpeo && (!ori || Math.hypot(item.puntoGolpeo.u - ori.u, item.puntoGolpeo.v - ori.v) > 0.015)) {
+    if (item.puntoGolpeo && (!enRangoAnim || tVid >= (item.tiempoGolpeo || 0) - 0.05) && (!ori || Math.hypot(item.puntoGolpeo.u - ori.u, item.puntoGolpeo.v - ori.v) > 0.015)) {
       partes.push(`<circle cx="${item.puntoGolpeo.u * 1000}" cy="${item.puntoGolpeo.v * 1000}" r="10" class="ia-pt-golpeo" />`);
     }
+
+    const cabeza = atkRec.cabeza || colRec.cabeza;
+    if (cabeza) {
+      partes.push(`<circle cx="${cabeza.u * 1000}" cy="${cabeza.v * 1000}" r="9" class="ia-pt-balon-vivo" />`);
+    }
+
     if (dst) {
       const x = dst.u * 1000;
       const y = dst.v * 1000;
@@ -598,7 +695,9 @@ export function crearControladorIA({
       actualizarOverlay();
       renderPanel();
     }
-    const tIni = Math.max(0, item.tiempoGolpeo - 0.45);
+    const tIni = item.tiempoColocacion > 0
+      ? Math.max(0, item.tiempoColocacion - 0.25)
+      : Math.max(0, item.tiempoGolpeo - 0.45);
     const tFin = Math.max(tIni + 0.5, (item.tiempoImpacto || item.tiempoGolpeo + 0.6) + 0.45);
     const velPrevia = video.playbackRate || 1;
     const alTiempo = () => {
@@ -610,11 +709,12 @@ export function crearControladorIA({
     slowMoCleanup = () => {
       video.removeEventListener('timeupdate', alTiempo);
       video.playbackRate = velPrevia;
+      detenerAnimacionRastro();
     };
     video.addEventListener('timeupdate', alTiempo);
     video.currentTime = tIni;
     video.playbackRate = 0.5;
-    video.play().catch(() => {});
+    video.play().then(() => iniciarAnimacionRastro()).catch(() => {});
   }
 
   async function aplicarItem(accionId, { silencioso = false } = {}) {
@@ -1098,7 +1198,7 @@ export function crearControladorIA({
       </div>`;
   }
 
-  function renderTabTiempos(state, prefs) {
+  function renderTabTiempos(state) {
     const acciones = state?.acciones || [];
     const sets = setsDisponibles(state);
     const setVista = getSetVista(state);
@@ -1120,19 +1220,7 @@ export function crearControladorIA({
 
     return `
       <div class="ia-aviso" style="color:var(--text-secondary);background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.3);">
-        El tiempo real de los ataques lo corrige la IA automáticamente al analizar y aplicar. Esta pestaña es opcional para mover en lote saques o acciones finalizadoras (o alinear saques con silbatos).
-      </div>
-      <div class="ia-seccion">
-        <div class="ia-subtitulo"><span>Desfases automáticos al guardar</span></div>
-        <label class="ia-check">
-          <input type="checkbox" id="ia-t-auto" ${prefs.iaTiemposAuto ? 'checked' : ''}>
-          <span>Aplicar desfases al guardar cada punto</span>
-        </label>
-        <div class="ia-grid-ajustes">
-          <label>Saque (s)<input type="number" id="ia-t-off-saque" class="form-input ia-num-mini" step="0.5" min="-15" max="15" value="${prefs.iaOffsetSaque ?? -1.5}"></label>
-          <label>Ataque (s)<input type="number" id="ia-t-off-ataque" class="form-input ia-num-mini" step="0.5" min="-15" max="15" value="${prefs.iaOffsetAtaque ?? -1.0}"></label>
-          <label>Cierre (s)<input type="number" id="ia-t-off-fin" class="form-input ia-num-mini" step="0.5" min="-15" max="15" value="${prefs.iaOffsetFinalizador ?? -1.5}"></label>
-        </div>
+        El tiempo real de los ataques lo corrige la IA al analizar y aplicar. Los desfases automáticos al guardar están en Ajustes.
       </div>
 
       <div class="ia-seccion">
@@ -1227,7 +1315,7 @@ export function crearControladorIA({
           <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-ia-tab="tiempos">⏱️ Tiempos</button>
         </div>
         <div class="ia-tab-cuerpo">
-          ${tabActiva === 'campo' ? renderTabCampo(cfg, state) : tabActiva === 'ataques' ? renderTabAtaques(cfg, state, prefs) : renderTabTiempos(state, prefs)}
+          ${tabActiva === 'campo' ? renderTabCampo(cfg, state) : tabActiva === 'ataques' ? renderTabAtaques(cfg, state, prefs) : renderTabTiempos(state)}
         </div>
       </div>`;
 
@@ -1456,18 +1544,6 @@ export function crearControladorIA({
       });
     });
 
-    cont.querySelector('#ia-t-auto')?.addEventListener('change', (e) => {
-      savePrefs({ iaTiemposAuto: e.target.checked });
-    });
-    cont.querySelector('#ia-t-off-saque')?.addEventListener('change', (e) => {
-      savePrefs({ iaOffsetSaque: Math.max(-15, Math.min(15, round2(Number(e.target.value) || 0))) });
-    });
-    cont.querySelector('#ia-t-off-ataque')?.addEventListener('change', (e) => {
-      savePrefs({ iaOffsetAtaque: Math.max(-15, Math.min(15, round2(Number(e.target.value) || 0))) });
-    });
-    cont.querySelector('#ia-t-off-fin')?.addEventListener('change', (e) => {
-      savePrefs({ iaOffsetFinalizador: Math.max(-15, Math.min(15, round2(Number(e.target.value) || 0))) });
-    });
     cont.querySelector('#ia-t-alcance')?.addEventListener('change', (e) => {
       tiemposFiltroAlcance = e.target.value;
       renderPanel();

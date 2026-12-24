@@ -1052,8 +1052,10 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .ia-lado-txt.rival { fill: #ef4444; }
 .ia-trayectoria-linea { fill: none; stroke: rgba(250, 204, 21, 0.85); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .ia-trayectoria-vector { stroke: #10b981; stroke-width: 3.5; stroke-dasharray: 10 8; }
+.ia-pt-colocador { fill: rgba(56, 189, 248, 0.35); stroke: #38bdf8; stroke-width: 3.5; }
 .ia-pt-origen { fill: rgba(59, 130, 246, 0.45); stroke: #60a5fa; stroke-width: 4; }
 .ia-pt-golpeo { fill: rgba(250, 204, 21, 0.4); stroke: #f97316; stroke-width: 4; }
+.ia-pt-balon-vivo { fill: #fef08a; stroke: #ffffff; stroke-width: 3; }
 .ia-pt-destino { fill: rgba(16, 185, 129, 0.25); stroke: #10b981; stroke-width: 4.5; }
 .ia-pt-destino-centro { fill: #10b981; }
 .ia-etiqueta-bg { fill: rgba(15, 23, 42, 0.9); stroke: #10b981; stroke-width: 2; }
