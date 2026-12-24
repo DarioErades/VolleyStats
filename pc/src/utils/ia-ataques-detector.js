@@ -738,3 +738,408 @@ export function detectarAtaqueEnVentana(framesRGB, { ancho, alto, fps = 30, tIni
   const { score: _s, ...salida } = mejor;
   return { ...salida, motivo: '' };
 }
+
+export function filtrarOutliersBalon(detecciones) {
+  const validas = (Array.isArray(detecciones) ? detecciones : [])
+    .filter((d) => d && d.visible && Number.isFinite(d.u) && Number.isFinite(d.v) && (Number(d.score) || 0) >= 0.35)
+    .sort((a, b) => (a.frame ?? 0) - (b.frame ?? 0));
+  if (validas.length < 2) return [];
+
+  return validas.filter((a, idx) => {
+    const fA = a.frame ?? idx;
+    const maxGap = (Number(a.score) || 0) >= 0.85 ? 5 : 3;
+    for (let j = 0; j < validas.length; j++) {
+      if (j === idx) continue;
+      const b = validas[j];
+      const df = Math.abs((b.frame ?? j) - fA);
+      if (df === 0 || df > maxGap) continue;
+      const dist = Math.hypot(b.u - a.u, b.v - a.v);
+      if (dist <= 0.14 * df) return true;
+    }
+    return false;
+  });
+}
+
+export function construirTrayectoriasBalon(deteccionesFiltradas, { fps = 30 } = {}) {
+  const lista = (Array.isArray(deteccionesFiltradas) ? deteccionesFiltradas : [])
+    .slice()
+    .sort((a, b) => (a.frame ?? 0) - (b.frame ?? 0));
+  if (!lista.length) return [];
+
+  const dtFrame = 1 / Math.max(1, fps);
+  const maxGap = 4;
+  const trazas = [];
+
+  for (const det of lista) {
+    const frame = det.frame ?? 0;
+    const t = Number.isFinite(det.t) ? det.t : frame * dtFrame;
+    const punto = {
+      frame,
+      t,
+      u: det.u,
+      v: det.v,
+      score: Number(det.score) || 0,
+      radioNorm: Number(det.radioNorm) || 0,
+      interpolado: false
+    };
+
+    let mejorTraza = null;
+    let mejorCoste = Infinity;
+
+    for (const traza of trazas) {
+      const ult = traza[traza.length - 1];
+      const gap = frame - ult.frame;
+      if (gap <= 0 || gap > maxGap) continue;
+
+      const distUlt = Math.hypot(punto.u - ult.u, punto.v - ult.v);
+      const limUlt = Math.max(0.06, 0.13 * gap);
+      let coste = distUlt;
+      let ok = distUlt <= limUlt;
+
+      if (traza.length >= 2) {
+        const pen = traza[traza.length - 2];
+        const dtPrev = Math.max(dtFrame, ult.t - pen.t);
+        const dt = Math.max(dtFrame, t - ult.t);
+        const predU = ult.u + ((ult.u - pen.u) / dtPrev) * dt;
+        const predV = ult.v + ((ult.v - pen.v) / dtPrev) * dt;
+        const distPred = Math.hypot(punto.u - predU, punto.v - predV);
+        if (distPred <= Math.max(0.055, 0.08 * gap)) {
+          ok = true;
+          coste = Math.min(coste, distPred * 0.85);
+        }
+      }
+
+      if (ok && coste < mejorCoste) {
+        mejorCoste = coste;
+        mejorTraza = traza;
+      }
+    }
+
+    if (mejorTraza) {
+      const ult = mejorTraza[mejorTraza.length - 1];
+      const gap = frame - ult.frame;
+      if (gap > 1 && gap <= maxGap) {
+        for (let k = 1; k < gap; k++) {
+          const alpha = k / gap;
+          mejorTraza.push({
+            frame: ult.frame + k,
+            t: ult.t + (t - ult.t) * alpha,
+            u: ult.u + (punto.u - ult.u) * alpha,
+            v: ult.v + (punto.v - ult.v) * alpha,
+            score: (ult.score + punto.score) * 0.45,
+            radioNorm: ult.radioNorm + (punto.radioNorm - ult.radioNorm) * alpha,
+            interpolado: true
+          });
+        }
+      }
+      mejorTraza.push(punto);
+    } else {
+      trazas.push([punto]);
+    }
+  }
+
+  return trazas.filter((tr) => tr.filter((p) => !p.interpolado).length >= 3);
+}
+
+export function detectarContactosBalon(puntos) {
+  const n = Array.isArray(puntos) ? puntos.length : 0;
+  if (n < 5) return [];
+
+  const candidatos = [];
+  for (let i = 1; i < n - 1; i++) {
+    const i0 = Math.max(0, i - 3);
+    const i1 = Math.min(n - 1, i + 3);
+    const a = puntos[i0];
+    const b = puntos[i];
+    const c = puntos[i1];
+    const dt1 = Math.max(1e-3, b.t - a.t);
+    const dt2 = Math.max(1e-3, c.t - b.t);
+    const v1x = (b.u - a.u) / dt1;
+    const v1y = (b.v - a.v) / dt1;
+    const v2x = (c.u - b.u) / dt2;
+    const v2y = (c.v - b.v) / dt2;
+    const n1 = Math.hypot(v1x, v1y);
+    const n2 = Math.hypot(v2x, v2y);
+
+    const cosAng = (n1 > 1e-3 && n2 > 1e-3) ? clamp((v1x * v2x + v1y * v2y) / (n1 * n2), -1, 1) : 1;
+    const ang = Math.acos(cosAng);
+    const esAngulo = n1 > 0.05 && n2 > 0.05 && ang > (32 * Math.PI) / 180;
+    const esAcel = (n1 > 0.03 && n2 / n1 > 1.75) || (n2 > 0.03 && n1 / n2 > 2.0);
+    const esRebote = v1y > 0.12 && v2y < -0.05;
+
+    if (esAngulo || esAcel || esRebote) {
+      const fuerza = (ang / Math.PI)
+        + Math.min(2, Math.abs(Math.log(Math.max(0.05, n2) / Math.max(0.05, n1)))) * 0.6
+        + (esRebote ? 1.2 : 0);
+      candidatos.push({ indice: i, fuerza });
+    }
+  }
+
+  candidatos.sort((a, b) => b.fuerza - a.fuerza);
+  const elegidos = [];
+  for (const cand of candidatos) {
+    if (elegidos.some((e) => Math.abs(e - cand.indice) <= 2)) continue;
+    elegidos.push(cand.indice);
+  }
+  return elegidos.sort((a, b) => a - b);
+}
+
+function escalaVerticalEnPunto(HPistaAVideo, x, y) {
+  const xC = clamp(x, 0, ANCHO_PISTA);
+  const yC = clamp(y, 0, LARGO_PISTA);
+  const pBase = proyectarPunto(HPistaAVideo, xC, yC);
+  const pPaso = proyectarPunto(HPistaAVideo, xC, clamp(yC + 1, 0, LARGO_PISTA));
+  const pAtras = proyectarPunto(HPistaAVideo, xC, clamp(yC - 1, 0, LARGO_PISTA));
+  if (pBase && pPaso && Math.abs(pPaso.y - pBase.y) > 1e-5) return Math.abs(pPaso.y - pBase.y);
+  if (pBase && pAtras && Math.abs(pBase.y - pAtras.y) > 1e-5) return Math.abs(pBase.y - pAtras.y);
+  return 0;
+}
+
+function proyectarOrigenAlto(HPistaAVideo, HVideoAPista, u, v, alturaMetros = 2.8) {
+  const pRaw = proyectarPunto(HVideoAPista, u, v);
+  const fuera = !pRaw || pRaw.y < 0 || pRaw.y > LARGO_PISTA;
+  const xRef = pRaw && Number.isFinite(pRaw.x) ? clamp(pRaw.x, 0, ANCHO_PISTA) : 4.5;
+  const escalaY = fuera
+    ? escalaVerticalEnPunto(HPistaAVideo, xRef, Y_RED)
+    : escalaVerticalEnPunto(HPistaAVideo, xRef, pRaw.y);
+  const deltaV = clamp(alturaMetros * (escalaY > 0 ? escalaY * 0.72 : 0.048), 0, 0.28);
+  const vCorr = clamp(v + deltaV, 0, 0.999);
+  const pCorr = proyectarPunto(HVideoAPista, u, vCorr);
+  return { uCorr: u, vCorr, pista: pCorr || pRaw };
+}
+
+export function evaluarSegmentoBalon(seg, {
+  HVideoAPista,
+  HPistaAVideo,
+  ladoEquipo = 'cerca',
+  zonaOrigenConocida = 0,
+  resultadoAccion = '+',
+  direccionModo = 'zonas',
+  tReferencia = 0,
+  tieneQuiebreInicio = false,
+  tieneQuiebreFin = false
+} = {}) {
+  if (!Array.isArray(seg) || seg.length < 3) return null;
+  const reales = seg.filter((p) => !p.interpolado);
+  if (reales.length < 3) return null;
+
+  const pIni = seg[0];
+  const pFin = seg[seg.length - 1];
+  const duracion = pFin.t - pIni.t;
+  if (duracion < 0.09 || duracion > 2.2) return null;
+
+  const esBloqueado = resultadoAccion === '/';
+  const hFin = (resultadoAccion === '#' || resultadoAccion === '=') ? 0.15 : (esBloqueado ? 2.1 : 0.70);
+  const finCorrImg = corregirParalajeAltura(HPistaAVideo, HVideoAPista, pFin.u, pFin.v, hFin);
+  const finCorrPista = proyectarPunto(HVideoAPista, finCorrImg.u, finCorrImg.v);
+  const finRawPista = proyectarPunto(HVideoAPista, pFin.u, pFin.v);
+  const enRango = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= -4 && p.x <= ANCHO_PISTA + 4 && p.y >= -4 && p.y <= LARGO_PISTA + 4;
+  const finPista = enRango(finCorrPista) ? finCorrPista : finRawPista;
+  if (!finPista || !Number.isFinite(finPista.x) || !Number.isFinite(finPista.y)) return null;
+
+  if (!esBloqueado) {
+    if (finPista.x < -3.5 || finPista.x > ANCHO_PISTA + 3.5) return null;
+    if (ladoEquipo === 'cerca') {
+      if (finPista.y > Y_RED + 1.2 || finPista.y < -3.5) return null;
+    } else {
+      if (finPista.y < Y_RED - 1.2 || finPista.y > LARGO_PISTA + 3.5) return null;
+    }
+  }
+
+  const oriObj = proyectarOrigenAlto(HPistaAVideo, HVideoAPista, pIni.u, pIni.v, 2.8);
+  const oriPista = oriObj.pista;
+  if (!oriPista || !Number.isFinite(oriPista.x) || !Number.isFinite(oriPista.y)) return null;
+
+  const avanzaEnPista = ladoEquipo === 'cerca'
+    ? (oriPista.y - finPista.y)
+    : (finPista.y - oriPista.y);
+  const radioIni = Number(pIni.radioNorm) || 0;
+  const radioFin = Number(pFin.radioNorm) || 0;
+  const creceRadio = radioIni > 0.002 && radioFin > radioIni * 1.10;
+  const decreceRadio = radioIni > 0.002 && radioFin > 0 && radioFin < radioIni * 0.90;
+
+  if (!esBloqueado) {
+    const avanzaOk = avanzaEnPista >= 1.5
+      || (ladoEquipo === 'lejos' && (pFin.v - pIni.v) >= 0.05)
+      || (ladoEquipo === 'cerca' && decreceRadio);
+    if (!avanzaOk) return null;
+  }
+
+  const distPista = Math.hypot(finPista.x - oriPista.x, finPista.y - oriPista.y);
+  const velPista = distPista / duracion;
+  if (velPista < 3.5 || velPista > 50) return null;
+
+  const distImg = Math.hypot(pFin.u - pIni.u, pFin.v - pIni.v);
+  const velImg = distImg / duracion;
+  if (velImg < 0.07) return null;
+
+  const ts = seg.map((p) => p.t);
+  const us = seg.map((p) => p.u);
+  const vs = seg.map((p) => p.v);
+  const suaveU = r2Lineal(ts, us);
+  const { r2: suaveV, c2 } = ajusteCuadratico(ts, vs);
+  if (c2 < -0.45) return null;
+  const suavidad = 0.45 * suaveU + 0.55 * suaveV;
+  if (suavidad < 0.55) return null;
+
+  const scoreDireccion = clamp((Math.max(avanzaEnPista, 2.0) - 1.0) / 8.5, 0.25, 1);
+  const scoreDet = clamp(reales.reduce((a, p) => a + (Number(p.score) || 0), 0) / reales.length, 0.3, 1);
+  const scoreLong = clamp(reales.length / 9, 0.35, 1);
+  const scoreVel = clamp((velPista - 3.5) / 18, 0.25, 1);
+
+  let scoreOrigen = 0.5;
+  if (zonaOrigenConocida >= 1 && zonaOrigenConocida <= 9) {
+    const zPos = zonaAPuntoPista(zonaOrigenConocida, { mitad: 'propia', ladoEquipo });
+    if (zPos) {
+      const distX = Math.abs(oriPista.x - zPos.x);
+      const distY = Math.abs(oriPista.y - zPos.y);
+      scoreOrigen = Math.exp(-((distX * distX) / 9 + (distY * distY) / 49));
+    }
+  }
+
+  let factorTiempo = 0.9;
+  if (Number.isFinite(tReferencia) && tReferencia > 0) {
+    const tEsperado = tReferencia - 1.3;
+    const tMed = (pIni.t + pFin.t) / 2;
+    if (pIni.t > tReferencia + 0.35) {
+      factorTiempo = 0.25;
+    } else {
+      const diffT = tMed - tEsperado;
+      factorTiempo = 0.5 + 0.5 * Math.exp(-(diffT * diffT) / (2 * 2.2 * 2.2));
+    }
+  }
+
+  const dest = puntoPistaAZona(finPista.x, finPista.y, ladoEquipo, { mitadForzada: 'rival' });
+  const oriRes = puntoPistaAZona(oriPista.x, oriPista.y, ladoEquipo, { mitadForzada: 'propia' });
+
+  let penalFuera = 0;
+  if (dest.fueraDePista) {
+    penalFuera = resultadoAccion === '='
+      ? clamp((dest.margenFuera - 1.5) * 0.08, 0, 0.18)
+      : clamp(dest.margenFuera * 0.14, 0, 0.32);
+  }
+
+  const bonusQuiebreIni = tieneQuiebreInicio ? 0.10 : 0;
+  const bonusQuiebreFin = tieneQuiebreFin ? 0.06 : 0;
+  const bonusRadio = (ladoEquipo === 'lejos' && creceRadio) || (ladoEquipo === 'cerca' && decreceRadio) ? 0.05 : 0;
+
+  const bruto = (
+    suavidad * 0.26 +
+    scoreDireccion * 0.16 +
+    scoreDet * 0.14 +
+    scoreLong * 0.10 +
+    scoreVel * 0.08 +
+    scoreOrigen * 0.16 +
+    bonusQuiebreIni +
+    bonusQuiebreFin +
+    bonusRadio
+  ) * factorTiempo - penalFuera;
+
+  const confianza = Math.round(clamp(bruto * 102, 0, 99));
+  const zonaOriFinal = (zonaOrigenConocida >= 1 && zonaOrigenConocida <= 9) ? Number(zonaOrigenConocida) : oriRes.zona;
+  const conoDestino = direccionModo === 'conos'
+    ? puntoPistaACono(zonaOriFinal, finPista.x, finPista.y, ladoEquipo)
+    : 0;
+
+  const pDestinoImg = enRango(finCorrPista) ? finCorrImg : { u: pFin.u, v: pFin.v };
+  return {
+    detectado: true,
+    motor: 'vballnet-onnx',
+    confianza,
+    score: bruto,
+    zonaOrigen: zonaOriFinal,
+    zonaOrigenDetectada: oriRes.zona,
+    zonaDestino: direccionModo === 'conos' ? 0 : dest.zona,
+    subzonaDestino: direccionModo === 'conos' ? '' : dest.subzona,
+    conoDestino,
+    tiempoGolpeo: Math.round(pIni.t * 100) / 100,
+    tiempoImpacto: Math.round(pFin.t * 100) / 100,
+    puntoOrigen: { u: oriObj.uCorr, v: oriObj.vCorr },
+    puntoGolpeo: { u: pIni.u, v: pIni.v },
+    puntoDestino: { u: pDestinoImg.u, v: pDestinoImg.v },
+    trayectoria: seg.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v })),
+    fueraDePista: dest.fueraDePista
+  };
+}
+
+export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 0 } = {}, {
+  HVideoAPista,
+  HPistaAVideo,
+  ladoEquipo = 'cerca',
+  zonaOrigenConocida = 0,
+  resultadoAccion = '+',
+  direccionModo = 'zonas',
+  tReferencia = 0
+} = {}) {
+  if (!HVideoAPista || !HPistaAVideo) {
+    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'Pista sin calibrar' };
+  }
+
+  const normalizadas = (Array.isArray(deteccionesBalon) ? deteccionesBalon : []).map((d, i) => ({
+    ...d,
+    frame: d.frame ?? i,
+    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
+  }));
+
+  const filtradas = filtrarOutliersBalon(normalizadas);
+  if (filtradas.length < 3) {
+    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'VballNet no detectó el balón con claridad en este tramo' };
+  }
+
+  const trazas = construirTrayectoriasBalon(filtradas, { fps });
+  if (!trazas.length) {
+    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'No se encontró una trayectoria continua del balón' };
+  }
+
+  let mejor = null;
+  for (const puntos of trazas) {
+    const contactos = detectarContactosBalon(puntos);
+    const cortes = [0, ...contactos, puntos.length - 1];
+    const candidatosSeg = [];
+
+    for (let k = 0; k < cortes.length - 1; k++) {
+      const ini = cortes[k];
+      const fin = cortes[k + 1];
+      candidatosSeg.push({
+        seg: puntos.slice(ini, fin + 1),
+        tieneQuiebreInicio: ini > 0,
+        tieneQuiebreFin: fin < puntos.length - 1
+      });
+      if (k + 2 < cortes.length) {
+        const fin2 = cortes[k + 2];
+        candidatosSeg.push({
+          seg: puntos.slice(ini, fin2 + 1),
+          tieneQuiebreInicio: ini > 0,
+          tieneQuiebreFin: fin2 < puntos.length - 1
+        });
+      }
+    }
+
+    for (const c of candidatosSeg) {
+      const ev = evaluarSegmentoBalon(c.seg, {
+        HVideoAPista,
+        HPistaAVideo,
+        ladoEquipo,
+        zonaOrigenConocida: Number(zonaOrigenConocida) || 0,
+        resultadoAccion,
+        direccionModo,
+        tReferencia,
+        tieneQuiebreInicio: c.tieneQuiebreInicio,
+        tieneQuiebreFin: c.tieneQuiebreFin
+      });
+      if (ev && (!mejor || ev.score > mejor.score)) mejor = ev;
+    }
+  }
+
+  if (!mejor || mejor.confianza < 25) {
+    return {
+      detectado: false,
+      motor: 'vballnet-onnx',
+      confianza: mejor?.confianza || 0,
+      motivo: 'Ningún vuelo del balón coincide con un ataque hacia campo rival'
+    };
+  }
+
+  const { score: _s, ...salida } = mejor;
+  return { ...salida, motivo: '' };
+}

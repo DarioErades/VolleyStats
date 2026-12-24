@@ -6,7 +6,7 @@ import {
   proyectarPunto,
   zonaAPuntoPista
 } from '../src/utils/ia-pista-geometria.js';
-import { detectarAtaqueEnVentana } from '../src/utils/ia-ataques-detector.js';
+import { detectarAtaqueEnVentana, detectarAtaqueDesdeBalon } from '../src/utils/ia-ataques-detector.js';
 
 function pintarCirculo(buf, ancho, alto, cx, cy, radio, r, g, b) {
   const x0 = Math.max(0, Math.floor(cx - radio - 1));
@@ -184,4 +184,142 @@ test('con retraso al escribir (1.5s tarde) encuentra el ataque real e ignora mov
   assert.equal(res.detectado, true);
   assert.equal(res.zonaDestino, 5);
   assert.ok(Math.abs(res.tiempoGolpeo - 10.6) <= 0.25, `tiempoGolpeo=${res.tiempoGolpeo}`);
+});
+
+test('VballNet solver: ataque desde lejos alto sobre la red con colocación previa y falso positivo aislado', () => {
+  const fps = 30;
+  const tInicio = 10.0;
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const dst = zonaAPuntoPista(5, { mitad: 'rival', ladoEquipo: 'lejos' });
+  const dstV = proyectarPunto(tf.HPistaAVideo, dst.x, dst.y);
+  const spikeU = 0.64;
+  const spikeV = 0.22;
+  const dets = [];
+
+  for (let f = 0; f < 18; f++) {
+    const k = f / 17;
+    dets.push({
+      frame: f,
+      t: tInicio + f / fps,
+      visible: true,
+      u: 0.48 + (spikeU - 0.48) * k,
+      v: 0.36 - 0.14 * Math.sin(k * Math.PI * 0.55),
+      score: 0.91,
+      radioNorm: 0.011
+    });
+  }
+
+  for (let f = 18; f <= 34; f++) {
+    const k = (f - 18) / 16;
+    dets.push({
+      frame: f,
+      t: tInicio + f / fps,
+      visible: true,
+      u: spikeU + (dstV.x - spikeU) * k,
+      v: spikeV + (dstV.y - spikeV) * k,
+      score: 0.94,
+      radioNorm: 0.011 + 0.008 * k
+    });
+  }
+
+  dets.push({
+    frame: 40,
+    t: tInicio + 40 / fps,
+    visible: true,
+    u: 0.15,
+    v: 0.85,
+    score: 0.95,
+    radioNorm: 0.015
+  });
+
+  const tGolpeReal = tInicio + 18 / fps;
+  const res = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoEquipo: 'lejos',
+    zonaOrigenConocida: 4,
+    resultadoAccion: '#',
+    tReferencia: tGolpeReal + 1.5
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.motor, 'vballnet-onnx');
+  assert.equal(res.zonaDestino, 5);
+  assert.ok(Math.abs(res.tiempoGolpeo - tGolpeReal) <= 0.15, `tiempoGolpeo=${res.tiempoGolpeo} esperado=${tGolpeReal}`);
+  assert.ok(res.confianza >= 65, `confianza=${res.confianza}`);
+});
+
+test('VballNet solver: ataque desde cerca con balón alto y hueco de 2 frames en el bloqueo', () => {
+  const fps = 30;
+  const tInicio = 5.0;
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const ori = zonaAPuntoPista(4, { mitad: 'propia', ladoEquipo: 'cerca' });
+  const dst = zonaAPuntoPista(1, { mitad: 'rival', ladoEquipo: 'cerca' });
+  const oriV = proyectarPunto(tf.HPistaAVideo, ori.x, ori.y);
+  const dstV = proyectarPunto(tf.HPistaAVideo, dst.x, dst.y);
+  const dets = [];
+
+  for (let f = 0; f <= 16; f++) {
+    if (f === 6 || f === 7) continue;
+    const k = f / 16;
+    dets.push({
+      frame: f,
+      t: tInicio + f / fps,
+      visible: true,
+      u: oriV.x + (dstV.x - oriV.x) * k,
+      v: (oriV.y - 0.18) + (dstV.y - (oriV.y - 0.18)) * k,
+      score: 0.89,
+      radioNorm: 0.019 - 0.007 * k
+    });
+  }
+
+  const res = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoEquipo: 'cerca',
+    zonaOrigenConocida: 4,
+    resultadoAccion: '+',
+    tReferencia: tInicio + 1.4
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.motor, 'vballnet-onnx');
+  assert.equal(res.zonaDestino, 1);
+  assert.ok(res.confianza >= 55, `confianza=${res.confianza}`);
+});
+
+test('VballNet solver: permite ataque bloqueado (resultado "/") aunque no cruce a fondo rival', () => {
+  const fps = 30;
+  const tInicio = 2.0;
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const ori = zonaAPuntoPista(2, { mitad: 'propia', ladoEquipo: 'cerca' });
+  const red = { x: 7.5, y: 9.2 };
+  const oriV = proyectarPunto(tf.HPistaAVideo, ori.x, ori.y);
+  const redV = proyectarPunto(tf.HPistaAVideo, red.x, red.y);
+  const dets = [];
+
+  for (let f = 0; f <= 10; f++) {
+    const k = f / 10;
+    dets.push({
+      frame: f,
+      t: tInicio + f / fps,
+      visible: true,
+      u: oriV.x + (redV.x - oriV.x) * k,
+      v: (oriV.y - 0.12) + (redV.y - (oriV.y - 0.12)) * k,
+      score: 0.85,
+      radioNorm: 0.016
+    });
+  }
+
+  const res = detectarAtaqueDesdeBalon(dets, { fps, tInicio }, {
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoEquipo: 'cerca',
+    zonaOrigenConocida: 2,
+    resultadoAccion: '/',
+    tReferencia: tInicio + 1.1
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.motor, 'vballnet-onnx');
 });
