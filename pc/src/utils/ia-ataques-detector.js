@@ -1100,8 +1100,10 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
     for (let k = 0; k < cortes.length - 1; k++) {
       const ini = cortes[k];
       const fin = cortes[k + 1];
+      const segPrev = k > 0 ? puntos.slice(cortes[k - 1], ini + 1) : [];
       candidatosSeg.push({
         seg: puntos.slice(ini, fin + 1),
+        segColocacion: segPrev,
         tieneQuiebreInicio: ini > 0,
         tieneQuiebreFin: fin < puntos.length - 1
       });
@@ -1109,6 +1111,7 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
         const fin2 = cortes[k + 2];
         candidatosSeg.push({
           seg: puntos.slice(ini, fin2 + 1),
+          segColocacion: segPrev,
           tieneQuiebreInicio: ini > 0,
           tieneQuiebreFin: fin2 < puntos.length - 1
         });
@@ -1127,7 +1130,17 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
         tieneQuiebreInicio: c.tieneQuiebreInicio,
         tieneQuiebreFin: c.tieneQuiebreFin
       });
-      if (ev && (!mejor || ev.score > mejor.score)) mejor = ev;
+      if (ev && (!mejor || ev.score > mejor.score)) {
+        const col = Array.isArray(c.segColocacion) && c.segColocacion.length >= 2
+          ? c.segColocacion.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v }))
+          : [];
+        mejor = {
+          ...ev,
+          trayectoriaColocacion: col,
+          tiempoColocacion: col.length >= 2 ? col[0].t : 0,
+          puntoColocador: col.length >= 2 ? { u: col[0].u, v: col[0].v } : null
+        };
+      }
     }
   }
 

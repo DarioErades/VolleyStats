@@ -36,6 +36,16 @@ const RESULTADO_DESC = {
   '=': 'error de ataque (fuera o a la red)'
 };
 
+const PUNTO_TRAY_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    segundo: { type: 'NUMBER' },
+    x: { type: 'INTEGER' },
+    y: { type: 'INTEGER' }
+  },
+  required: ['segundo', 'x', 'y']
+};
+
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -48,6 +58,8 @@ const RESPONSE_SCHEMA = {
     golpeo_y: { type: 'INTEGER' },
     destino_x: { type: 'INTEGER' },
     destino_y: { type: 'INTEGER' },
+    trayectoria_colocacion: { type: 'ARRAY', items: PUNTO_TRAY_SCHEMA },
+    trayectoria_ataque: { type: 'ARRAY', items: PUNTO_TRAY_SCHEMA },
     confianza: { type: 'INTEGER' },
     motivo: { type: 'STRING' }
   },
@@ -61,6 +73,8 @@ const RESPONSE_SCHEMA = {
     'golpeo_y',
     'destino_x',
     'destino_y',
+    'trayectoria_colocacion',
+    'trayectoria_ataque',
     'confianza',
     'motivo'
   ]
@@ -208,6 +222,8 @@ export function construirPromptAtaqueGemini({
     '- Identifica el instante exacto (segundo_impacto) y la posición (destino_x, destino_y en 0..1000) donde el balón toca el suelo, es defendido por el rival o toca el bloqueo (NO el rebote posterior).',
     '- Indica zona_destino (entero del 1 al 9 del campo rival, SIN subzona ni letra) y zona_origen (entero del 1 al 9 de nuestro campo).',
     '- Indica golpeo_x, golpeo_y (0..1000) donde está el balón al ser golpeado, y destino_x, destino_y (0..1000) en el impacto/defensa.',
+    '- En "trayectoria_colocacion" devuelve de 4 a 8 puntos ordenados por tiempo ({segundo, x, y} en 0..1000) siguiendo el vuelo del balón desde que sale de las manos del colocador hasta que llega a la mano del atacante en segundo_golpeo (si no se ve la colocación, devuelve []).',
+    '- En "trayectoria_ataque" devuelve de 3 a 6 puntos ordenados por tiempo ({segundo, x, y} en 0..1000) siguiendo el vuelo del balón desde segundo_golpeo hasta segundo_impacto.',
     '- Si no ves claramente ningún ataque de nuestro equipo en el clip, pon detectado=false y confianza=0.',
     '- Escribe en "motivo" una frase muy breve en español (máx 10 palabras), ej: "Remate Z4 diagonal a Z5 defendido".'
   ].filter(Boolean).join('\n');
@@ -280,12 +296,45 @@ export function parsearRespuestaGemini(data, {
   }
 
   const confianza = Math.round(clamp(Number(data.confianza) || 75, 1, 99));
-  const trayectoria = (puntoGolpeo && puntoDestino)
-    ? [
+  const limpiarPuntos = (arr, tMin, tMax) => {
+    if (!Array.isArray(arr)) return [];
+    const pts = [];
+    for (const p of arr) {
+      const s = Number(p?.segundo);
+      const px = Number(p?.x);
+      const py = Number(p?.y);
+      if (![s, px, py].every(Number.isFinite)) continue;
+      if (px < 0 || px > 1000 || py < 0 || py > 1000) continue;
+      pts.push({
+        t: round2(tInicio + clamp(s, tMin, tMax)),
+        u: clamp(px / 1000, 0, 1),
+        v: clamp(py / 1000, 0, 1)
+      });
+    }
+    pts.sort((a, b) => a.t - b.t);
+    return pts;
+  };
+
+  const trayectoriaColocacion = limpiarPuntos(data.trayectoria_colocacion, 0, segGolpe);
+  if (trayectoriaColocacion.length >= 1 && puntoGolpeo) {
+    const ult = trayectoriaColocacion[trayectoriaColocacion.length - 1];
+    if (Math.hypot(ult.u - puntoGolpeo.u, ult.v - puntoGolpeo.v) > 0.015) {
+      trayectoriaColocacion.push({ t: tiempoGolpeo, u: puntoGolpeo.u, v: puntoGolpeo.v });
+    }
+  }
+
+  let trayectoria = limpiarPuntos(data.trayectoria_ataque, segGolpe, segImpacto);
+  if (trayectoria.length < 2 && puntoGolpeo && puntoDestino) {
+    trayectoria = [
       { t: tiempoGolpeo, u: puntoGolpeo.u, v: puntoGolpeo.v },
       { t: tiempoImpacto, u: puntoDestino.u, v: puntoDestino.v }
-    ]
-    : [];
+    ];
+  }
+
+  const tiempoColocacion = trayectoriaColocacion.length >= 2 ? trayectoriaColocacion[0].t : 0;
+  const puntoColocador = trayectoriaColocacion.length >= 2
+    ? { u: trayectoriaColocacion[0].u, v: trayectoriaColocacion[0].v }
+    : null;
 
   return {
     detectado: true,
@@ -296,11 +345,14 @@ export function parsearRespuestaGemini(data, {
     zonaDestino: direccionModo === 'conos' ? 0 : zonaDestino,
     subzonaDestino: '',
     conoDestino,
+    tiempoColocacion,
     tiempoGolpeo,
     tiempoImpacto,
+    puntoColocador,
     puntoOrigen: puntoGolpeo,
     puntoGolpeo,
     puntoDestino,
+    trayectoriaColocacion,
     trayectoria,
     fueraDePista,
     motivo: String(data.motivo || '').trim().slice(0, 140)

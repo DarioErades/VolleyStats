@@ -75,6 +75,16 @@ test('parsearRespuestaGemini devuelve zona sin subzona y tiempo corregido', () =
     golpeo_y: 230,
     destino_x: 320,
     destino_y: 720,
+    trayectoria_colocacion: [
+      { segundo: 1.9, x: 480, y: 360 },
+      { segundo: 2.3, x: 560, y: 210 },
+      { segundo: 2.8, x: 640, y: 230 }
+    ],
+    trayectoria_ataque: [
+      { segundo: 2.8, x: 640, y: 230 },
+      { segundo: 3.1, x: 480, y: 470 },
+      { segundo: 3.4, x: 320, y: 720 }
+    ],
     confianza: 92,
     motivo: 'Remate Z4 diagonal a Z5'
   }, {
@@ -91,10 +101,12 @@ test('parsearRespuestaGemini devuelve zona sin subzona y tiempo corregido', () =
   assert.equal(res.zonaOrigen, 4);
   assert.equal(res.zonaDestino, 5);
   assert.equal(res.subzonaDestino, '');
+  assert.equal(res.tiempoColocacion, 101.9);
   assert.equal(res.tiempoGolpeo, 102.8);
   assert.equal(res.tiempoImpacto, 103.4);
   assert.equal(res.confianza, 92);
-  assert.equal(res.trayectoria.length, 2);
+  assert.equal(res.trayectoriaColocacion.length, 3);
+  assert.equal(res.trayectoria.length, 3);
 });
 
 test('parsearRespuestaGemini maneja detectado=false', () => {
