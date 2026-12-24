@@ -588,7 +588,7 @@ export function registerIaPista() {
         <div class="ia-page-motor-bar">
           <div class="ia-filtros" style="width:390px;">
             <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">✨ Gemini API</button>
-            <button type="button" class="ia-filtro-btn ${motor === 'ensemble' ? 'active' : ''}" data-ia-motor="ensemble" title="Combina VballNetV4c (512p) + VballNetGridV3 (768p) al estilo Volleyball-Metrics">📊 Volleyball-Metrics</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'ensemble' ? 'active' : ''}" data-ia-motor="ensemble" title="Combina VballNetV4c (512p) + VballNetGridV3 (1024p) al estilo Volleyball-Metrics">📊 Volleyball-Metrics</button>
             <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 VballNet</button>
           </div>
           ${motor === 'gemini' ? `
@@ -600,7 +600,7 @@ export function registerIaPista() {
             </select>
             <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-gem-probar" ${probandoGemini || !gemListo ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : '✓ Probar'}</button>
           ` : motor === 'ensemble' ? `
-            <span class="ia-badge ${ensListo ? 'ok' : 'pendiente'}">${ensListo ? '📊 V4c + GridV3 (768p) · Listo' : '📊 Ensemble V4c + GridV3 (~5.7 MB, gratis)'}</span>
+            <span class="ia-badge ${ensListo ? 'ok' : 'pendiente'}">${ensListo ? '📊 V4c + GridV3 (1024p) · Listo' : '📊 Ensemble V4c + GridV3 (~5.7 MB, gratis)'}</span>
             ${!ensListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-ens" ${descargandoModelo ? 'disabled' : ''}>${descargandoModelo ? 'Descargando…' : '⬇ Descargar 2 modelos'}</button>` : ''}
           ` : `
             <span class="ia-badge ${modListo ? 'ok' : 'pendiente'}">${modListo ? `🧠 ${escapeHtml(estadoModelo.nombre)} · Listo` : '🧠 Modelo local (~1 MB)'}</span>

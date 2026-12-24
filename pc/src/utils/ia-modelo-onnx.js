@@ -20,8 +20,8 @@ export const MODELO_GRID_V3 = {
   url: 'https://raw.githubusercontent.com/asigatchov/fast-volleyball-tracking-inference/master/models/VballNetGridV3_seq9_grayscale_20260908_225156.onnx',
   tamanoAproxBytes: 4720178,
   seq: 9,
-  ancho: 768,
-  alto: 432
+  ancho: 1024,
+  alto: 576
 };
 
 const CONFIG_FILE = 'modelo-config.json';
@@ -402,8 +402,11 @@ export async function cargarSesionModelo(rutaModelo) {
 
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
-  const inputMeta = session.inputMetadata?.[0];
-  const dims = Array.isArray(inputMeta?.dimensions) ? inputMeta.dimensions : [];
+  const metaMap = session.inputMetadata;
+  const inputMeta = Array.isArray(metaMap) ? metaMap[0] : (metaMap?.[inputName] || Object.values(metaMap || {})[0]);
+  const dims = Array.isArray(inputMeta?.shape)
+    ? inputMeta.shape
+    : (Array.isArray(inputMeta?.dimensions) ? inputMeta.dimensions : []);
   const esGrid = /grid/i.test(path.basename(rutaModelo));
   const seq = leerDimension(dims[1], MODELO_DEFECTO.seq);
   const alto = leerDimension(dims[2], esGrid ? MODELO_GRID_V3.alto : MODELO_DEFECTO.alto);
