@@ -104,6 +104,9 @@ export function crearControladorIA({
   let onKeyEsc = null;
   let soloSinDireccion = true;
   let slowMoCleanup = null;
+  let estadoModelo = null;
+  let modeloCargando = false;
+  let descargandoModelo = false;
 
   const getIaConfig = () => normalizarIaConfig(getState()?.partido?.ia_config);
   const getModoDireccion = () => (getOpcionesCodigos?.().direccionAtaque === 'conos' ? 'conos' : 'zonas');
@@ -365,6 +368,9 @@ export function crearControladorIA({
     }
     if (ori) {
       partes.push(`<circle cx="${ori.u * 1000}" cy="${ori.v * 1000}" r="14" class="ia-pt-origen" />`);
+    }
+    if (item.puntoGolpeo && (!ori || Math.hypot(item.puntoGolpeo.u - ori.u, item.puntoGolpeo.v - ori.v) > 0.015)) {
+      partes.push(`<circle cx="${item.puntoGolpeo.u * 1000}" cy="${item.puntoGolpeo.v * 1000}" r="10" class="ia-pt-golpeo" />`);
     }
     if (dst) {
       const x = dst.u * 1000;
@@ -677,6 +683,15 @@ export function crearControladorIA({
       progreso = { actual: 0, total: 0, porcentaje: Math.round(p?.percent || 0), texto: `Descargando: ${p?.text || ''}` };
       actualizarProgresoDOM();
     });
+    window.apiPista.onIaModeloProgreso?.((p) => {
+      progreso = {
+        actual: 0,
+        total: 0,
+        porcentaje: Math.round(p?.porcentaje || 0),
+        texto: `Descargando modelo IA: ${Math.round(p?.porcentaje || 0)}%`
+      };
+      actualizarProgresoDOM();
+    });
     window.apiPista.onIaProgreso?.((p) => {
       progreso = {
         actual: p.actual,
@@ -695,8 +710,8 @@ export function crearControladorIA({
         setNumero,
         accionIds,
         soloSinDireccion: accionIds ? false : soloSinDireccion,
-        ventanaAntes: Number(prefs.iaVentanaAntes) || 4.0,
-        ventanaDespues: Number(prefs.iaVentanaDespues) || 0.8,
+        ventanaAntes: Number(prefs.iaVentanaAntes) || 4.5,
+        ventanaDespues: Number(prefs.iaVentanaDespues) || 1.0,
         direccionModo: getModoDireccion()
       });
 
@@ -728,6 +743,9 @@ export function crearControladorIA({
     } finally {
       analizarEnCurso = false;
       progreso = { actual: 0, total: 0, porcentaje: 0, texto: '' };
+      if (window.apiPista.estadoModeloIA) {
+        window.apiPista.estadoModeloIA().then((est) => { estadoModelo = est; renderPanel(); }).catch(() => {});
+      }
       renderPanel();
       actualizarOverlay();
     }
@@ -750,7 +768,7 @@ export function crearControladorIA({
     const wrap = document.getElementById('ia-progreso-wrap');
     const bar = document.getElementById('ia-progreso-bar');
     const txt = document.getElementById('ia-progreso-txt');
-    if (wrap) wrap.style.display = analizarEnCurso ? 'block' : 'none';
+    if (wrap) wrap.style.display = (analizarEnCurso || descargandoModelo) ? 'block' : 'none';
     if (bar) bar.style.width = `${Math.min(100, Math.max(0, progreso.porcentaje || 0))}%`;
     if (txt) txt.textContent = progreso.texto || `${progreso.porcentaje || 0}%`;
   }
@@ -910,7 +928,19 @@ export function crearControladorIA({
       </div>`;
   }
 
+  async function cargarEstadoModelo() {
+    if (modeloCargando || !window.apiPista.estadoModeloIA) return;
+    modeloCargando = true;
+    try {
+      estadoModelo = await window.apiPista.estadoModeloIA();
+      if (tabActiva === 'ataques') renderPanel({ preservarFoco: true });
+    } catch { /* noop */ } finally {
+      modeloCargando = false;
+    }
+  }
+
   function renderTabAtaques(cfg, state, prefs) {
+    if (!estadoModelo && !modeloCargando) cargarEstadoModelo();
     const setVista = getSetVista(state);
     const sets = setsDisponibles(state);
     const umbral = Number(prefs.iaUmbralAuto) || 75;
@@ -922,9 +952,23 @@ export function crearControladorIA({
     const numPend = [...cola.values()].filter((it) => it.estado === 'pendiente').length;
     const numSeguros = [...cola.values()].filter((it) => it.estado === 'pendiente' && it.detectado && it.confianza >= umbral).length;
     const sinVideoLocal = !document.getElementById('local-video');
+    const modListo = Boolean(estadoModelo?.listo);
+    const modNombre = escapeHtml(estadoModelo?.nombre || 'VballNetV4c');
+    const modBadge = descargandoModelo
+      ? '<span class="ia-badge pendiente">🧠 Descargando…</span>'
+      : modListo
+        ? `<span class="ia-badge ok">🧠 ${modNombre} · Listo</span>`
+        : '<span class="ia-badge pendiente">🧠 Modelo IA (~1 MB, gratis)</span>';
 
     return `
       <div class="ia-seccion">
+        <div class="ia-fila-estado" style="margin-bottom:6px;">
+          ${modBadge}
+          <div style="display:flex;gap:4px;">
+            ${!modListo ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-descargar-modelo" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-modelo-local" title="Seleccionar archivo .onnx local" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>📂 .onnx</button>
+          </div>
+        </div>
         ${sinVideoLocal ? '<div class="ia-aviso">Usa un vídeo local (o descarga el de YouTube) para ejecutar la detección automática.</div>' : ''}
         <div class="ia-botones-analisis" style="grid-template-columns: auto 1fr 1fr;">
           <select id="ia-set-analizar" class="form-input" style="padding:4px 6px;font-size:12px" title="Set a analizar">
@@ -937,7 +981,7 @@ export function crearControladorIA({
           <input type="checkbox" id="ia-chk-solo-sin" ${soloSinDireccion ? 'checked' : ''}>
           <span>Solo ataques sin dirección asignada</span>
         </label>
-        <div id="ia-progreso-wrap" class="ia-progreso-wrap" style="display:${analizarEnCurso ? 'block' : 'none'}">
+        <div id="ia-progreso-wrap" class="ia-progreso-wrap" style="display:${analizarEnCurso || descargandoModelo ? 'block' : 'none'}">
           <div class="ia-progreso"><div id="ia-progreso-bar" style="width:${progreso.porcentaje || 0}%"></div></div>
           <div class="ia-progreso-pie">
             <span id="ia-progreso-txt">${escapeHtml(progreso.texto || `${progreso.porcentaje || 0}%`)}</span>
@@ -947,8 +991,8 @@ export function crearControladorIA({
         <details class="ia-detalles">
           <summary>Ajustes de detección</summary>
           <div class="ia-grid-ajustes">
-            <label>Antes (s)<input type="number" id="ia-pref-antes" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaAntes ?? 4.0}"></label>
-            <label>Después (s)<input type="number" id="ia-pref-despues" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaDespues ?? 0.8}"></label>
+            <label>Antes (s)<input type="number" id="ia-pref-antes" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaAntes ?? 4.5}"></label>
+            <label>Después (s)<input type="number" id="ia-pref-despues" class="form-input ia-num-mini" step="0.5" min="0.5" max="8" value="${prefs.iaVentanaDespues ?? 1.0}"></label>
             <label>Umbral (%)<input type="number" id="ia-pref-umbral" class="form-input ia-num-mini" step="5" min="30" max="99" value="${umbral}"></label>
           </div>
           <label class="ia-check">
@@ -1206,6 +1250,44 @@ export function crearControladorIA({
       guardarIaConfig({ cambioSet5: { ...cfg.cambioSet5, puntoCambio } });
     });
 
+    cont.querySelector('#ia-btn-descargar-modelo')?.addEventListener('click', async () => {
+      if (descargandoModelo || !window.apiPista.descargarModeloIA) return;
+      descargandoModelo = true;
+      progreso = { actual: 0, total: 0, porcentaje: 0, texto: 'Descargando modelo IA: 0%' };
+      renderPanel();
+      window.apiPista.onIaModeloProgreso?.((p) => {
+        progreso = {
+          actual: 0,
+          total: 0,
+          porcentaje: Math.round(p?.porcentaje || 0),
+          texto: `Descargando modelo IA: ${Math.round(p?.porcentaje || 0)}%`
+        };
+        actualizarProgresoDOM();
+      });
+      try {
+        estadoModelo = await window.apiPista.descargarModeloIA();
+        showToast(`Modelo ${estadoModelo?.nombre || 'VballNetV4c'} descargado y listo`, 'success');
+      } catch (err) {
+        showToast(`No se pudo descargar el modelo: ${err.message || err}`, 'error');
+      } finally {
+        descargandoModelo = false;
+        progreso = { actual: 0, total: 0, porcentaje: 0, texto: '' };
+        renderPanel();
+      }
+    });
+    cont.querySelector('#ia-btn-modelo-local')?.addEventListener('click', async () => {
+      if (!window.apiPista.elegirModeloLocalIA) return;
+      try {
+        const res = await window.apiPista.elegirModeloLocalIA();
+        if (res) {
+          estadoModelo = res;
+          showToast(`Modelo cargado: ${res.nombre}`, 'success');
+          renderPanel();
+        }
+      } catch (err) {
+        showToast(`Modelo no válido: ${err.message || err}`, 'error');
+      }
+    });
     cont.querySelector('#ia-set-analizar')?.addEventListener('change', (e) => {
       setSeleccionado = Number(e.target.value) || 1;
       renderPanel();
@@ -1224,10 +1306,10 @@ export function crearControladorIA({
       soloSinDireccion = e.target.checked;
     });
     cont.querySelector('#ia-pref-antes')?.addEventListener('change', (e) => {
-      savePrefs({ iaVentanaAntes: Math.max(0.5, Math.min(8, Number(e.target.value) || 4.0)) });
+      savePrefs({ iaVentanaAntes: Math.max(0.5, Math.min(8, Number(e.target.value) || 4.5)) });
     });
     cont.querySelector('#ia-pref-despues')?.addEventListener('change', (e) => {
-      savePrefs({ iaVentanaDespues: Math.max(0.5, Math.min(8, Number(e.target.value) || 0.8)) });
+      savePrefs({ iaVentanaDespues: Math.max(0.5, Math.min(8, Number(e.target.value) || 1.0)) });
     });
     cont.querySelector('#ia-pref-umbral')?.addEventListener('change', (e) => {
       savePrefs({ iaUmbralAuto: Math.max(30, Math.min(99, Math.round(Number(e.target.value) || 75))) });
