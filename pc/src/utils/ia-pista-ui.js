@@ -11,7 +11,10 @@ import {
   puntoPistaAZona,
   puntoPistaACono,
   zonaAPuntoPista,
-  mallaPistaEnVideo
+  mallaPistaEnVideo,
+  esquinasEnTiempo,
+  upsertCalibracion,
+  eliminarCalibracion
 } from './ia-pista-geometria.js';
 import {
   esAccionFinalizadora,
@@ -74,8 +77,13 @@ export function crearControladorIA({
 }) {
   let tabActiva = 'campo';
   let calibrando = false;
+  let calibrandoIndice = null;
+  let calibrandoDesde = 0;
   let esquinasBorrador = [];
   let indiceDrag = -1;
+  let ultimoIndiceCalibVideo = -1;
+  let videoEscuchado = null;
+  let onVideoTiempoCambio = null;
   let resizeObserver = null;
   let overlayEl = null;
   let barraEl = null;
@@ -134,14 +142,47 @@ export function crearControladorIA({
 
   async function guardarIaConfig(parcial) {
     const actual = getIaConfig();
-    const nuevo = normalizarIaConfig({ ...actual, ...parcial });
+    const base = { ...actual, ...parcial };
+    if (Array.isArray(parcial?.calibraciones)) base.esquinas = null;
+    const nuevo = normalizarIaConfig(base);
     const raw = JSON.stringify(nuevo);
     await onGuardarIaConfig(raw);
     renderPanel();
     actualizarOverlay();
   }
 
+  function desenlazarTiempoVideo() {
+    if (videoEscuchado && onVideoTiempoCambio) {
+      videoEscuchado.removeEventListener('timeupdate', onVideoTiempoCambio);
+      videoEscuchado.removeEventListener('seeked', onVideoTiempoCambio);
+    }
+    videoEscuchado = null;
+    onVideoTiempoCambio = null;
+  }
+
+  function enlazarTiempoVideo() {
+    const videoEl = document.getElementById('local-video');
+    if (videoEl === videoEscuchado) return;
+    desenlazarTiempoVideo();
+    if (!videoEl) return;
+    videoEscuchado = videoEl;
+    onVideoTiempoCambio = () => {
+      const cfg = getIaConfig();
+      const activa = esquinasEnTiempo(cfg, videoEl.currentTime || 0);
+      const idx = activa ? activa.indice : -1;
+      if (idx === ultimoIndiceCalibVideo) return;
+      ultimoIndiceCalibVideo = idx;
+      if (!calibrando && seleccionadoId == null) {
+        if (cfg.mostrarMalla) actualizarOverlay();
+        if (tabActiva === 'campo') renderPanel({ preservarFoco: true });
+      }
+    };
+    videoEl.addEventListener('timeupdate', onVideoTiempoCambio);
+    videoEl.addEventListener('seeked', onVideoTiempoCambio);
+  }
+
   function destruirOverlay() {
+    desenlazarTiempoVideo();
     if (resizeObserver) {
       resizeObserver.disconnect();
       resizeObserver = null;
@@ -222,10 +263,16 @@ export function crearControladorIA({
     const lado = ladoDeSetVista(cfg, state, setVista);
     const pasoTxt = esquinasBorrador.length < 4
       ? `Marca esquina ${NOMBRES_ESQUINA[esquinasBorrador.length]}`
-      : `Pista (todo el partido) · Vista S${setVista}: ${lado === 'cerca' ? 'Cerca' : 'Lejos'}`;
+      : `Arrastra esquinas · Vista S${setVista}: ${lado === 'cerca' ? 'Cerca' : 'Lejos'}`;
     barraEl.innerHTML = `
       <span class="ia-calib-texto">${escapeHtml(pasoTxt)}</span>
       <div class="ia-calib-acciones">
+        <label class="ia-calib-desde" title="A partir de qué segundo del vídeo se aplica esta pista">
+          <span>Desde</span>
+          <input type="number" data-calib="desde" class="form-input ia-num-mini" min="0" step="1" value="${calibrandoDesde}">
+          <span>(${formatTimestamp(calibrandoDesde)})</span>
+        </label>
+        <button type="button" class="btn btn-sm btn-secondary" data-calib="desde-actual" title="Usar el tiempo actual del vídeo">📍</button>
         ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" data-calib="plantilla">Usar plantilla</button>' : ''}
         <select data-calib="set" class="form-input" style="width:auto;padding:2px 6px;font-size:11px" title="Set para previsualizar la malla">
           ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>Set ${s}</option>`).join('')}
@@ -235,6 +282,16 @@ export function crearControladorIA({
         <button type="button" class="btn btn-sm btn-primary" data-calib="guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>✓ Guardar</button>
         <button type="button" class="btn btn-sm btn-secondary" data-calib="cancelar">Cancelar</button>
       </div>`;
+    barraEl.querySelector('[data-calib="desde"]')?.addEventListener('change', (e) => {
+      e.stopPropagation();
+      calibrandoDesde = Math.max(0, round2(Number(e.target.value) || 0));
+      actualizarBarraCalibracion();
+    });
+    barraEl.querySelector('[data-calib="desde-actual"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      calibrandoDesde = Math.max(0, round2(Number(getVideoTimestamp?.()) || 0));
+      actualizarBarraCalibracion();
+    });
     barraEl.querySelector('[data-calib="plantilla"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       esquinasBorrador = ESQUINAS_POR_DEFECTO.map((p) => ({ ...p }));
@@ -264,9 +321,12 @@ export function crearControladorIA({
         showToast(val.error, 'warning');
         return;
       }
-      await guardarIaConfig({ esquinas: esquinasBorrador.map((p) => ({ u: round2(p.u * 100) / 100, v: round2(p.v * 100) / 100 })) });
+      const limpias = esquinasBorrador.map((p) => ({ u: round2(p.u * 100) / 100, v: round2(p.v * 100) / 100 }));
+      const nuevo = upsertCalibracion(cfg, { desde: calibrandoDesde, esquinas: limpias, indiceEditar: calibrandoIndice });
+      const desdeGuardado = calibrandoDesde;
+      await guardarIaConfig({ calibraciones: nuevo.calibraciones });
       salirCalibracion();
-      showToast('Pista calibrada para este partido', 'success');
+      showToast(`Pista guardada desde ${formatTimestamp(desdeGuardado)}`, 'success');
     });
     barraEl.querySelector('[data-calib="cancelar"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -359,8 +419,11 @@ export function crearControladorIA({
           <text x="${p.u * 1000}" y="${p.v * 1000 + 6}" class="ia-handle-num">${i + 1}</text>
         </g>`).join('');
     } else {
-      if (cfg.mostrarMalla && cfg.esquinas) {
-        const tf = crearTransformacionPista(cfg.esquinas);
+      enlazarTiempoVideo();
+      if (cfg.mostrarMalla && cfg.calibraciones.length) {
+        const tiempoRef = itemRev ? itemRev.videoTimestamp : (Number(getVideoTimestamp?.()) || 0);
+        const activa = esquinasEnTiempo(cfg, tiempoRef);
+        const tf = activa ? crearTransformacionPista(activa.esquinas) : null;
         const setMostrar = itemRev ? itemRev.setNumero : setVista;
         const ladoMostrar = itemRev ? itemRev.ladoEquipo : ladoVista;
         if (tf) contenido += svgMalla(tf, ladoMostrar, setMostrar);
@@ -418,8 +481,9 @@ export function crearControladorIA({
   function recalcularItemPorClic(accionId, u, v, esOrigen) {
     const item = cola.get(accionId);
     const cfg = getIaConfig();
-    if (!item || !cfg.esquinas) return;
-    const tf = crearTransformacionPista(cfg.esquinas);
+    const activa = item ? esquinasEnTiempo(cfg, item.videoTimestamp) : null;
+    if (!item || !activa) return;
+    const tf = crearTransformacionPista(activa.esquinas);
     if (!tf) return;
     const pM = proyectarPunto(tf.HVideoAPista, u, v);
     if (!pM) return;
@@ -453,13 +517,27 @@ export function crearControladorIA({
     actualizarOverlay();
   }
 
-  function iniciarCalibracion() {
+  function iniciarCalibracion({ indice = null, desde = null } = {}) {
     if (!document.getElementById('local-video')) {
       showToast('Abre un vídeo local (o descarga el de YouTube) para calibrar la pista', 'warning');
       return;
     }
     const cfg = getIaConfig();
-    esquinasBorrador = cfg.esquinas ? cfg.esquinas.map((p) => ({ ...p })) : [];
+    if (Number.isInteger(indice) && cfg.calibraciones[indice]) {
+      const cal = cfg.calibraciones[indice];
+      calibrandoIndice = indice;
+      calibrandoDesde = cal.desde;
+      esquinasBorrador = cal.esquinas.map((p) => ({ ...p }));
+    } else if (!cfg.calibraciones.length) {
+      calibrandoIndice = null;
+      calibrandoDesde = desde != null ? Math.max(0, round2(Number(desde) || 0)) : 0;
+      esquinasBorrador = [];
+    } else {
+      calibrandoIndice = null;
+      calibrandoDesde = desde != null ? Math.max(0, round2(Number(desde) || 0)) : Math.max(0, round2(Number(getVideoTimestamp?.()) || 0));
+      const activa = esquinasEnTiempo(cfg, calibrandoDesde);
+      esquinasBorrador = activa ? activa.esquinas.map((p) => ({ ...p })) : [];
+    }
     calibrando = true;
     seleccionadoId = null;
     if (!onKeyEsc) {
@@ -479,6 +557,7 @@ export function crearControladorIA({
 
   function salirCalibracion() {
     calibrando = false;
+    calibrandoIndice = null;
     indiceDrag = -1;
     if (onKeyEsc) {
       document.removeEventListener('keydown', onKeyEsc, true);
@@ -656,14 +735,15 @@ export function crearControladorIA({
 
   function crearRevisionManual(accion) {
     const cfg = getIaConfig();
-    if (!cfg.esquinas) {
+    const activa = esquinasEnTiempo(cfg, accion.video_timestamp);
+    if (!activa) {
       showToast('Calibra primero la pista para marcar la dirección en el vídeo', 'warning');
       tabActiva = 'campo';
       renderPanel();
       return;
     }
     const ladoEquipo = ladoEquipoEnAccion(cfg, accion.set_numero, accion.marcador_pre_local, accion.marcador_pre_rival);
-    const tf = crearTransformacionPista(cfg.esquinas);
+    const tf = crearTransformacionPista(activa.esquinas);
     let puntoOrigen = null;
     if (tf && Number(accion.zona_origen) > 0) {
       const pM = zonaAPuntoPista(Number(accion.zona_origen), { mitad: 'propia', ladoEquipo });
@@ -721,14 +801,35 @@ export function crearControladorIA({
   function renderTabCampo(cfg, state) {
     const setVista = getSetVista(state);
     const ladoVista = ladoDeSetVista(cfg, state, setVista);
+    const numCalib = cfg.calibraciones.length;
+    const tActual = Number(getVideoTimestamp?.()) || 0;
+    const activaAhora = esquinasEnTiempo(cfg, tActual);
+    const badgeTxt = numCalib === 0 ? '⚠ Sin calibrar' : (numCalib === 1 ? '✓ Pista calibrada' : `✓ ${numCalib} calibraciones`);
     return `
       <div class="ia-seccion">
         <div class="ia-fila-estado">
-          <span class="ia-badge ${cfg.esquinas ? 'ok' : 'pendiente'}">${cfg.esquinas ? '✓ Pista calibrada' : '⚠ Sin calibrar'}</span>
-          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calibrar">${calibrando ? 'Editando…' : (cfg.esquinas ? '📐 Recalibrar' : '📐 Calibrar pista')}</button>
+          <span class="ia-badge ${numCalib ? 'ok' : 'pendiente'}">${badgeTxt}</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calibrar">${calibrando && calibrandoIndice !== null ? 'Editando…' : (numCalib ? '📐 Recalibrar' : '📐 Calibrar pista')}</button>
+            ${numCalib ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cambio-camara" title="Añadir otra calibración si se movió la cámara a partir de este segundo">+ Cambio cámara aquí</button>' : ''}
+          </div>
         </div>
+        ${numCalib ? `
+          <div class="ia-calib-lista">
+            ${cfg.calibraciones.map((c, idx) => `
+              <div class="ia-calib-item ${activaAhora?.indice === idx ? 'activa' : ''}">
+                <button type="button" class="ia-tiempo-ir" data-calib-ir="${c.desde}" title="Saltar al inicio de esta calibración">
+                  <span>Desde ${formatTimestamp(c.desde)}</span>
+                  ${activaAhora?.indice === idx ? '<small>activa</small>' : ''}
+                </button>
+                <div class="ia-tiempo-btns">
+                  <button type="button" data-calib-edit="${idx}" title="Editar esta calibración">✏️</button>
+                  <button type="button" data-calib-del="${idx}" title="Eliminar esta calibración">🗑️</button>
+                </div>
+              </div>`).join('')}
+          </div>` : ''}
         <label class="ia-check">
-          <input type="checkbox" id="ia-chk-malla" ${cfg.mostrarMalla ? 'checked' : ''} ${cfg.esquinas ? '' : 'disabled'}>
+          <input type="checkbox" id="ia-chk-malla" ${cfg.mostrarMalla ? 'checked' : ''} ${numCalib ? '' : 'disabled'}>
           <span>Mostrar malla y zonas en el vídeo (Set ${setVista}: <strong>${ladoVista === 'cerca' ? 'Cerca' : 'Lejos'}</strong>)</span>
         </label>
       </div>
@@ -979,7 +1080,40 @@ export function crearControladorIA({
 
     cont.querySelector('#ia-btn-calibrar')?.addEventListener('click', () => {
       if (calibrando) salirCalibracion();
-      else iniciarCalibracion();
+      else {
+        const cfg = getIaConfig();
+        const activa = esquinasEnTiempo(cfg, Number(getVideoTimestamp?.()) || 0);
+        iniciarCalibracion({ indice: activa ? activa.indice : null });
+      }
+    });
+    cont.querySelector('#ia-btn-cambio-camara')?.addEventListener('click', () => {
+      iniciarCalibracion({ indice: null, desde: Math.max(0, round2(Number(getVideoTimestamp?.()) || 0)) });
+    });
+    cont.querySelectorAll('[data-calib-ir]').forEach((btn) => {
+      btn.addEventListener('click', () => seekVideoTo?.(Number(btn.dataset.calibIr)));
+    });
+    cont.querySelectorAll('[data-calib-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.calibEdit);
+        const cfg = getIaConfig();
+        const cal = cfg.calibraciones[idx];
+        if (!cal) return;
+        const video = document.getElementById('local-video');
+        if (video) { video.pause(); video.currentTime = cal.desde; }
+        iniciarCalibracion({ indice: idx });
+      });
+    });
+    cont.querySelectorAll('[data-calib-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.calibDel);
+        const cfg = getIaConfig();
+        const cal = cfg.calibraciones[idx];
+        if (!cal) return;
+        if (!confirm(`¿Eliminar la calibración desde ${formatTimestamp(cal.desde)}?`)) return;
+        const nuevo = eliminarCalibracion(cfg, idx);
+        await guardarIaConfig({ calibraciones: nuevo.calibraciones });
+        showToast('Calibración eliminada', 'info');
+      });
     });
     cont.querySelector('#ia-chk-malla')?.addEventListener('change', (e) => {
       guardarIaConfig({ mostrarMalla: e.target.checked });
@@ -1183,7 +1317,8 @@ export function crearControladorIA({
     });
   }
 
-  return {
+    enlazarTiempoVideo();
+    return {
     renderPanel,
     actualizarOverlay,
     iniciarCalibracion,
@@ -1191,7 +1326,7 @@ export function crearControladorIA({
     revisarAccionManual: crearRevisionManual,
     analizarRecienGuardados: (accionIds) => {
       const cfg = getIaConfig();
-      if (!cfg.esquinas || !document.getElementById('local-video') || !accionIds?.length) return;
+      if (!cfg.calibraciones.length || !document.getElementById('local-video') || !accionIds?.length) return;
       ejecutarAnalisis({ accionIds, autoAplicar: true });
     },
     destroy: () => {

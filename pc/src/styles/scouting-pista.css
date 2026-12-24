@@ -1059,4 +1059,9 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .ia-etiqueta-txt { fill: #f8fafc; font-size: 16px; font-weight: 800; text-anchor: middle; font-family: var(--font-mono); pointer-events: none; }
 .ia-calib-barra { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; border-radius: 10px; padding: 6px 10px; max-width: calc(100% - 20px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
 .ia-calib-texto { color: #e2e8f0; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.ia-calib-acciones { display: flex; gap: 4px; flex-wrap: wrap; }
+.ia-calib-acciones { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.ia-calib-desde { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #cbd5e1; white-space: nowrap; }
+.ia-calib-lista { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; }
+.ia-calib-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); }
+.ia-calib-item.activa { border-color: var(--accent-primary); background: rgba(59, 130, 246, 0.12); }
+.ia-calib-item .ia-tiempo-ir small { color: #34d399; font-weight: 700; text-transform: uppercase; font-size: 10px; }
