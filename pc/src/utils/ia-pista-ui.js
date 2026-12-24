@@ -86,7 +86,8 @@ export function crearControladorIA({
   let seleccionadoId = null;
   let ultimoDeshacerTiempos = null;
   let previewSilbatos = null;
-  let tiemposFiltroAlcance = 'set';
+  let setSeleccionado = null;
+  let tiemposFiltroAlcance = null;
   let tiemposFiltroTipo = 'finalizadoras';
   let tiemposDelta = -1;
   let tiemposMargenSilbato = 1.5;
@@ -96,6 +97,40 @@ export function crearControladorIA({
 
   const getIaConfig = () => normalizarIaConfig(getState()?.partido?.ia_config);
   const getModoDireccion = () => (getOpcionesCodigos?.().direccionAtaque === 'conos' ? 'conos' : 'zonas');
+
+  function setsDisponibles(state) {
+    const nums = [...new Set((state?.acciones || [])
+      .filter((a) => a.tipo_accion !== 'fin_set')
+      .map((a) => Number(a.set_numero))
+      .filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+    return nums.length ? nums : [Number(state?.setActual) || 1];
+  }
+
+  function getSetVista(state) {
+    if (setSeleccionado != null && Number.isInteger(setSeleccionado) && setSeleccionado > 0) return setSeleccionado;
+    const disponibles = setsDisponibles(state);
+    const actual = Number(state?.setActual) || 1;
+    if (disponibles.includes(actual)) return actual;
+    return disponibles[0];
+  }
+
+  function getAlcanceTiempos(state) {
+    if (tiemposFiltroAlcance === 'partido') return { valor: 'partido', alcance: 'partido', setNumero: getSetVista(state) };
+    const disponibles = setsDisponibles(state);
+    if (tiemposFiltroAlcance != null && disponibles.includes(Number(tiemposFiltroAlcance))) {
+      return { valor: String(tiemposFiltroAlcance), alcance: 'set', setNumero: Number(tiemposFiltroAlcance) };
+    }
+    const actual = Number(state?.setActual) || 1;
+    if (!disponibles.includes(actual) && disponibles.length) {
+      return { valor: 'partido', alcance: 'partido', setNumero: disponibles[0] };
+    }
+    return { valor: String(getSetVista(state)), alcance: 'set', setNumero: getSetVista(state) };
+  }
+
+  function ladoDeSetVista(cfg, state, setVista) {
+    const esActual = setVista === Number(state?.setActual);
+    return ladoEquipoEnAccion(cfg, setVista, esActual ? state?.marcadorLocal : 0, esActual ? state?.marcadorRival : 0);
+  }
 
   async function guardarIaConfig(parcial) {
     const actual = getIaConfig();
@@ -180,17 +215,22 @@ export function crearControladorIA({
       barraEl.className = 'ia-calib-barra';
       vc.appendChild(barraEl);
     }
-    const setActual = Number(getState()?.setActual) || 1;
+    const state = getState();
+    const setVista = getSetVista(state);
+    const sets = setsDisponibles(state);
     const cfg = getIaConfig();
-    const lado = ladoEquipoEnAccion(cfg, setActual, getState()?.marcadorLocal, getState()?.marcadorRival);
+    const lado = ladoDeSetVista(cfg, state, setVista);
     const pasoTxt = esquinasBorrador.length < 4
       ? `Marca esquina ${NOMBRES_ESQUINA[esquinasBorrador.length]}`
-      : `Arrastra las esquinas · Set ${setActual}: ${lado === 'cerca' ? 'Cerca' : 'Lejos'}`;
+      : `Pista (todo el partido) · Vista S${setVista}: ${lado === 'cerca' ? 'Cerca' : 'Lejos'}`;
     barraEl.innerHTML = `
       <span class="ia-calib-texto">${escapeHtml(pasoTxt)}</span>
       <div class="ia-calib-acciones">
         ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" data-calib="plantilla">Usar plantilla</button>' : ''}
-        <button type="button" class="btn btn-sm btn-secondary" data-calib="invertir" title="Intercambiar campo del set actual">⇄ Set ${setActual}</button>
+        <select data-calib="set" class="form-input" style="width:auto;padding:2px 6px;font-size:11px" title="Set para previsualizar la malla">
+          ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>Set ${s}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-sm btn-secondary" data-calib="invertir" title="Intercambiar campo del set seleccionado">⇄ Set ${setVista}</button>
         <button type="button" class="btn btn-sm btn-secondary" data-calib="limpiar">↺</button>
         <button type="button" class="btn btn-sm btn-primary" data-calib="guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>✓ Guardar</button>
         <button type="button" class="btn btn-sm btn-secondary" data-calib="cancelar">Cancelar</button>
@@ -200,10 +240,16 @@ export function crearControladorIA({
       esquinasBorrador = ESQUINAS_POR_DEFECTO.map((p) => ({ ...p }));
       actualizarOverlay();
     });
+    barraEl.querySelector('[data-calib="set"]')?.addEventListener('change', (e) => {
+      e.stopPropagation();
+      setSeleccionado = Number(e.target.value) || 1;
+      actualizarOverlay();
+      renderPanel();
+    });
     barraEl.querySelector('[data-calib="invertir"]')?.addEventListener('click', async (e) => {
       e.stopPropagation();
       const nuevoLado = lado === 'cerca' ? 'lejos' : 'cerca';
-      const ladoSet = { ...cfg.ladoSet, [setActual]: nuevoLado };
+      const ladoSet = { ...cfg.ladoSet, [setVista]: nuevoLado };
       await guardarIaConfig({ ladoSet });
     });
     barraEl.querySelector('[data-calib="limpiar"]')?.addEventListener('click', (e) => {
@@ -294,13 +340,13 @@ export function crearControladorIA({
 
     let contenido = '';
     const state = getState();
-    const setActual = Number(state?.setActual) || 1;
-    const ladoActual = ladoEquipoEnAccion(cfg, setActual, state?.marcadorLocal, state?.marcadorRival);
+    const setVista = getSetVista(state);
+    const ladoVista = ladoDeSetVista(cfg, state, setVista);
 
     if (calibrando) {
       if (esquinasBorrador.length === 4) {
         const tf = crearTransformacionPista(esquinasBorrador);
-        if (tf) contenido += svgMalla(tf, ladoActual, setActual);
+        if (tf) contenido += svgMalla(tf, ladoVista, setVista);
         const pts = esquinasBorrador.map((p) => `${p.u * 1000},${p.v * 1000}`).join(' ');
         contenido += `<polygon points="${pts}" class="ia-poligono-calib" />`;
       } else if (esquinasBorrador.length >= 2) {
@@ -315,8 +361,8 @@ export function crearControladorIA({
     } else {
       if (cfg.mostrarMalla && cfg.esquinas) {
         const tf = crearTransformacionPista(cfg.esquinas);
-        const setMostrar = itemRev ? itemRev.setNumero : setActual;
-        const ladoMostrar = itemRev ? itemRev.ladoEquipo : ladoActual;
+        const setMostrar = itemRev ? itemRev.setNumero : setVista;
+        const ladoMostrar = itemRev ? itemRev.ladoEquipo : ladoVista;
         if (tf) contenido += svgMalla(tf, ladoMostrar, setMostrar);
       }
       if (itemRev) contenido += svgRevisionAtaque(itemRev);
@@ -673,8 +719,8 @@ export function crearControladorIA({
   }
 
   function renderTabCampo(cfg, state) {
-    const setActual = Number(state?.setActual) || 1;
-    const ladoActual = ladoEquipoEnAccion(cfg, setActual, state?.marcadorLocal, state?.marcadorRival);
+    const setVista = getSetVista(state);
+    const ladoVista = ladoDeSetVista(cfg, state, setVista);
     return `
       <div class="ia-seccion">
         <div class="ia-fila-estado">
@@ -683,7 +729,7 @@ export function crearControladorIA({
         </div>
         <label class="ia-check">
           <input type="checkbox" id="ia-chk-malla" ${cfg.mostrarMalla ? 'checked' : ''} ${cfg.esquinas ? '' : 'disabled'}>
-          <span>Mostrar malla y zonas en el vídeo (Set ${setActual}: <strong>${ladoActual === 'cerca' ? 'Cerca' : 'Lejos'}</strong>)</span>
+          <span>Mostrar malla y zonas en el vídeo (Set ${setVista}: <strong>${ladoVista === 'cerca' ? 'Cerca' : 'Lejos'}</strong>)</span>
         </label>
       </div>
       <div class="ia-seccion">
@@ -694,7 +740,7 @@ export function crearControladorIA({
         <div class="ia-campo-sets">
           ${[1, 2, 3, 4, 5].map((s) => {
             const lado = cfg.ladoSet[s] === 'lejos' ? 'lejos' : 'cerca';
-            return `<button type="button" class="ia-set-pill ${s === setActual ? 'actual' : ''} ${lado}" data-set-lado="${s}" title="Clic para alternar campo del Set ${s}">
+            return `<button type="button" class="ia-set-pill ${s === setVista ? 'actual' : ''} ${lado}" data-set-lado="${s}" title="Clic para alternar campo del Set ${s}">
               <span>Set ${s}</span>
               <strong>${lado === 'cerca' ? '↓ Cerca' : '↑ Lejos'}</strong>
             </button>`;
@@ -712,7 +758,8 @@ export function crearControladorIA({
   }
 
   function renderTabAtaques(cfg, state, prefs) {
-    const setActual = Number(state?.setActual) || 1;
+    const setVista = getSetVista(state);
+    const sets = setsDisponibles(state);
     const umbral = Number(prefs.iaUmbralAuto) || 75;
     const lista = [...cola.values()].filter((it) => {
       if (filtroCola === 'pendientes') return it.estado === 'pendiente';
@@ -726,9 +773,12 @@ export function crearControladorIA({
     return `
       <div class="ia-seccion">
         ${sinVideoLocal ? '<div class="ia-aviso">Usa un vídeo local (o descarga el de YouTube) para ejecutar la detección automática.</div>' : ''}
-        <div class="ia-botones-analisis">
-          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Analizar Set ${setActual}</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Analizar Partido</button>
+        <div class="ia-botones-analisis" style="grid-template-columns: auto 1fr 1fr;">
+          <select id="ia-set-analizar" class="form-input" style="padding:4px 6px;font-size:12px" title="Set a analizar">
+            ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${analizarEnCurso || !cfg.esquinas || sinVideoLocal ? 'disabled' : ''}>▶ Todo</button>
         </div>
         <label class="ia-check">
           <input type="checkbox" id="ia-chk-solo-sin" ${soloSinDireccion ? 'checked' : ''}>
@@ -788,16 +838,18 @@ export function crearControladorIA({
 
   function renderTabTiempos(state, prefs) {
     const acciones = state?.acciones || [];
-    const setActual = Number(state?.setActual) || 1;
+    const sets = setsDisponibles(state);
+    const setVista = getSetVista(state);
+    const alcanceObj = getAlcanceTiempos(state);
     const previas = calcularDesplazamientoLote(acciones, {
-      alcance: tiemposFiltroAlcance,
-      setNumero: setActual,
+      alcance: alcanceObj.alcance,
+      setNumero: alcanceObj.setNumero,
       tipoFiltro: tiemposFiltroTipo,
       deltaSegundos: tiemposDelta
     });
 
     const delSetFino = acciones.filter((a) => {
-      if (Number(a.set_numero) !== setActual) return false;
+      if (Number(a.set_numero) !== setVista) return false;
       if (!(Number(a.video_timestamp) > 0)) return false;
       if (tiemposListaTipo === 'saques') return esAccionSaque(a);
       if (tiemposListaTipo === 'ataques') return esAccionAtaque(a);
@@ -825,8 +877,8 @@ export function crearControladorIA({
         </div>
         <div class="ia-fila-selects">
           <select id="ia-t-alcance" class="form-input">
-            <option value="set" ${tiemposFiltroAlcance === 'set' ? 'selected' : ''}>Set ${setActual}</option>
-            <option value="partido" ${tiemposFiltroAlcance === 'partido' ? 'selected' : ''}>Todo el partido</option>
+            <option value="partido" ${alcanceObj.valor === 'partido' ? 'selected' : ''}>Todo el partido</option>
+            ${sets.map((s) => `<option value="${s}" ${alcanceObj.valor === String(s) ? 'selected' : ''}>Set ${s}</option>`).join('')}
           </select>
           <select id="ia-t-tipo" class="form-input">
             <option value="saques" ${tiemposFiltroTipo === 'saques' ? 'selected' : ''}>Saques</option>
@@ -860,12 +912,17 @@ export function crearControladorIA({
 
       <div class="ia-seccion">
         <div class="ia-subtitulo">
-          <span>Ajuste fino (Set ${setActual})</span>
-          <select id="ia-t-lista-tipo" class="form-input" style="width:auto;padding:2px 6px;font-size:11px">
-            <option value="saques" ${tiemposListaTipo === 'saques' ? 'selected' : ''}>Saques</option>
-            <option value="finalizadoras" ${tiemposListaTipo === 'finalizadoras' ? 'selected' : ''}>Finalizadoras</option>
-            <option value="ataques" ${tiemposListaTipo === 'ataques' ? 'selected' : ''}>Ataques</option>
-          </select>
+          <span>Ajuste fino</span>
+          <div style="display:flex;gap:4px">
+            <select id="ia-t-lista-set" class="form-input" style="width:auto;padding:2px 6px;font-size:11px">
+              ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>Set ${s}</option>`).join('')}
+            </select>
+            <select id="ia-t-lista-tipo" class="form-input" style="width:auto;padding:2px 6px;font-size:11px">
+              <option value="saques" ${tiemposListaTipo === 'saques' ? 'selected' : ''}>Saques</option>
+              <option value="finalizadoras" ${tiemposListaTipo === 'finalizadoras' ? 'selected' : ''}>Finalizadoras</option>
+              <option value="ataques" ${tiemposListaTipo === 'ataques' ? 'selected' : ''}>Ataques</option>
+            </select>
+          </div>
         </div>
         <div class="ia-tiempos-lista">
           ${delSetFino.length ? delSetFino.slice(-20).reverse().map((a) => `
@@ -936,6 +993,7 @@ export function crearControladorIA({
     cont.querySelectorAll('[data-set-lado]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const s = Number(btn.dataset.setLado);
+        setSeleccionado = s;
         const cfg = getIaConfig();
         const lado = cfg.ladoSet[s] === 'cerca' ? 'lejos' : 'cerca';
         guardarIaConfig({ ladoSet: { ...cfg.ladoSet, [s]: lado } });
@@ -951,8 +1009,13 @@ export function crearControladorIA({
       guardarIaConfig({ cambioSet5: { ...cfg.cambioSet5, puntoCambio } });
     });
 
+    cont.querySelector('#ia-set-analizar')?.addEventListener('change', (e) => {
+      setSeleccionado = Number(e.target.value) || 1;
+      renderPanel();
+      actualizarOverlay();
+    });
     cont.querySelector('#ia-btn-analizar-set')?.addEventListener('click', () => {
-      ejecutarAnalisis({ setNumero: Number(getState()?.setActual) || 1 });
+      ejecutarAnalisis({ setNumero: getSetVista(getState()) });
     });
     cont.querySelector('#ia-btn-analizar-partido')?.addEventListener('click', () => {
       ejecutarAnalisis({ setNumero: null });
@@ -1033,9 +1096,11 @@ export function crearControladorIA({
       renderPanel();
     });
     cont.querySelector('#ia-t-aplicar')?.addEventListener('click', () => {
-      const res = calcularDesplazamientoLote(getState()?.acciones || [], {
-        alcance: tiemposFiltroAlcance,
-        setNumero: Number(getState()?.setActual) || 1,
+      const state = getState();
+      const alcanceObj = getAlcanceTiempos(state);
+      const res = calcularDesplazamientoLote(state?.acciones || [], {
+        alcance: alcanceObj.alcance,
+        setNumero: alcanceObj.setNumero,
         tipoFiltro: tiemposFiltroTipo,
         deltaSegundos: tiemposDelta
       });
@@ -1063,9 +1128,11 @@ export function crearControladorIA({
           showToast('No se detectaron silbatos en este vídeo', 'warning');
           return;
         }
-        previewSilbatos = alinearSaquesConSilbatos(getState()?.acciones || [], silbatos, {
-          alcance: tiemposFiltroAlcance,
-          setNumero: Number(getState()?.setActual) || 1,
+        const state = getState();
+        const alcanceObj = getAlcanceTiempos(state);
+        previewSilbatos = alinearSaquesConSilbatos(state?.acciones || [], silbatos, {
+          alcance: alcanceObj.alcance,
+          setNumero: alcanceObj.setNumero,
           margenTrasSilbato: tiemposMargenSilbato
         });
         renderPanel();
@@ -1080,6 +1147,11 @@ export function crearControladorIA({
       await aplicarCambiosTiempo(cambios, 'Alineado con silbatos');
     });
 
+    cont.querySelector('#ia-t-lista-set')?.addEventListener('change', (e) => {
+      setSeleccionado = Number(e.target.value) || 1;
+      renderPanel();
+      actualizarOverlay();
+    });
     cont.querySelector('#ia-t-lista-tipo')?.addEventListener('change', (e) => {
       tiemposListaTipo = e.target.value;
       renderPanel();
