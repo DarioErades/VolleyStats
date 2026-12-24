@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  ESQUINAS_POR_DEFECTO,
+  crearTransformacionPista
+} from '../src/utils/ia-pista-geometria.js';
+import {
+  guardarConfigGemini,
+  leerConfigGemini,
+  resumenConfigGemini,
+  construirPromptAtaqueGemini,
+  parsearRespuestaGemini
+} from '../src/utils/ia-gemini.js';
+
+test('guarda, lee y enmascara la config de Gemini', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-gem-'));
+  try {
+    const res = guardarConfigGemini(dir, { apiKey: 'AIzaSy1234567890ABCD', modelo: 'gemini-2.5-pro' });
+    assert.equal(res.tieneApiKey, true);
+    assert.equal(res.apiKeyMask, 'AIza…ABCD');
+    assert.equal(res.modelo, 'gemini-2.5-pro');
+
+    const leida = leerConfigGemini(dir);
+    assert.equal(leida.apiKey, 'AIzaSy1234567890ABCD');
+    assert.equal(leida.modelo, 'gemini-2.5-pro');
+    assert.equal(resumenConfigGemini({ apiKey: '' }).tieneApiKey, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('construirPromptAtaqueGemini incluye mapa de zonas rival si hay calibración', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const prompt = construirPromptAtaqueGemini({
+    ladoEquipo: 'lejos',
+    zonaOrigenConocida: 4,
+    resultadoAccion: '#',
+    duracion: 5.5,
+    tRefRel: 4.5,
+    equipoNombre: 'Fabraquer',
+    HPistaAVideo: tf.HPistaAVideo
+  });
+
+  assert.match(prompt, /campo LEJANO/);
+  assert.match(prompt, /zona Z4/);
+  assert.match(prompt, /Z1:/);
+  assert.match(prompt, /Z5:/);
+  assert.match(prompt, /SIN subzona/);
+});
+
+test('parsearRespuestaGemini devuelve zona sin subzona y tiempo corregido', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const res = parsearRespuestaGemini({
+    detectado: true,
+    segundo_golpeo: 2.8,
+    segundo_impacto: 3.4,
+    zona_origen: 4,
+    zona_destino: 5,
+    golpeo_x: 640,
+    golpeo_y: 230,
+    destino_x: 320,
+    destino_y: 720,
+    confianza: 92,
+    motivo: 'Remate Z4 diagonal a Z5'
+  }, {
+    tInicio: 100,
+    duracion: 5.5,
+    HVideoAPista: tf.HVideoAPista,
+    ladoEquipo: 'lejos',
+    zonaOrigenConocida: 4,
+    direccionModo: 'zonas'
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.motor, 'gemini-api');
+  assert.equal(res.zonaOrigen, 4);
+  assert.equal(res.zonaDestino, 5);
+  assert.equal(res.subzonaDestino, '');
+  assert.equal(res.tiempoGolpeo, 102.8);
+  assert.equal(res.tiempoImpacto, 103.4);
+  assert.equal(res.confianza, 92);
+  assert.equal(res.trayectoria.length, 2);
+});
+
+test('parsearRespuestaGemini maneja detectado=false', () => {
+  const res = parsearRespuestaGemini({ detectado: false, confianza: 10, motivo: 'Sin ataque visible' });
+  assert.equal(res.detectado, false);
+  assert.equal(res.motor, 'gemini-api');
+  assert.match(res.motivo, /Sin ataque/);
+});
