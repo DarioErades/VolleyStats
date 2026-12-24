@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { getFfmpegPath } from './ffmpeg-helper.js';
-import { normalizarIaConfig, crearTransformacionPista, ladoEquipoEnAccion } from './ia-pista-geometria.js';
+import { normalizarIaConfig, crearTransformacionPista, ladoEquipoEnAccion, esquinasEnTiempo } from './ia-pista-geometria.js';
 import { detectarAtaqueEnVentana } from './ia-ataques-detector.js';
 
 let procesoActivo = null;
@@ -88,8 +88,10 @@ export async function analizarAtaquesVideo({
   onProgreso = () => {}
 }) {
   const cfg = normalizarIaConfig(iaConfig);
-  const tf = cfg.esquinas ? crearTransformacionPista(cfg.esquinas) : null;
-  if (!tf) throw new Error('Calibra las 4 esquinas de la pista antes de analizar con IA.');
+  const tfPorIndice = cfg.calibraciones.map((c) => crearTransformacionPista(c.esquinas));
+  if (!tfPorIndice.length || !tfPorIndice.some(Boolean)) {
+    throw new Error('Calibra las 4 esquinas de la pista antes de analizar con IA.');
+  }
 
   canceladoGlobal = false;
   const lista = Array.isArray(ataques) ? ataques : [];
@@ -102,9 +104,12 @@ export async function analizarAtaquesVideo({
     const tInicio = Math.max(0, tRef - Math.max(0.5, Number(ventanaAntes) || 2.5));
     const duracion = (tRef - tInicio) + Math.max(0.5, Number(ventanaDespues) || 2.0);
     const ladoEquipo = ladoEquipoEnAccion(cfg, a.set_numero, a.marcador_pre_local, a.marcador_pre_rival);
+    const activa = esquinasEnTiempo(cfg, tRef);
+    const tf = activa ? tfPorIndice[activa.indice] : null;
 
     let salida;
     try {
+      if (!tf) throw new Error('Calibración de pista no válida en este instante');
       const ext = await extraerFramesVentana(videoPath, { tInicio, duracion, fps, ancho, alto });
       if (ext.cancelado) break;
       const det = detectarAtaqueEnVentana(ext.frames, { ancho, alto, fps, tInicio }, {
@@ -120,6 +125,7 @@ export async function analizarAtaquesVideo({
         accionId: a.id,
         setNumero: Number(a.set_numero) || 1,
         ladoEquipo,
+        calibracionDesde: activa.desde,
         ...det
       };
     } catch (err) {
@@ -127,6 +133,7 @@ export async function analizarAtaquesVideo({
         accionId: a.id,
         setNumero: Number(a.set_numero) || 1,
         ladoEquipo,
+        calibracionDesde: activa?.desde ?? 0,
         detectado: false,
         confianza: 0,
         motivo: err.message || 'No se pudo analizar este ataque'

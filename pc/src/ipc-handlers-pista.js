@@ -863,7 +863,9 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
   }
 
   const iaConfig = normalizarIaConfig(opciones.iaConfig ?? partido.ia_config);
-  const val = iaConfig.esquinas ? validarEsquinas(iaConfig.esquinas) : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };
+  const val = iaConfig.calibraciones.length
+    ? validarEsquinas(iaConfig.calibraciones[0].esquinas)
+    : { valido: false, error: 'Calibra primero las 4 esquinas de la pista.' };
   if (!val.valido) throw new Error(val.error);
 
   const videoPath = await resolverVideoPath(partido, (prog) => {
