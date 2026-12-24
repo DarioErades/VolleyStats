@@ -510,8 +510,10 @@ export async function analizarFuncionVideo({
       if (canceladoGlobal || signal.aborted) break;
       const a = lista[i];
       const tRef = Math.max(0, Number(a.video_timestamp) || 0);
-      const tInicio = Math.max(0, tRef - Math.max(0.5, Number(ventanaAntes) || 4.5));
-      const duracion = (tRef - tInicio) + Math.max(0.5, Number(ventanaDespues) || 1.0);
+      const antes = modo === 'saques' ? Math.max(6.0, Number(ventanaAntes) || 4.5) : Math.max(0.5, Number(ventanaAntes) || 4.5);
+      const despues = modo === 'saques' ? Math.max(2.2, Number(ventanaDespues) || 1.0) : Math.max(0.5, Number(ventanaDespues) || 1.0);
+      const tInicio = Math.max(0, tRef - antes);
+      const duracion = (tRef - tInicio) + despues;
       const ladoEquipo = ladoEquipoEnAccion(cfg, a.set_numero, a.marcador_pre_local, a.marcador_pre_rival);
       const activa = esquinasEnTiempo(cfg, tRef);
       const tf = activa ? tfPorIndice[activa.indice] : null;
@@ -654,7 +656,7 @@ export async function analizarFuncionVideo({
           });
           if (ext.cancelado || canceladoGlobal) break;
           const dets = await detectarBalonEnFramesGris(ext.frames, {
-            rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: 0.40, signal
+            rutaModelo: estadoLocal.ruta, fps, tInicio, umbral: modo === 'saques' ? 0.30 : 0.40, signal
           });
           if (canceladoGlobal || signal.aborted) break;
           let det;

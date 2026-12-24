@@ -1191,9 +1191,11 @@ export function detectarSaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 
     const cortes = [0, ...contactos, puntos.length - 1];
     const cands = [];
     for (let k = 0; k < cortes.length - 1; k++) {
-      cands.push(puntos.slice(cortes[k], cortes[k + 1] + 1));
-      if (k + 2 < cortes.length) cands.push(puntos.slice(cortes[k], cortes[k + 2] + 1));
+      for (let m = k + 1; m < cortes.length && m <= k + 4; m++) {
+        cands.push(puntos.slice(cortes[k], cortes[m] + 1));
+      }
     }
+    if (cortes.length > 2) cands.push(puntos);
 
     for (const seg of cands) {
       const reales = seg.filter((p) => !p.interpolado);
@@ -1201,44 +1203,44 @@ export function detectarSaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 
       const pIni = seg[0];
       const pFin = seg[seg.length - 1];
       const dur = pFin.t - pIni.t;
-      if (dur < 0.22 || dur > 3.2) continue;
+      if (dur < 0.20 || dur > 3.6) continue;
 
       const oriObj = proyectarOrigenAlto(HPistaAVideo, HVideoAPista, pIni.u, pIni.v, 2.2);
       const finCorr = corregirParalajeAltura(HPistaAVideo, HVideoAPista, pFin.u, pFin.v, 0.9);
       const finPista = proyectarPunto(HVideoAPista, finCorr.u, finCorr.v) || proyectarPunto(HVideoAPista, pFin.u, pFin.v);
       const oriPista = oriObj.pista;
       if (!oriPista || !finPista) continue;
-      if (finPista.x < -3.5 || finPista.x > ANCHO_PISTA + 3.5) continue;
+      if (finPista.x < -4.0 || finPista.x > ANCHO_PISTA + 4.0) continue;
 
       if (ladoSacador === 'cerca') {
-        if (finPista.y > Y_RED + 1.5 || finPista.y < -3.5) continue;
+        if (finPista.y > Y_RED + 1.8 || finPista.y < -4.0) continue;
       } else {
-        if (finPista.y < Y_RED - 1.5 || finPista.y > LARGO_PISTA + 3.5) continue;
+        if (finPista.y < Y_RED - 1.8 || finPista.y > LARGO_PISTA + 4.0) continue;
       }
 
       const avanza = ladoSacador === 'cerca' ? (oriPista.y - finPista.y) : (finPista.y - oriPista.y);
       const avanzaImg = ladoSacador === 'lejos' ? (pFin.v - pIni.v) : (pIni.v - pFin.v);
-      if (avanza < 3.0 && avanzaImg < 0.08) continue;
+      if (avanza < 2.0 && avanzaImg < 0.06) continue;
 
       const ts = seg.map((p) => p.t);
       const suaveU = r2Lineal(ts, seg.map((p) => p.u));
       const { r2: suaveV, c2 } = ajusteCuadratico(ts, seg.map((p) => p.v));
-      if (c2 < -0.4) continue;
+      if (c2 < -0.5) continue;
       const suavidad = 0.45 * suaveU + 0.55 * suaveV;
-      if (suavidad < 0.5) continue;
+      if (suavidad < 0.45) continue;
 
       let factorT = 0.9;
       if (Number.isFinite(tReferencia) && tReferencia > 0) {
-        const tEsp = esRecepcion ? (tReferencia - 1.2) : (tReferencia - 1.4);
+        const tEsp = esRecepcion ? (tReferencia - 1.5) : (tReferencia - 1.6);
         const tComp = esRecepcion ? pFin.t : pIni.t;
         const dt = tComp - tEsp;
-        factorT = 0.5 + 0.5 * Math.exp(-(dt * dt) / (2 * 2.5 * 2.5));
+        factorT = 0.5 + 0.5 * Math.exp(-(dt * dt) / (2 * 3.0 * 3.0));
       }
 
-      const scoreLong = clamp(reales.length / 14, 0.35, 1);
-      const scoreAv = clamp(Math.max(avanza, 4) / 14, 0.3, 1);
+      const scoreLong = clamp(reales.length / 16, 0.35, 1);
+      const scoreAv = clamp(Math.max(avanza, 3) / 14, 0.3, 1);
       const scoreDet = clamp(reales.reduce((a, p) => a + (Number(p.score) || 0), 0) / reales.length, 0.3, 1);
-      const bruto = (suavidad * 0.35 + scoreAv * 0.25 + scoreLong * 0.22 + scoreDet * 0.18) * factorT;
+      const bruto = (suavidad * 0.34 + scoreAv * 0.26 + scoreLong * 0.24 + scoreDet * 0.16) * factorT;
 
       if (!mejor || bruto > mejor.score) {
         const zO = puntoPistaAZona6(oriPista.x, oriPista.y, ladoSacador, { mitadForzada: 'propia' });
