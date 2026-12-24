@@ -446,3 +446,99 @@ export function corregirParalajeAltura(HPistaAVideo, HVideoAPista, u, v, alturaM
   const deltaV = clamp(alturaMetros * (escalaY > 0 ? escalaY * 0.72 : 0.045), 0, 0.22);
   return { u, v: clamp(v + deltaV, 0, 0.999) };
 }
+
+const REJILLA_6_PROPIA = [
+  [4, 3, 2],
+  [5, 6, 1]
+];
+const REJILLA_6_RIVAL = [
+  [1, 6, 5],
+  [2, 3, 4]
+];
+const POS_ZONA6_LOCAL = {
+  4: { col: 0, fila: 0 }, 3: { col: 1, fila: 0 }, 2: { col: 2, fila: 0 },
+  5: { col: 0, fila: 1 }, 6: { col: 1, fila: 1 }, 1: { col: 2, fila: 1 }
+};
+
+export function puntoPistaAZona6(X, Y, ladoEquipo = 'cerca', { mitadForzada = null } = {}) {
+  const { x, y } = orientarACampoPropioAbajo(X, Y, ladoEquipo);
+  const fueraX = x < 0 ? -x : (x > ANCHO_PISTA ? x - ANCHO_PISTA : 0);
+  const fueraY = y < 0 ? -y : (y > LARGO_PISTA ? y - LARGO_PISTA : 0);
+  const fueraDePista = fueraX > 0 || fueraY > 0;
+  const margenFuera = Math.hypot(fueraX, fueraY);
+  const mitad = mitadForzada === 'rival' || mitadForzada === 'propia'
+    ? mitadForzada
+    : (y < Y_RED ? 'rival' : 'propia');
+
+  const cx = clamp(x, 0, ANCHO_PISTA - 1e-4);
+  const col = Math.floor(cx / 3);
+  if (mitad === 'propia') {
+    const cy = clamp(y - Y_RED, 0, 9 - 1e-4);
+    const fila = cy < 4.5 ? 0 : 1;
+    return { mitad, zona: REJILLA_6_PROPIA[fila][col], xPista: x, yPista: y, fueraDePista, margenFuera };
+  }
+  const cy = clamp(y, 0, 9 - 1e-4);
+  const fila = cy < 4.5 ? 0 : 1;
+  return { mitad, zona: REJILLA_6_RIVAL[fila][col], xPista: x, yPista: y, fueraDePista, margenFuera };
+}
+
+export function zona6APuntoPista(zona, { mitad = 'rival', ladoEquipo = 'cerca' } = {}) {
+  const z = Number(zona);
+  const base = POS_ZONA6_LOCAL[z];
+  if (!base) return null;
+  const x = mitad === 'propia' ? (base.col + 0.5) * 3 : (2.5 - base.col) * 3;
+  const y = mitad === 'propia'
+    ? Y_RED + (base.fila === 0 ? 2.25 : 6.75)
+    : (base.fila === 0 ? 6.75 : 2.25);
+  return orientarACampoPropioAbajo(x, y, ladoEquipo);
+}
+
+export function mallaPista6ZonasEnVideo(HPistaAVideo, ladoEquipo = 'cerca') {
+  const seg = (x1, y1, x2, y2, tipo) => {
+    const p1 = proyectarPunto(HPistaAVideo, x1, y1);
+    const p2 = proyectarPunto(HPistaAVideo, x2, y2);
+    if (!p1 || !p2) return null;
+    return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, tipo };
+  };
+  const contorno = [
+    seg(0, 0, ANCHO_PISTA, 0, 'contorno'),
+    seg(ANCHO_PISTA, 0, ANCHO_PISTA, LARGO_PISTA, 'contorno'),
+    seg(ANCHO_PISTA, LARGO_PISTA, 0, LARGO_PISTA, 'contorno'),
+    seg(0, LARGO_PISTA, 0, 0, 'contorno')
+  ].filter(Boolean);
+  const red = seg(0, Y_RED, ANCHO_PISTA, Y_RED, 'red');
+  const rejilla = [
+    seg(3, 0, 3, LARGO_PISTA, 'rejilla'),
+    seg(6, 0, 6, LARGO_PISTA, 'rejilla'),
+    seg(0, 4.5, ANCHO_PISTA, 4.5, 'rejilla'),
+    seg(0, 13.5, ANCHO_PISTA, 13.5, 'rejilla')
+  ].filter(Boolean);
+  const etiquetas = [];
+  for (const mitad of ['propia', 'rival']) {
+    for (let z = 1; z <= 6; z++) {
+      const pM = zona6APuntoPista(z, { mitad, ladoEquipo });
+      const pV = proyectarPunto(HPistaAVideo, pM.x, pM.y);
+      if (pV) etiquetas.push({ zona: z, mitad, u: pV.x, v: pV.y });
+    }
+  }
+  const centroPropia = proyectarPunto(HPistaAVideo, 4.5, ladoEquipo === 'cerca' ? 13.5 : 4.5);
+  const centroRival = proyectarPunto(HPistaAVideo, 4.5, ladoEquipo === 'cerca' ? 4.5 : 13.5);
+  return { contorno, red, lineas3m: [], rejilla, etiquetas, centroPropia, centroRival };
+}
+
+export function clasificarVelocidadColocacion(tiempoVuelo, { umbralRapida = 0.85, umbralAlta = 1.35 } = {}) {
+  const t = Number(tiempoVuelo);
+  if (!Number.isFinite(t) || t <= 0) return '';
+  const uRap = Number.isFinite(Number(umbralRapida)) ? Number(umbralRapida) : 0.85;
+  const uAlt = Math.max(uRap + 0.05, Number.isFinite(Number(umbralAlta)) ? Number(umbralAlta) : 1.35);
+  if (t < uRap) return 'rapida';
+  if (t >= uAlt) return 'alta';
+  return 'media';
+}
+
+export function etiquetaVelocidadColocacion(vel) {
+  if (vel === 'rapida') return 'Rápida';
+  if (vel === 'media') return 'Media';
+  if (vel === 'alta') return 'Bola alta';
+  return '—';
+}

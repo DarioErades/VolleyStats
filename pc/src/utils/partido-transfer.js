@@ -18,7 +18,8 @@ const CAMPOS_ACCION_PISTA = [
   'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival',
   'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version',
   'video_timestamp', 'zona_origen', 'zona_destino', 'subzona_destino',
-  'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'
+  'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival',
+  'tiempo_vuelo', 'velocidad_colocacion', 'trayectoria_colocacion'
 ];
 
 const CAMPOS_PARTIDO_PLAYA = [
@@ -303,13 +304,13 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
           marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival,
           equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp,
           zona_origen, zona_destino, subzona_destino, cono_destino, es_favorito,
-          equipo, codigo, rotacion_rival
+          equipo, codigo, rotacion_rival, tiempo_vuelo, velocidad_colocacion, trayectoria_colocacion
         ) VALUES (
           @partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero,
           @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival,
           @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp,
           @zona_origen, @zona_destino, @subzona_destino, @cono_destino, @es_favorito,
-          @equipo, @codigo, @rotacion_rival
+          @equipo, @codigo, @rotacion_rival, @tiempo_vuelo, @velocidad_colocacion, @trayectoria_colocacion
         )
       `).run({
         dorsal: 0, rotacion: 1, tipo_accion: '', subtipo: '', resultado: '#', set_numero: 1,
@@ -317,6 +318,7 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
         equipo_al_saque: 'local', punto_num: null, saque_inicio: null, scouting_version: 2,
         video_timestamp: 0, zona_origen: 0, zona_destino: 0, subzona_destino: '', cono_destino: 0,
         es_favorito: 0, equipo: 'local', codigo: '', rotacion_rival: null,
+        tiempo_vuelo: 0, velocidad_colocacion: '', trayectoria_colocacion: '',
         ...fila,
         es_favorito: fila.es_favorito ? 1 : 0
       });

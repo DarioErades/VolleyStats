@@ -578,6 +578,11 @@ export async function initDatabasePista() {
   applyMigration(9, [
     { table: 'partidos_pista', column: 'ia_config', definition: "TEXT DEFAULT '{}'" }
   ]);
+  applyMigration(10, [
+    { table: 'acciones_pista', column: 'tiempo_vuelo', definition: 'REAL DEFAULT 0' },
+    { table: 'acciones_pista', column: 'velocidad_colocacion', definition: "TEXT DEFAULT ''" },
+    { table: 'acciones_pista', column: 'trayectoria_colocacion', definition: "TEXT DEFAULT ''" }
+  ]);
 
   return dbPista;
 }

@@ -17,7 +17,11 @@ import {
   escalaBalonEnImagen,
   esquinasEnTiempo,
   upsertCalibracion,
-  eliminarCalibracion
+  eliminarCalibracion,
+  puntoPistaAZona6,
+  zona6APuntoPista,
+  mallaPista6ZonasEnVideo,
+  clasificarVelocidadColocacion
 } from '../src/utils/ia-pista-geometria.js';
 
 const casiIgual = (a, b, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b} (tol ${tol})`);
@@ -193,4 +197,28 @@ test('calibraciones por tiempo: retrocompatibilidad, selección por segundo, edi
   assert.equal(vacia.calibraciones.length, 0);
   assert.equal(vacia.esquinas, null);
   assert.equal(esquinasEnTiempo(vacia, 10), null);
+});
+
+test('puntoPistaAZona6 y mallaPista6ZonasEnVideo usan solo 6 zonas (1-6) sin zonas del medio', () => {
+  for (const lado of ['cerca', 'lejos']) {
+    for (const mitad of ['propia', 'rival']) {
+      for (let z = 1; z <= 6; z++) {
+        const p = zona6APuntoPista(z, { mitad, ladoEquipo: lado });
+        const r = puntoPistaAZona6(p.x, p.y, lado, { mitadForzada: mitad });
+        assert.equal(r.zona, z, `lado=${lado} mitad=${mitad} z=${z}`);
+        assert.ok(r.zona >= 1 && r.zona <= 6);
+      }
+    }
+  }
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const m6 = mallaPista6ZonasEnVideo(tf.HPistaAVideo, 'cerca');
+  assert.equal(m6.etiquetas.length, 12);
+  assert.ok(m6.etiquetas.every((e) => e.zona >= 1 && e.zona <= 6));
+});
+
+test('clasificarVelocidadColocacion clasifica rápida, media y bola alta según umbrales', () => {
+  assert.equal(clasificarVelocidadColocacion(0.65, { umbralRapida: 0.85, umbralAlta: 1.35 }), 'rapida');
+  assert.equal(clasificarVelocidadColocacion(1.05, { umbralRapida: 0.85, umbralAlta: 1.35 }), 'media');
+  assert.equal(clasificarVelocidadColocacion(1.5, { umbralRapida: 0.85, umbralAlta: 1.35 }), 'alta');
+  assert.equal(clasificarVelocidadColocacion(0), '');
 });

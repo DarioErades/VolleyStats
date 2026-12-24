@@ -63,6 +63,13 @@ const DEFAULT_PREFS = {
     iaAutoAnalizarAlGuardar: false,
     iaAjustarTiempoAtaque: true,
     iaMotor: 'gemini',
+    iaUmbralRapida: 0.85,
+    iaUmbralAlta: 1.35,
+    iaAutoBolaAlta: false,
+    iaMostrarTrayectoriaColocacion: true,
+    iaAutoTiemposEnVivo: false,
+    iaAutoColocacionEnVivo: false,
+    iaAutoSaqueEnVivo: false,
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };
