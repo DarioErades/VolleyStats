@@ -3,8 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getFfmpegPath } from './ffmpeg-helper.js';
-import { normalizarIaConfig, crearTransformacionPista, ladoEquipoEnAccion, esquinasEnTiempo } from './ia-pista-geometria.js';
-import { detectarAtaqueDesdeBalon } from './ia-ataques-detector.js';
+import {
+  normalizarIaConfig,
+  crearTransformacionPista,
+  ladoEquipoEnAccion,
+  esquinasEnTiempo,
+  mallaPistaEnVideo
+} from './ia-pista-geometria.js';
+import { detectarAtaqueDesdeBalon, filtrarOutliersBalon } from './ia-ataques-detector.js';
 import {
   obtenerEstadoModelo,
   descargarModeloDefecto,
@@ -15,7 +21,8 @@ import {
   GEMINI_MODELO_DEFECTO,
   construirPromptAtaqueGemini,
   analizarClipConGemini,
-  parsearRespuestaGemini
+  parsearRespuestaGemini,
+  fusionarTrayectoriaConBalon
 } from './ia-gemini.js';
 
 let procesoActivo = null;
@@ -35,48 +42,20 @@ export function cancelarAnalisisIA() {
   return Boolean(abortActivo);
 }
 
-export function extraerClipMp4Ventana(videoPath, {
-  tInicio = 0,
-  duracion = 5.5,
-  fps = 10,
-  ancho = 640
-} = {}) {
-  const tmpPath = path.join(os.tmpdir(), `volleystats_ia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`);
-  const args = [
-    '-y',
-    '-v', 'error',
-    '-ss', String(Math.max(0, tInicio)),
-    '-i', videoPath,
-    '-t', String(Math.max(0.5, duracion)),
-    '-an',
-    '-vf', `fps=${fps},scale=${ancho}:-2`,
-    '-c:v', 'libx264',
-    '-preset', 'ultrafast',
-    '-crf', '26',
-    '-pix_fmt', 'yuv420p',
-    '-movflags', '+faststart',
-    tmpPath
-  ];
-
+function ejecutarFfmpegArchivo(args, salidaPath) {
   const limpiar = () => {
-    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch { /* noop */ }
+    try { if (fs.existsSync(salidaPath)) fs.unlinkSync(salidaPath); } catch { /* noop */ }
   };
-
   return new Promise((resolve, reject) => {
     const proc = spawn(getFfmpegPath(), args);
     procesoActivo = proc;
     let errText = '';
-
-    proc.stderr.on('data', (chunk) => {
-      errText += chunk.toString();
-    });
-
+    proc.stderr.on('data', (chunk) => { errText += chunk.toString(); });
     proc.on('error', (err) => {
       if (procesoActivo === proc) procesoActivo = null;
       limpiar();
       reject(err);
     });
-
     proc.on('close', (code) => {
       if (procesoActivo === proc) procesoActivo = null;
       if (canceladoGlobal) {
@@ -84,13 +63,13 @@ export function extraerClipMp4Ventana(videoPath, {
         resolve({ buffer: null, cancelado: true });
         return;
       }
-      if (code !== 0 || !fs.existsSync(tmpPath)) {
+      if (code !== 0 || !fs.existsSync(salidaPath)) {
         limpiar();
-        reject(new Error(errText.trim() || 'Error al recortar el clip de vídeo con ffmpeg'));
+        reject(new Error(errText.trim() || 'Error al procesar vídeo con ffmpeg'));
         return;
       }
       try {
-        const buffer = fs.readFileSync(tmpPath);
+        const buffer = fs.readFileSync(salidaPath);
         limpiar();
         resolve({ buffer, cancelado: false });
       } catch (err) {
@@ -99,6 +78,66 @@ export function extraerClipMp4Ventana(videoPath, {
       }
     });
   });
+}
+
+function filtroRelojDrawtext() {
+  const fuenteWin = 'C\\:/Windows/Fonts/arial.ttf';
+  const fontOpt = process.platform === 'win32' && fs.existsSync('C:\\Windows\\Fonts\\arial.ttf')
+    ? `fontfile='${fuenteWin}':`
+    : '';
+  return `drawtext=${fontOpt}text='%{eif\\:trunc(t)\\:d}.%{eif\\:mod(trunc(t*100),100)\\:d\\:2}s':x=14:y=14:fontsize=28:fontcolor=yellow:box=1:boxcolor=black@0.75:boxborderw=6`;
+}
+
+export async function extraerClipMp4Ventana(videoPath, {
+  tInicio = 0,
+  duracion = 5.5,
+  fps = 12,
+  ancho = 960,
+  conReloj = true
+} = {}) {
+  const baseArgs = (vf) => [
+    '-y',
+    '-v', 'error',
+    '-ss', String(Math.max(0, tInicio)),
+    '-i', videoPath,
+    '-t', String(Math.max(0.5, duracion)),
+    '-an',
+    '-vf', vf,
+    '-c:v', 'libx264',
+    '-preset', 'ultrafast',
+    '-crf', '21',
+    '-pix_fmt', 'yuv420p',
+    '-movflags', '+faststart'
+  ];
+
+  const tmpPath = path.join(os.tmpdir(), `volleystats_ia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp4`);
+  if (conReloj) {
+    try {
+      const vfReloj = `fps=${fps},scale=${ancho}:-2,${filtroRelojDrawtext()}`;
+      const res = await ejecutarFfmpegArchivo([...baseArgs(vfReloj), tmpPath], tmpPath);
+      return { ...res, conReloj: true };
+    } catch {
+      if (canceladoGlobal) return { buffer: null, cancelado: true, conReloj: false };
+    }
+  }
+  const vfSimple = `fps=${fps},scale=${ancho}:-2`;
+  const res = await ejecutarFfmpegArchivo([...baseArgs(vfSimple), tmpPath], tmpPath);
+  return { ...res, conReloj: false };
+}
+
+export function extraerFrameJpeg(videoPath, { tiempo = 0, ancho = 960 } = {}) {
+  const tmpPath = path.join(os.tmpdir(), `volleystats_ia_frame_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`);
+  const args = [
+    '-y',
+    '-v', 'error',
+    '-ss', String(Math.max(0, tiempo)),
+    '-i', videoPath,
+    '-frames:v', '1',
+    '-vf', `scale=${ancho}:-2`,
+    '-q:v', '4',
+    tmpPath
+  ];
+  return ejecutarFfmpegArchivo(args, tmpPath);
 }
 
 export function extraerFramesGrisVentana(videoPath, {
@@ -168,6 +207,7 @@ export async function analizarAtaquesVideo({
   geminiConfig = null,
   equipoNombre = '',
   modelosDir,
+  renderizarMapaPista = null,
   ventanaAntes = 4.5,
   ventanaDespues = 1.0,
   direccionModo = 'zonas',
@@ -197,10 +237,9 @@ export async function analizarAtaquesVideo({
   const signal = abortActivo.signal;
 
   try {
-    let estadoLocal = null;
+    let estadoLocal = modelosDir ? obtenerEstadoModelo(modelosDir) : null;
     let sesionLocal = null;
     if (!usarGemini) {
-      estadoLocal = obtenerEstadoModelo(modelosDir);
       if (!estadoLocal.listo) {
         try {
           estadoLocal = await descargarModeloDefecto(modelosDir, { onProgreso: onProgresoModelo, signal });
@@ -212,10 +251,13 @@ export async function analizarAtaquesVideo({
         }
       }
       sesionLocal = await cargarSesionModelo(estadoLocal.ruta);
+    } else if (estadoLocal?.listo) {
+      try { sesionLocal = await cargarSesionModelo(estadoLocal.ruta); } catch { sesionLocal = null; }
     }
 
     const lista = Array.isArray(ataques) ? ataques : [];
     const resultados = [];
+    const cacheMapas = new Map();
 
     for (let i = 0; i < lista.length; i++) {
       if (canceladoGlobal || signal.aborted) break;
@@ -230,7 +272,24 @@ export async function analizarAtaquesVideo({
       let salida;
       try {
         if (usarGemini) {
-          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 10, ancho: 640 });
+          let mapaBuffer = null;
+          if (tf && typeof renderizarMapaPista === 'function') {
+            const claveMapa = `${activa.indice}_${ladoEquipo}`;
+            if (cacheMapas.has(claveMapa)) {
+              mapaBuffer = cacheMapas.get(claveMapa);
+            } else {
+              try {
+                const fr = await extraerFrameJpeg(videoPath, { tiempo: Math.max(0, tRef - 1.2), ancho: 960 });
+                if (!fr.cancelado && fr.buffer?.length) {
+                  const malla = mallaPistaEnVideo(tf.HPistaAVideo, ladoEquipo);
+                  mapaBuffer = await renderizarMapaPista(fr.buffer, malla, { equipoNombre: equipoNombre || 'Tu equipo' });
+                  if (mapaBuffer) cacheMapas.set(claveMapa, mapaBuffer);
+                }
+              } catch { /* noop */ }
+            }
+          }
+
+          const clip = await extraerClipMp4Ventana(videoPath, { tInicio, duracion, fps: 12, ancho: 960, conReloj: true });
           if (clip.cancelado || canceladoGlobal) break;
           const prompt = construirPromptAtaqueGemini({
             ladoEquipo,
@@ -239,25 +298,55 @@ export async function analizarAtaquesVideo({
             duracion,
             tRefRel: tRef - tInicio,
             equipoNombre,
-            HPistaAVideo: tf?.HPistaAVideo || null
+            HPistaAVideo: tf?.HPistaAVideo || null,
+            tieneMapaVisual: Boolean(mapaBuffer),
+            tieneReloj: Boolean(clip.conReloj)
           });
           const raw = await analizarClipConGemini({
             clipBuffer: clip.buffer,
+            mapaBuffer,
             apiKey: geminiConfig.apiKey,
             modelo: geminiConfig.modelo || GEMINI_MODELO_DEFECTO,
-            fps: 5,
+            fps: 6,
             prompt,
             signal
           });
           if (canceladoGlobal || signal.aborted) break;
-          const det = parsearRespuestaGemini(raw, {
+          let det = parsearRespuestaGemini(raw, {
             tInicio,
             duracion,
             HVideoAPista: tf?.HVideoAPista || null,
+            HPistaAVideo: tf?.HPistaAVideo || null,
             ladoEquipo,
             zonaOrigenConocida: Number(a.zona_origen) || 0,
+            resultadoAccion: a.resultado || '+',
             direccionModo
           });
+
+          // Si VballNet local está listo, afinamos el rastro del balón a 30fps con los tiempos de Gemini
+          if (det.detectado && sesionLocal && estadoLocal?.ruta && !canceladoGlobal && !signal.aborted) {
+            try {
+              const ext = await extraerFramesGrisVentana(videoPath, {
+                tInicio,
+                duracion,
+                fps,
+                ancho: sesionLocal.ancho,
+                alto: sesionLocal.alto
+              });
+              if (!ext.cancelado && ext.frames?.length) {
+                const detsBalon = await detectarBalonEnFramesGris(ext.frames, {
+                  rutaModelo: estadoLocal.ruta,
+                  fps,
+                  tInicio,
+                  umbral: 0.38,
+                  signal
+                });
+                const limpios = filtrarOutliersBalon(detsBalon);
+                det = fusionarTrayectoriaConBalon(det, limpios);
+              }
+            } catch { /* noop */ }
+          }
+
           salida = {
             accionId: a.id,
             setNumero: Number(a.set_numero) || 1,

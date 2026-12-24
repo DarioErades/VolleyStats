@@ -19,6 +19,7 @@ import {
 } from './utils/partido-transfer.js';
 import { decodificarDVW, esContenidoDVW, parsearDVW } from './utils/dvw-import.js';
 import { analizarAtaquesVideo, cancelarAnalisisIA } from './utils/ia-ataques-video.js';
+import { renderizarMapaPistaJpeg } from './utils/ia-mapa-render.js';
 import {
   obtenerEstadoModelo,
   descargarModeloDefecto,
@@ -986,6 +987,7 @@ ipcMain.handle('pista:ia:analizarAtaques', async (event, opciones = {}) => {
     geminiConfig,
     equipoNombre: partido.equipo_nombre || '',
     modelosDir: getIaModelosDir(),
+    renderizarMapaPista: renderizarMapaPistaJpeg,
     ventanaAntes: Number(opciones.ventanaAntes) || 4.5,
     ventanaDespues: Number(opciones.ventanaDespues) || 1.0,
     direccionModo: opciones.direccionModo === 'conos' ? 'conos' : 'zonas',

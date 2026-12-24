@@ -13,7 +13,8 @@ import {
   resumenConfigGemini,
   filtrarModelosGemini,
   construirPromptAtaqueGemini,
-  parsearRespuestaGemini
+  parsearRespuestaGemini,
+  fusionarTrayectoriaConBalon
 } from '../src/utils/ia-gemini.js';
 
 test('guarda, lee y enmascara la config de Gemini', () => {
@@ -107,6 +108,52 @@ test('parsearRespuestaGemini devuelve zona sin subzona y tiempo corregido', () =
   assert.equal(res.confianza, 92);
   assert.equal(res.trayectoriaColocacion.length, 3);
   assert.equal(res.trayectoria.length, 3);
+});
+
+test('parsearRespuestaGemini corrige puntoDestino en la grada y fusiona rastro real VballNet', () => {
+  const tf = crearTransformacionPista(ESQUINAS_POR_DEFECTO);
+  const res = parsearRespuestaGemini({
+    detectado: true,
+    segundo_colocacion: 1.8,
+    segundo_golpeo: 2.8,
+    segundo_impacto: 3.4,
+    zona_origen: 4,
+    zona_destino: 2,
+    golpeo_x: 550,
+    golpeo_y: 350,
+    destino_x: 350,
+    destino_y: 120,
+    trayectoria_colocacion: [],
+    trayectoria_ataque: [],
+    confianza: 80,
+    motivo: 'Remate Z4 a Z2'
+  }, {
+    tInicio: 100,
+    duracion: 5.5,
+    HVideoAPista: tf.HVideoAPista,
+    HPistaAVideo: tf.HPistaAVideo,
+    ladoEquipo: 'cerca',
+    zonaOrigenConocida: 4,
+    resultadoAccion: '+',
+    direccionModo: 'zonas'
+  });
+
+  assert.equal(res.detectado, true);
+  assert.equal(res.zonaDestino, 2);
+  assert.ok(res.puntoDestino.v > 0.25, `puntoDestino no debe quedar en la grada: v=${res.puntoDestino.v}`);
+
+  const balonReal = [
+    { t: 101.85, u: 0.45, v: 0.40 },
+    { t: 102.2, u: 0.50, v: 0.28 },
+    { t: 102.5, u: 0.53, v: 0.30 },
+    { t: 102.8, u: 0.55, v: 0.35 },
+    { t: 103.0, u: 0.48, v: 0.40 },
+    { t: 103.2, u: 0.40, v: 0.45 },
+    { t: 103.4, u: 0.34, v: 0.50 }
+  ];
+  const fusion = fusionarTrayectoriaConBalon(res, balonReal);
+  assert.ok(fusion.trayectoriaColocacion.length >= 3);
+  assert.ok(fusion.trayectoria.length >= 3);
 });
 
 test('parsearRespuestaGemini maneja detectado=false', () => {
