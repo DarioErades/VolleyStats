@@ -282,7 +282,8 @@ export function registerScoutingPista() {
             zonaDestino: 0,
             subzonaDestino: '',
             colocadorPorSet: {},
-            rolesPorSet: {}
+            rolesPorSet: {},
+            iaAccionResaltadaId: null
         };
         cargarLiberos();
         cargarRolesPista();
@@ -318,6 +319,7 @@ export function registerScoutingPista() {
                 getVideoTimestamp: () => getVideoTimestamp(),
                 seekVideoTo: (t) => seekVideoTo(t),
                 onAbrirModulo: () => abrirModuloIA(),
+                onResaltarAccion: (id) => resaltarAccionEnHistorial(id),
                 onGuardarIaConfig: async (raw) => {
                     await window.apiPista.updatePartidoPista(scoutingState.partidoId, { ia_config: raw });
                     scoutingState.partido.ia_config = raw;
@@ -848,6 +850,32 @@ function setupDiseno() {
             if (modal) modal.value = notas;
         }, 600);
     });
+}
+
+function resaltarAccionEnHistorial(accionId, { hacerScroll = true } = {}) {
+    const id = accionId != null ? Number(accionId) : null;
+    scoutingState.iaAccionResaltadaId = Number.isFinite(id) && id > 0 ? id : null;
+    const cont = document.getElementById('timeline-items');
+    if (!cont) return;
+    cont.querySelectorAll('.timeline-item.ia-revisando').forEach(el => el.classList.remove('ia-revisando'));
+    cont.querySelectorAll('.rally-group.ia-rally-revisando').forEach(el => el.classList.remove('ia-rally-revisando'));
+    if (!scoutingState.iaAccionResaltadaId) return;
+
+    const item = cont.querySelector(`.timeline-item[data-id="${scoutingState.iaAccionResaltadaId}"]`);
+    if (!item) return;
+
+    if (hacerScroll) {
+        const modHist = scoutingState.diseno && buscarModulo(scoutingState.diseno, 'historial');
+        if (modHist?.modulo?.min) {
+            cambiarDiseno(cambiarModulo(scoutingState.diseno, 'historial', { min: false }));
+        }
+    }
+
+    item.classList.add('ia-revisando');
+    item.closest('.rally-group')?.classList.add('ia-rally-revisando');
+    if (hacerScroll) {
+        item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 }
 
 function abrirModuloIA() {
@@ -4158,6 +4186,9 @@ function refreshTimelineAndStats() {
     // Stats
     const tbody = document.getElementById('live-stats-tbody');
     if (tbody) tbody.innerHTML = filasStatsVivo(vistaLocal(scoutingState.acciones), scoutingState.roster);
+    if (scoutingState.iaAccionResaltadaId) {
+        resaltarAccionEnHistorial(scoutingState.iaAccionResaltadaId, { hacerScroll: false });
+    }
     refrescarModulos();
 }
 

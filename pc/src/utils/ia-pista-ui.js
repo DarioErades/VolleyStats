@@ -73,7 +73,8 @@ export function crearControladorIA({
   onAplicarDireccion,
   onAccionesModificadas,
   onGuardarIaConfig,
-  onAbrirModulo
+  onAbrirModulo,
+  onResaltarAccion
 }) {
   let tabActiva = 'campo';
   let calibrando = false;
@@ -540,6 +541,7 @@ export function crearControladorIA({
     }
     calibrando = true;
     seleccionadoId = null;
+    onResaltarAccion?.(null);
     if (!onKeyEsc) {
       onKeyEsc = (e) => {
         if (e.key === 'Escape' && calibrando) {
@@ -575,7 +577,10 @@ export function crearControladorIA({
     });
     if (ok) {
       item.estado = 'aplicado';
-      if (seleccionadoId === accionId) seleccionadoId = null;
+      if (seleccionadoId === accionId) {
+        seleccionadoId = null;
+        onResaltarAccion?.(null);
+      }
       if (!silencioso) {
         showToast(`Dirección aplicada: ${etiquetaDireccion(item)}`, 'success');
         renderPanel();
@@ -713,6 +718,7 @@ export function crearControladorIA({
   function seleccionarItem(accionId) {
     if (seleccionadoId === accionId) {
       seleccionadoId = null;
+      onResaltarAccion?.(null);
       actualizarOverlay();
       renderPanel();
       return;
@@ -721,14 +727,19 @@ export function crearControladorIA({
     if (!item) return;
     calibrando = false;
     seleccionadoId = accionId;
-    const tSalto = item.tiempoGolpeo > 0 ? Math.max(0, item.tiempoGolpeo - 0.15) : item.videoTimestamp;
+    const accion = (getState()?.acciones || []).find((a) => Number(a.id) === Number(accionId));
+    const tAccion = accion ? (Number(accion.video_timestamp) || 0) : (Number(item.videoTimestamp) || 0);
+    item.videoTimestamp = tAccion;
+    const tSalto = item.tiempoGolpeo > 0 ? Math.max(0, item.tiempoGolpeo - 0.25) : Math.max(0, tAccion);
     const video = document.getElementById('local-video');
-    if (video && tSalto > 0) {
+    if (video && tSalto >= 0) {
       video.pause();
       video.currentTime = tSalto;
+      showToast(`Ataque #${item.dorsal} · ${formatTimestamp(tSalto)}`, 'info');
     } else if (tSalto > 0) {
       seekVideoTo?.(tSalto);
     }
+    onResaltarAccion?.(accionId);
     actualizarOverlay();
     renderPanel();
   }
@@ -1193,7 +1204,10 @@ export function crearControladorIA({
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.iaQuitar);
         cola.delete(id);
-        if (seleccionadoId === id) seleccionadoId = null;
+        if (seleccionadoId === id) {
+          seleccionadoId = null;
+          onResaltarAccion?.(null);
+        }
         renderPanel();
         actualizarOverlay();
       });
@@ -1331,6 +1345,7 @@ export function crearControladorIA({
     },
     destroy: () => {
       if (analizarEnCurso) window.apiPista.cancelarAnalisisIA?.();
+      onResaltarAccion?.(null);
       destruirOverlay();
     }
   };

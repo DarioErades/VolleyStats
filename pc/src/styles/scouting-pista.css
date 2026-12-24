@@ -1065,3 +1065,5 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .ia-calib-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); }
 .ia-calib-item.activa { border-color: var(--accent-primary); background: rgba(59, 130, 246, 0.12); }
 .ia-calib-item .ia-tiempo-ir small { color: #34d399; font-weight: 700; text-transform: uppercase; font-size: 10px; }
+.rally-group.ia-rally-revisando { border-color: rgba(56, 189, 248, 0.7) !important; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
+.timeline-item.ia-revisando { outline: 2px solid #38bdf8; outline-offset: -2px; background: rgba(56, 189, 248, 0.16) !important; border-radius: 6px; box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); }
