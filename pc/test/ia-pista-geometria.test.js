@@ -14,7 +14,10 @@ import {
   puntoPistaACono,
   zonaAPuntoPista,
   mallaPistaEnVideo,
-  escalaBalonEnImagen
+  escalaBalonEnImagen,
+  esquinasEnTiempo,
+  upsertCalibracion,
+  eliminarCalibracion
 } from '../src/utils/ia-pista-geometria.js';
 
 const casiIgual = (a, b, tol = 1e-4) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b} (tol ${tol})`);
@@ -148,4 +151,46 @@ test('mallaPistaEnVideo y escalaBalonEnImagen devuelven datos coherentes', () =>
   const escLejos = escalaBalonEnImagen(tf.HPistaAVideo, 4.5, 1);
   const escCerca = escalaBalonEnImagen(tf.HPistaAVideo, 4.5, 17);
   assert.ok(escCerca > escLejos);
+});
+
+test('calibraciones por tiempo: retrocompatibilidad, selección por segundo, edición y borrado', () => {
+  const e2 = [{ u: 0.22, v: 0.30 }, { u: 0.74, v: 0.30 }, { u: 0.90, v: 0.89 }, { u: 0.06, v: 0.89 }];
+  const e3 = [{ u: 0.26, v: 0.26 }, { u: 0.78, v: 0.26 }, { u: 0.94, v: 0.86 }, { u: 0.10, v: 0.86 }];
+
+  const retro = normalizarIaConfig({ esquinas: ESQUINAS_POR_DEFECTO });
+  assert.equal(retro.calibraciones.length, 1);
+  assert.equal(retro.calibraciones[0].desde, 0);
+  assert.deepEqual(retro.esquinas, ESQUINAS_POR_DEFECTO);
+
+  let cfg = normalizarIaConfig({});
+  cfg = upsertCalibracion(cfg, { desde: 1800, esquinas: e3, etiqueta: 'Set 3' });
+  cfg = upsertCalibracion(cfg, { desde: 0, esquinas: ESQUINAS_POR_DEFECTO });
+  cfg = upsertCalibracion(cfg, { desde: 600, esquinas: e2 });
+  assert.deepEqual(cfg.calibraciones.map((c) => c.desde), [0, 600, 1800]);
+
+  assert.equal(esquinasEnTiempo(cfg, 0).desde, 0);
+  assert.equal(esquinasEnTiempo(cfg, 599.9).desde, 0);
+  assert.equal(esquinasEnTiempo(cfg, 600).desde, 600);
+  assert.equal(esquinasEnTiempo(cfg, 1799).desde, 600);
+  assert.equal(esquinasEnTiempo(cfg, 1800).desde, 1800);
+  assert.equal(esquinasEnTiempo(cfg, 3000).desde, 1800);
+
+  const editada = upsertCalibracion(cfg, { desde: 900, esquinas: e2, indiceEditar: 1 });
+  assert.deepEqual(editada.calibraciones.map((c) => c.desde), [0, 900, 1800]);
+  assert.equal(esquinasEnTiempo(editada, 700).desde, 0);
+  assert.equal(esquinasEnTiempo(editada, 900).desde, 900);
+
+  const sobrescrita = upsertCalibracion(editada, { desde: 900, esquinas: e3 });
+  assert.equal(sobrescrita.calibraciones.length, 3);
+  assert.deepEqual(sobrescrita.calibraciones[1].esquinas, e3);
+
+  const sinPrimera = eliminarCalibracion(sobrescrita, 0);
+  assert.deepEqual(sinPrimera.calibraciones.map((c) => c.desde), [900, 1800]);
+  assert.equal(esquinasEnTiempo(sinPrimera, 10).desde, 900);
+
+  let vacia = eliminarCalibracion(sinPrimera, 0);
+  vacia = eliminarCalibracion(vacia, 0);
+  assert.equal(vacia.calibraciones.length, 0);
+  assert.equal(vacia.esquinas, null);
+  assert.equal(esquinasEnTiempo(vacia, 10), null);
 });

@@ -77,18 +77,80 @@ export function normalizarIaConfig(raw) {
     puntoCambio: Number.isFinite(puntoCambioRaw) && puntoCambioRaw >= 1 && puntoCambioRaw <= 14 ? Math.round(puntoCambioRaw) : 8
   };
 
-  let esquinas = null;
-  if (Array.isArray(obj.esquinas) && obj.esquinas.length === 4) {
+  const calibracionesRaw = [];
+  if (Array.isArray(obj.calibraciones)) {
+    for (const c of obj.calibraciones) {
+      if (!c || !Array.isArray(c.esquinas) || c.esquinas.length !== 4) continue;
+      const limpias = c.esquinas.map((p) => ({ u: Number(p?.u), v: Number(p?.v) }));
+      if (!validarEsquinas(limpias).valido) continue;
+      const desde = Math.max(0, Math.round((Number(c.desde) || 0) * 100) / 100);
+      const etiqueta = String(c.etiqueta || '').trim().slice(0, 40);
+      calibracionesRaw.push({ desde, esquinas: limpias, etiqueta });
+    }
+  }
+
+  calibracionesRaw.sort((a, b) => a.desde - b.desde);
+  const calibraciones = [];
+  for (const c of calibracionesRaw) {
+    const ultima = calibraciones[calibraciones.length - 1];
+    if (ultima && Math.abs(ultima.desde - c.desde) < 0.05) {
+      calibraciones[calibraciones.length - 1] = c;
+    } else {
+      calibraciones.push(c);
+    }
+  }
+
+  if (!calibraciones.length && Array.isArray(obj.esquinas) && obj.esquinas.length === 4) {
     const limpias = obj.esquinas.map((p) => ({ u: Number(p?.u), v: Number(p?.v) }));
-    if (validarEsquinas(limpias).valido) esquinas = limpias;
+    if (validarEsquinas(limpias).valido) {
+      calibraciones.push({ desde: 0, esquinas: limpias, etiqueta: '' });
+    }
   }
 
   return {
-    esquinas,
+    esquinas: calibraciones[0]?.esquinas || null,
+    calibraciones,
     ladoSet,
     cambioSet5,
     mostrarMalla: Boolean(obj.mostrarMalla)
   };
+}
+
+export function esquinasEnTiempo(iaConfig, tiempo = 0) {
+  const cfg = normalizarIaConfig(iaConfig);
+  if (!cfg.calibraciones.length) return null;
+  const t = Math.max(0, Number(tiempo) || 0);
+  let indice = 0;
+  for (let i = 0; i < cfg.calibraciones.length; i++) {
+    if (cfg.calibraciones[i].desde <= t + 0.05) indice = i;
+    else break;
+  }
+  const c = cfg.calibraciones[indice];
+  return { indice, desde: c.desde, esquinas: c.esquinas, etiqueta: c.etiqueta };
+}
+
+export function upsertCalibracion(iaConfig, { desde = 0, esquinas, etiqueta = '', indiceEditar = null } = {}) {
+  const limpias = Array.isArray(esquinas) ? esquinas.map((p) => ({ u: Number(p?.u), v: Number(p?.v) })) : [];
+  const val = validarEsquinas(limpias);
+  if (!val.valido) throw new Error(val.error);
+  const cfg = normalizarIaConfig(iaConfig);
+  const t = Math.max(0, Math.round((Number(desde) || 0) * 100) / 100);
+  const etq = String(etiqueta || '').trim().slice(0, 40);
+  const lista = cfg.calibraciones.map((c) => ({ ...c, esquinas: c.esquinas.map((p) => ({ ...p })) }));
+  if (Number.isInteger(indiceEditar) && indiceEditar >= 0 && indiceEditar < lista.length) {
+    lista[indiceEditar] = { desde: t, esquinas: limpias, etiqueta: etq };
+  } else {
+    const posMismo = lista.findIndex((c) => Math.abs(c.desde - t) < 0.05);
+    if (posMismo >= 0) lista[posMismo] = { desde: t, esquinas: limpias, etiqueta: etq };
+    else lista.push({ desde: t, esquinas: limpias, etiqueta: etq });
+  }
+  return normalizarIaConfig({ ...cfg, calibraciones: lista, esquinas: null });
+}
+
+export function eliminarCalibracion(iaConfig, indice) {
+  const cfg = normalizarIaConfig(iaConfig);
+  const lista = cfg.calibraciones.filter((_, i) => i !== Number(indice));
+  return normalizarIaConfig({ ...cfg, calibraciones: lista, esquinas: null });
 }
 
 function productoCruz(a, b, c) {
