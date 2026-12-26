@@ -1,0 +1,38 @@
+/* Historial como la lista de códigos de Data Volley. Los colores son los suyos en todos los temas. */
+.con-lista-codigos .timeline-container { padding: 0 !important; overflow: hidden; display: flex; flex-direction: column; }
+.con-lista-codigos .timeline-items { flex: 1 1 auto; min-height: 0; margin: 0 !important; }
+.lista-codigos { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; background: #4e4f51; color: #111; font-family: 'Segoe UI', Inter, sans-serif; font-size: 13px; }
+.lc-cabecera { position: relative; display: flex; align-items: center; justify-content: flex-end; min-height: 28px; padding: 2px 6px; background: linear-gradient(#8b8b8b, #757575); color: #fff; }
+.lc-cuenta { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.lc-acciones { position: relative; display: flex; gap: 2px; }
+.lc-acciones .modulo-btn { min-width: 26px; height: 24px; padding: 0 5px; color: #fff; font-size: 11px; font-weight: 700; opacity: 1; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.lc-acciones .modulo-btn:hover { background: rgba(0, 0, 0, 0.28); color: #fff; }
+.lc-acciones .is-fav .fav-star { color: #ffdd8b; }
+.lc-columnas { display: flex; justify-content: space-between; padding: 2px 0 2px 22px; color: #dcdcdc; font-size: 11px; }
+.lc-columnas span:last-child { width: 40px; padding-left: 5px; }
+.lc-filas { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-left: 16px; background: linear-gradient(90deg, #4e4f51 16px, #fff 16px); outline: none; scrollbar-gutter: stable; }
+.lc-filas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-primary); }
+.lc-fila { position: relative; display: flex; align-items: center; height: 20px; cursor: pointer; }
+.lc-fila:hover { background: #eeeeff; }
+.lc-codigo { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 100%; padding: 0 5px; }
+.lc-codigo b { flex: 0 0 74px; font-weight: 400; white-space: nowrap; }
+.lc-codigo i { flex: 0 0 34px; font-style: normal; color: #6f70e6; }
+.lc-zonas { display: grid; grid-template-columns: 12px 14px 24px; align-items: center; color: #6f70e6; }
+.lc-zonas span:first-child { text-align: right; }
+.lc-zonas .lc-flecha { width: 11px; height: 8px; margin: auto; fill: #d9151b; }
+.lc-trayectoria { width: 13px; height: 13px; margin-left: auto; color: #0b0b7c; fill: currentColor; }
+.lc-set { flex: 0 0 34px; padding-left: 5px; font-weight: 700; color: #333; }
+.lc-fila.auto .lc-codigo { background: #ffdd8b; }
+.lc-fila.auto b { flex-basis: auto; }
+.lc-fila.colocador b { color: #1e10c0; }
+.lc-fila.rotacion b { color: #7d755f; }
+.lc-fila.punto b, .lc-fila.fin b { font-weight: 700; }
+.lc-fila.punto { border-bottom: 1px solid #bdbdbd; }
+.lc-fila.verde b { color: #137a2c; }
+.lc-fila.suelta b { color: #8a4b00; }
+.lc-fila.elegida, .lc-fila.elegida .lc-codigo { background: #7071ff; }
+.lc-fila.elegida :is(b, i, .lc-zonas) { color: #fff; }
+.lc-fila.elegida .lc-flecha { fill: #c4000a; }
+.lc-fila.elegida::before { content: ''; position: absolute; left: -11px; border: 5px solid transparent; border-left: 7px solid #fff; border-right: 0; }
+.lc-fila.ia-revisando { box-shadow: inset 0 0 0 2px #0891b2; }
+.lc-vacia { margin: 0; padding: 16px; color: #555; }
