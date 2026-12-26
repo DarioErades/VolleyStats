@@ -8,6 +8,7 @@ import './views/live.js';
 import './views/settings.js';
 import './views/teams.js';
 import { iniciarNube } from './nube.js';
+import { iniciarRetransmision } from './retransmision.js';
 
 // Dentro de la app de Android ocultamos la barra de estado para ganar pantalla.
 try { window.Capacitor?.Plugins?.StatusBar?.hide?.(); } catch (e) { /* solo en nativo */ }
@@ -28,4 +29,5 @@ aplicarTema(temaActual());
 iniciarStore().finally(() => {
   go('home');
   iniciarNube();
+  iniciarRetransmision();
 });

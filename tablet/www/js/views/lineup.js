@@ -2,6 +2,8 @@ import { register, go } from '../nav.js';
 import { getMatch, saveMatch } from '../store.js';
 import { startSet, POS_SHORT, contarColocadores, rotateLineup } from '../engine.js';
 import { icon, esc, openSheet, toast } from '../ui.js';
+import { retransmision } from '../retransmision.js';
+import { hojaRetransmision } from './retransmision.js';
 
 let m, lineup, serving, root;
 
@@ -49,6 +51,7 @@ function draw() {
       <button class="icon-btn" data-act="home" aria-label="Inicio">${icon('home')}</button>
       <div><h1>Set ${m.live.set} · Alineación inicial</h1><div class="muted">${esc(m.team)} vs ${esc(m.rival)}</div></div>
       <span class="spacer"></span>
+      <button class="btn" data-act="retransmision">${icon('tv', 20)} Retransmisión</button>
       <button class="btn primary big" data-act="start" ${ready ? '' : 'disabled'}>${icon('play', 22)} Empezar set</button>
     </div>
     <div class="screen-body">
@@ -147,6 +150,7 @@ register('lineup', (r, nav) => {
   m = getMatch(nav.id);
   initState();
   draw();
+  retransmision.abrir(m.id);
   root.onclick = (e) => {
     const s = e.target.closest('[data-slot]');
     if (s) return pick(Number(s.dataset.slot));
@@ -154,6 +158,7 @@ register('lineup', (r, nav) => {
     if (sv) { serving = sv.dataset.serve; return draw(); }
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'home') return go('home');
+    if (a === 'retransmision') return hojaRetransmision(m);
     if (a === 'start') return empezar();
     if (a === 'rot-fwd' || a === 'rot-back') return rotar(a === 'rot-fwd' ? -1 : 1);
     if (a === 'clear-all') { lineup = {}; return draw(); }
