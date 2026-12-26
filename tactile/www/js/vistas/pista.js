@@ -67,17 +67,20 @@ export default function pista(app, { id }, ir) {
       <button class="boton cuadrado" data-a="opciones" aria-label="Opciones del partido">${icono('opciones')}</button>`;
   }
 
-  function guia() {
+  const conClics = ajustes.trazo === 'clics';
+  const guia = () => (conClics && toques.length && !ajustando ? textoGuia().replace(/arrastra/g, 'toca').replace(/Arrastra/g, 'Toca') : textoGuia());
+
+  function textoGuia() {
     if (ajustando) return 'Arrastra a cada jugador a su sitio. Se guarda para esta rotación.';
     if (estado.terminado) return 'Partido terminado';
     if (estado.setTerminado) return 'Set terminado';
     if (!toques.length) return `Saca ${partido.equipos[estado.saca].nombre}: arrastra desde el fondo hasta quien recibe`;
-    if (esperaBloqueo(toques)) return `Al bloqueo: finaliza si es punto. Si hay rejuego, arrastra la defensa de ${partido.equipos[toques.at(-1).eq].nombre}`;
+    if (esperaBloqueo(toques)) return `Al bloqueo: finaliza si es punto. Si hay rejuego, ${conClics ? 'toca donde deja el balón' : 'arrastra la defensa de'} ${partido.equipos[toques.at(-1).eq].nombre}`;
     const { eq, contactos, ultimo } = posesion(toques);
     const equipo = partido.equipos[eq].nombre;
-    if (contactos === 0) return ultimo.f === 'S' ? `Recepción de ${equipo}: arrastra hasta donde va el balón` : `Defensa de ${equipo}: arrastra desde quien la toca`;
+    if (contactos === 0) return ultimo.f === 'S' ? `Recepción de ${equipo}: arrastra hasta donde va el balón` : `Defensa de ${equipo}: ${conClics ? 'toca donde la deja' : 'arrastra desde quien la toca'}`;
     if (ajustes.central && esperaCentral(toques)) {
-      const puesto = ultimo.llamada && ultimo.llamada !== 'KE' ? `Central: ${CENTRAL[ultimo.llamada].toLowerCase()} (${ultimo.llamada})` : `Central: ${ajustes.dobleClic ? 'doble clic' : 'toca'} en K1 delante, K2 atrás o K7 alma`;
+      const puesto = ultimo.llamada && ultimo.llamada !== 'KE' ? `Central: ${CENTRAL[ultimo.llamada].toLowerCase()} (${ultimo.llamada})` : `Central: ${ajustes.dobleClic || conClics ? 'doble clic' : 'toca'} en K1 delante, K2 atrás o K7 alma`;
       return `${puesto}. Arrastra ${contactos === 1 ? 'la colocación' : 'el ataque'}`;
     }
     if (contactos === 1) return `Colocación de ${equipo}: arrastra hasta quien ataca`;
@@ -292,23 +295,60 @@ export default function pista(app, { id }, ir) {
     cortador.parar();
     trazo = null;
     limpiarVivo();
-    if (!movido) return tocar(p);
+    if (!movido) return ajustes.trazo === 'clics' ? clicar(p) : tocar(p);
+    soltarClic();
     const nuevo = anadir(ini, p, ini.t);
-    if (!nuevo && !cortes) return;
+    if (nuevo || cortes) cerrarSiToca(continuo);
+  }
+
+  function cerrarSiToca(continuo = false) {
     const ultimo = toques.at(-1);
     const fuera = 'SA'.includes(ultimo.f) && !dentro(ultimo.fin, 0.35);
     // arrastrando sin soltar, levantar el dedo acaba el punto salvo que toque apuntar al central
-    if (continuo ? !(ajustes.central && esperaCentral(toques)) : ajustes.finAutomatico && fuera) finalizar();
+    if (continuo ? !(ajustes.central && esperaCentral(toques)) : ajustes.finAutomatico && fuera) { finalizar(); return true; }
+    return false;
   }
+
+  // Con clics cada acción sale de donde está el balón. Si se puede apuntar al central,
+  // el clic espera un momento por si es el primero de un doble clic
+  const ESPERA_DOBLE = 300;
+  let clic = null;
+  function clicar(p) {
+    if (!toques.length) return aviso('El saque se arrastra; después, un clic por acción');
+    const anterior = clic;
+    if (anterior && distancia(anterior.p, p) < 1.2) {
+      quitarClic();
+      return apuntarCentral(anterior.p);
+    }
+    if (soltarClic()) return;
+    if (!ajustes.central || !llamadaEn(toques, p)) return anotarClic(p);
+    clic = { p, espera: setTimeout(soltarClic, ESPERA_DOBLE) };
+    dibujarFlecha(origenClic(), p);
+  }
+  const origenClic = () => (esperaBloqueo(toques) ? toques.at(-1).ini : toques.at(-1).fin);
+  function quitarClic() {
+    clearTimeout(clic?.espera);
+    clic = null;
+    limpiarVivo();
+  }
+  function soltarClic() {
+    if (!clic) return false;
+    const { p } = clic;
+    quitarClic();
+    return anotarClic(p);
+  }
+  const anotarClic = (p) => anadir(origenClic(), p, p.t) && cerrarSiToca();
 
   let toqueAnterior = 0;
   function tocar(p) {
-    if (!ajustes.central) return;
-    const llamada = llamadaEn(toques, p);
-    if (!llamada) return;
+    if (!ajustes.central || !llamadaEn(toques, p)) return;
     const t = Date.now();
     if (ajustes.dobleClic && t - toqueAnterior > 420) { toqueAnterior = t; return; }
     toqueAnterior = 0;
+    apuntarCentral(p);
+  }
+  function apuntarCentral(p) {
+    const llamada = llamadaEn(toques, p);
     const ultimo = toques.at(-1);
     const vacia = ultimo.f === 'E' ? 'KE' : undefined;
     cambiarUltimo({ llamada: ultimo.llamada === llamada ? vacia : llamada });
@@ -527,8 +567,8 @@ export default function pista(app, { id }, ir) {
   };
 
   pintar();
-  alTocar(app, (a, d) => acciones[a]?.(d));
-  return { volver: () => (ajustando ? acciones.finAjuste() : ir('inicio')) };
+  alTocar(app, (a, d) => { if (!soltarClic()) acciones[a]?.(d); });
+  return { volver: () => (ajustando ? acciones.finAjuste() : ir('inicio')), salir: quitarClic };
 }
 
 export function hojaExportar(partido) {

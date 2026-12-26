@@ -48,14 +48,14 @@ export default function ajustes(app, { id }, ir) {
   const CONTENIDO = {
     anotar: () => [
       grupo('Trazos',
-        opcion('trazo', 'Cómo se separan los toques', [['soltar', 'Soltando el dedo'], ['arrastrar', 'Solo arrastrando']],
-          a().trazo === 'soltar' ? 'Cada vez que levantas el dedo termina un toque.' : 'No levantas el dedo en toda la jugada: hay toque donde cambias de dirección o te paras. Al levantarlo termina el punto.'),
+        opcion('trazo', 'Cómo se separan los toques', [['soltar', 'Soltando el dedo'], ['arrastrar', 'Solo arrastrando'], ['clics', 'Con clics']],
+          a().trazo === 'soltar' ? 'Cada vez que levantas el dedo termina un toque.' : a().trazo === 'clics' ? 'Arrastras el saque y después basta un clic donde va el balón en cada acción. También puedes seguir arrastrando.' : 'No levantas el dedo en toda la jugada: hay toque donde cambias de dirección o te paras. Al levantarlo termina el punto.'),
         a().trazo === 'arrastrar' ? opcion('pausa', 'Parada que cuenta como toque', [[150, 'Corta'], [250, 'Media'], [400, 'Larga']], 'Sirve para marcar un toque que sigue recto.') : '',
-        a().trazo === 'soltar' ? interruptor('finAutomatico', 'Abrir el fin del punto si un saque o un ataque cae fuera') : '',
+        a().trazo !== 'arrastrar' ? interruptor('finAutomatico', 'Abrir el fin del punto si un saque o un ataque cae fuera') : '',
         interruptor('vibrar', 'Vibrar al anotar cada toque')),
       grupo('Primer tiempo del central',
-        interruptor('central', 'Apuntar a qué entra el central', `Antes del ataque, un toque en la pista: K1 corta delante, K2 corta atrás o K7 alma. Si no tocas nada queda como que no ha entrado (KE).${a().trazo === 'arrastrar' ? ' Mientras falte el ataque puedes levantar el dedo sin que acabe el punto.' : ''}`),
-        a().central ? opcion('dobleClic', 'Se apunta con', [[false, 'Un clic'], [true, 'Doble clic']]) : '')
+        interruptor('central', 'Apuntar a qué entra el central', `Antes del ataque, ${a().trazo === 'clics' ? 'doble clic' : 'un toque'} en la pista: K1 corta delante, K2 corta atrás o K7 alma. Si no tocas nada queda como que no ha entrado (KE).${a().trazo === 'arrastrar' ? ' Mientras falte el ataque puedes levantar el dedo sin que acabe el punto.' : ''}`),
+        a().central && a().trazo !== 'clics' ? opcion('dobleClic', 'Se apunta con', [[false, 'Un clic'], [true, 'Doble clic']]) : '')
     ],
     valorar: () => [
       grupo('Exigencia por zona', editorMapa()),

@@ -6,7 +6,7 @@ Es una aplicación independiente de [VolleyStats Tablet](../tablet/README.md): s
 
 ## Cómo se anota un punto
 
-Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se separan: levantando el dedo en cada toque, o sin levantarlo en toda la jugada, donde cuenta como toque cada cambio de dirección o parada.
+Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se separan: levantando el dedo en cada toque, o sin levantarlo en toda la jugada, donde cuenta como toque cada cambio de dirección o parada. El tercer modo es con clics: se arrastra el saque y después cada acción es un clic donde va el balón, con doble clic para la llamada del central.
 
 1. **Saque**: desde el fondo hasta quien recibe. El receptor es el jugador más cercano al final del trazo.
 2. **Recepción**: hasta donde va el balón. El símbolo sale de la zona en la que cae: `#`, `+`, `!`, `-`, o `/` si se pasa de campo. El equipo se coloca solo en posición de ataque.
