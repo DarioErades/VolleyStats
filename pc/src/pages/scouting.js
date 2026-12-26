@@ -400,6 +400,7 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">💾 Guardar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
                     <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>🎬 Vídeos</button>
+                    ${hasVideo ? '<button class="btn btn-sm btn-secondary" id="btn-ia-playa" title="Direcciones y tiempos a partir del vídeo">🤖 IA</button>' : ''}
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe">📊 Informe</button>
                     <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">↺ Paneles</button>
                     <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
@@ -1208,6 +1209,10 @@ function setupActionPanelEvents(container) {
         } catch (err) {
             showToast(err.message || 'Error al exportar el partido', 'error');
         }
+    });
+
+    document.getElementById('btn-ia-playa')?.addEventListener('click', () => {
+        router.navigate('ia-playa', { partidoId: scoutingState.partidoId });
     });
 
     document.getElementById('btn-ver-informe').addEventListener('click', async () => {
