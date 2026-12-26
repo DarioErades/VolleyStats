@@ -438,9 +438,14 @@ function esperar(ms, signal) {
   });
 }
 
-async function llamarGenerateContent({ apiKey, modelo, body, signal }) {
+const segundosDeEspera = (error) => {
+  const info = error?.details?.find((d) => d?.retryDelay);
+  return info ? parseFloat(info.retryDelay) || 0 : 0;
+};
+const esCuotaDiaria = (error) => JSON.stringify(error?.details || '').includes('PerDay');
+
+export async function llamarGenerateContent({ apiKey, modelo, body, signal, maxIntentos = 3 }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
-  const maxIntentos = 3;
   for (let intento = 0; intento < maxIntentos; intento++) {
     if (signal?.aborted) throw new Error('CANCELADO');
     let res;
@@ -459,18 +464,20 @@ async function llamarGenerateContent({ apiKey, modelo, body, signal }) {
       throw err;
     }
 
-    if (res.status === 429 && intento < maxIntentos - 1) {
-      await esperar(1500 * (intento + 1), signal);
-      continue;
-    }
     const text = await res.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch { /* noop */ }
+    const cuotaDiaria = res.status === 429 && esCuotaDiaria(parsed?.error);
+    if ([429, 500, 503].includes(res.status) && !cuotaDiaria && intento < maxIntentos - 1) {
+      await esperar(Math.min(90, Math.max(1.5 * 2 ** intento, segundosDeEspera(parsed?.error))) * 1000, signal);
+      continue;
+    }
 
     if (!res.ok) {
       const msg = parsed?.error?.message || text.slice(0, 220) || `HTTP ${res.status}`;
       const err = new Error(`Gemini API (${res.status}): ${msg}`);
       err.status = res.status;
+      err.cuotaDiaria = cuotaDiaria;
       throw err;
     }
     return parsed;
@@ -478,7 +485,7 @@ async function llamarGenerateContent({ apiKey, modelo, body, signal }) {
   throw new Error('Gemini API: demasiadas peticiones (429)');
 }
 
-function extraerJsonDeRespuesta(resp) {
+export function extraerJsonDeRespuesta(resp) {
   const partes = resp?.candidates?.[0]?.content?.parts || [];
   const txt = partes.map((p) => p?.text || '').join('').trim();
   if (!txt) throw new Error('Gemini devolvió una respuesta vacía');
