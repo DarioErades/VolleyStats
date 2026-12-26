@@ -53,6 +53,23 @@ const DEFAULT_PREFS = {
     subtiposPorDefectoDV: {},
     llamadasColocadorDV: null, // null = usar predeterminadas (K1, K2, K7, KC, KM, KP, KE, K0, KN)
     combinacionesAtaqueDV: null, // null = usar predeterminadas (X1, X2, XC, V5, X5, XP, ...)
+    iaTiemposAuto: false,
+    iaOffsetSaque: -1.5,
+    iaOffsetAtaque: -1.0,
+    iaOffsetFinalizador: -1.5,
+    iaVentanaAntes: 4.5,
+    iaVentanaDespues: 1.0,
+    iaUmbralAuto: 75,
+    iaAutoAnalizarAlGuardar: false,
+    iaAjustarTiempoAtaque: true,
+    iaMotor: 'gemini',
+    iaUmbralRapida: 0.85,
+    iaUmbralAlta: 1.35,
+    iaAutoBolaAlta: false,
+    iaMostrarTrayectoriaColocacion: true,
+    iaAutoTiemposEnVivo: false,
+    iaAutoColocacionEnVivo: false,
+    iaAutoSaqueEnVivo: false,
     keyAtaque: 'a',
     keyAcelerada: 'q'
 };

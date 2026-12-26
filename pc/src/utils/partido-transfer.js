@@ -10,7 +10,7 @@ const CAMPOS_PARTIDO_PISTA = [
   'video_tipo', 'video_url', 'resultado', 'resultado_parciales',
   'notas', 'finalizado', 'llevar_rotaciones', 'rotaciones_iniciales',
   'calidad_ignorados', 'origen_uid', 'tiempo_jugado',
-  'modo_scouting', 'rival_roster', 'rotaciones_rival'
+  'modo_scouting', 'rival_roster', 'rotaciones_rival', 'ia_config'
 ];
 
 const CAMPOS_ACCION_PISTA = [
@@ -18,7 +18,8 @@ const CAMPOS_ACCION_PISTA = [
   'marcador_local', 'marcador_rival', 'marcador_pre_local', 'marcador_pre_rival',
   'equipo_al_saque', 'punto_num', 'saque_inicio', 'scouting_version',
   'video_timestamp', 'zona_origen', 'zona_destino', 'subzona_destino',
-  'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival'
+  'cono_destino', 'es_favorito', 'equipo', 'codigo', 'rotacion_rival',
+  'tiempo_vuelo', 'velocidad_colocacion', 'trayectoria_colocacion'
 ];
 
 const CAMPOS_PARTIDO_PLAYA = [
@@ -238,12 +239,12 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
       fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre,
       video_tipo, video_url, resultado, resultado_parciales, notas, finalizado,
       carpeta_id, llevar_rotaciones, rotaciones_iniciales, calidad_ignorados,
-      origen_uid, tiempo_jugado, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival
+      origen_uid, tiempo_jugado, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival, ia_config
     ) VALUES (
       @fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre,
       @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado,
       NULL, @llevar_rotaciones, @rotaciones_iniciales, @calidad_ignorados,
-      @origen_uid, @tiempo_jugado, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival
+      @origen_uid, @tiempo_jugado, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival, @ia_config
     )
   `).run({
     fecha: String(p.fecha || new Date().toISOString().slice(0, 10)),
@@ -263,10 +264,11 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
     calidad_ignorados: typeof p.calidad_ignorados === 'string' ? p.calidad_ignorados : JSON.stringify(p.calidad_ignorados || []),
     origen_uid: p.origen_uid || null,
     tiempo_jugado: p.tiempo_jugado || null,
-    modo_scouting: p.modo_scouting === 'complejo' ? 'complejo' : 'simple',
+    modo_scouting: ['avanzado', 'complejo'].includes(p.modo_scouting) ? p.modo_scouting : 'simple',
     rival_equipo_id: rivalEquipoId,
     rival_roster: typeof p.rival_roster === 'string' ? p.rival_roster : JSON.stringify(p.rival_roster || []),
-    rotaciones_rival: typeof p.rotaciones_rival === 'string' ? p.rotaciones_rival : JSON.stringify(p.rotaciones_rival || {})
+    rotaciones_rival: typeof p.rotaciones_rival === 'string' ? p.rotaciones_rival : JSON.stringify(p.rotaciones_rival || {}),
+    ia_config: typeof p.ia_config === 'string' ? p.ia_config : JSON.stringify(p.ia_config || {})
   }).lastInsertRowid;
 
   const jugadoresEquipo = equipoLocal?.id
@@ -302,13 +304,13 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
           marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival,
           equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp,
           zona_origen, zona_destino, subzona_destino, cono_destino, es_favorito,
-          equipo, codigo, rotacion_rival
+          equipo, codigo, rotacion_rival, tiempo_vuelo, velocidad_colocacion, trayectoria_colocacion
         ) VALUES (
           @partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero,
           @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival,
           @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp,
           @zona_origen, @zona_destino, @subzona_destino, @cono_destino, @es_favorito,
-          @equipo, @codigo, @rotacion_rival
+          @equipo, @codigo, @rotacion_rival, @tiempo_vuelo, @velocidad_colocacion, @trayectoria_colocacion
         )
       `).run({
         dorsal: 0, rotacion: 1, tipo_accion: '', subtipo: '', resultado: '#', set_numero: 1,
@@ -316,6 +318,7 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
         equipo_al_saque: 'local', punto_num: null, saque_inicio: null, scouting_version: 2,
         video_timestamp: 0, zona_origen: 0, zona_destino: 0, subzona_destino: '', cono_destino: 0,
         es_favorito: 0, equipo: 'local', codigo: '', rotacion_rival: null,
+        tiempo_vuelo: 0, velocidad_colocacion: '', trayectoria_colocacion: '',
         ...fila,
         es_favorito: fila.es_favorito ? 1 : 0
       });

@@ -459,6 +459,7 @@ export async function initDatabasePista() {
       carpeta_id INTEGER REFERENCES carpetas_pista(id) ON DELETE SET NULL,
       llevar_rotaciones INTEGER DEFAULT 0,
       rotaciones_iniciales TEXT DEFAULT '{}',
+      ia_config TEXT DEFAULT '{}',
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (equipo_id) REFERENCES equipos_pista(id) ON DELETE SET NULL
     );
@@ -573,6 +574,14 @@ export async function initDatabasePista() {
   applyMigration(8, [
     { table: 'acciones_pista', column: 'subzona_destino', definition: "TEXT DEFAULT ''" },
     { table: 'acciones_pista', column: 'cono_destino', definition: 'INTEGER DEFAULT 0' }
+  ]);
+  applyMigration(9, [
+    { table: 'partidos_pista', column: 'ia_config', definition: "TEXT DEFAULT '{}'" }
+  ]);
+  applyMigration(10, [
+    { table: 'acciones_pista', column: 'tiempo_vuelo', definition: 'REAL DEFAULT 0' },
+    { table: 'acciones_pista', column: 'velocidad_colocacion', definition: "TEXT DEFAULT ''" },
+    { table: 'acciones_pista', column: 'trayectoria_colocacion', definition: "TEXT DEFAULT ''" }
   ]);
 
   return dbPista;

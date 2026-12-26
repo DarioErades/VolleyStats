@@ -200,6 +200,20 @@ function renderPage(container) {
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
+                <h3 class="settings-section-title">⏱️ Desfases automáticos al guardar</h3>
+                <div class="setting-row">
+                    <div>
+                        <div class="setting-label">Aplicar desfases al guardar cada punto</div>
+                        <div class="setting-hint">Compensa el retraso al teclear el tiempo de vídeo en saques, ataques y acciones finalizadoras</div>
+                    </div>
+                    <label><input type="checkbox" id="ia-t-auto" ${prefs.iaTiemposAuto ? 'checked' : ''}> Activado</label>
+                </div>
+                <div class="setting-row"><div><div class="setting-label">Desfase en saques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-saque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetSaque ?? -1.5}" style="width:90px"></div>
+                <div class="setting-row"><div><div class="setting-label">Desfase en ataques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-ataque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetAtaque ?? -1.0}" style="width:90px"></div>
+                <div class="setting-row"><div><div class="setting-label">Desfase en acciones finalizadoras (s)</div><div class="setting-hint">Última acción de cada punto</div></div><input type="number" id="ia-t-off-fin" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetFinalizador ?? -1.5}" style="width:90px"></div>
+            </div>
+
+            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
                     <h3 class="settings-section-title" style="margin:0;">⌨️ Sistema de códigos</h3>
                     <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">📖 Guía completa de códigos</button>
@@ -446,6 +460,11 @@ function bindEvents(container) {
     });
     container.querySelector('#video-seek-seconds')?.addEventListener('change', e => setPrefs({ videoSeekSeconds: Math.max(1, Math.min(60, Number(e.target.value) || 5)) }));
     container.querySelector('#video-default-speed')?.addEventListener('change', e => setPrefs({ videoDefaultSpeed: Number(e.target.value) }));
+    const clampOff = (v) => Math.max(-15, Math.min(15, Math.round((Number(v) || 0) * 100) / 100));
+    container.querySelector('#ia-t-auto')?.addEventListener('change', e => setPrefs({ iaTiemposAuto: e.target.checked }));
+    container.querySelector('#ia-t-off-saque')?.addEventListener('change', e => setPrefs({ iaOffsetSaque: clampOff(e.target.value) }));
+    container.querySelector('#ia-t-off-ataque')?.addEventListener('change', e => setPrefs({ iaOffsetAtaque: clampOff(e.target.value) }));
+    container.querySelector('#ia-t-off-fin')?.addEventListener('change', e => setPrefs({ iaOffsetFinalizador: clampOff(e.target.value) }));
     container.querySelector('#player-select-mode')?.addEventListener('change', e => { setPrefs({ playerSelectMode: e.target.value }); showToast('Modo de selección actualizado', 'success'); });
     container.querySelectorAll('.sub-defecto').forEach(sel => sel.addEventListener('change', () => {
         setPrefs({ subtiposPorDefecto: { ...(getPrefs().subtiposPorDefecto || {}), [sel.dataset.tipo]: sel.value } });
