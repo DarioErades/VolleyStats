@@ -18,6 +18,7 @@ const ESQUINAS = ['fondo izquierda (lejos)', 'fondo derecha (lejos)', 'fondo der
 const CONFIANZA_ALTA = 75;
 
 const nivel = (c) => (c >= CONFIANZA_ALTA ? 'alta' : c >= 50 ? 'media' : 'baja');
+const conDecimas = (t) => `${formatTimestamp(t)}${(Math.floor((t % 1) * 100 + 0.001) / 100).toFixed(2).slice(1)}`;
 const x1000 = (n) => (n * 1000).toFixed(1);
 
 async function rutaVideo(partido) {
@@ -133,6 +134,7 @@ export function registerIaPlaya() {
       encajarOverlay();
       const svg = $('ia-svg');
       svg.classList.toggle('interactivo', Boolean(esquinas));
+      video().controls = !esquinas;
       if (esquinas) {
         svg.innerHTML = (esquinas.length === 4 ? svgPista(esquinas) : '') + esquinas.map((p, i) => `
           <g class="ia-handle-grupo" data-i="${i}">
@@ -354,7 +356,7 @@ export function registerIaPlaya() {
       const { subtipo, video_timestamp: t } = det.aplicado ? accion : cambiosDe(det);
       return `<div class="${clases}">
         <div class="ia-card-cab"><span>${cab}</span><span class="ia-confianza ${nivel(det.confianza)}" title="Seguridad del resultado">${det.confianza}%</span></div>
-        <div class="ia-card-dir">${modo === 'direcciones' ? `${escapeHtml(subtipo || '')} · ` : ''}${formatTimestamp(t)}${det.velocidadKmh ? ` · ${det.velocidadKmh} km/h` : ''}</div>
+        <div class="ia-card-dir">${modo === 'direcciones' ? `${escapeHtml(subtipo || '')} · ` : ''}${conDecimas(t)}${det.velocidadKmh ? ` · ${det.velocidadKmh} km/h` : ''}</div>
         <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">▶ Ver</button>
           <button class="btn btn-sm btn-primary" data-aplicar="${det.accionId}" ${det.aplicado ? 'disabled' : ''}>${det.aplicado ? '✓ Aplicado' : 'Aplicar'}</button></div></div>`;
     }
