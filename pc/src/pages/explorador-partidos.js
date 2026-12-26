@@ -3,6 +3,7 @@
 import { router } from '../router.js';
 import { escapeHtml, showToast } from '../utils/helpers.js';
 import { icono } from '../utils/iconos.js';
+import { htmlMenu } from '../utils/menu-desplegable.js';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -106,9 +107,12 @@ export function crearExplorador(config) {
                 <div class="partido-acciones">
                     <button class="btn btn-sm ${p.finalizado ? 'btn-secondary' : 'btn-primary'}" data-accion="scouting" data-id="${p.id}">${p.finalizado ? 'Scouting' : 'Continuar'}</button>
                     <button class="btn btn-sm ${p.finalizado ? 'btn-primary' : 'btn-secondary'}" data-accion="informe" data-id="${p.id}">Informe</button>
-                    <button class="boton-icono" data-accion="alternar-finalizado" data-id="${p.id}" title="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}" aria-label="${p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado'}">${icono(p.finalizado ? 'abrir' : 'bandera')}</button>
-                    ${config.exportarPartido ? `<button class="boton-icono" data-accion="exportar-partido" data-id="${p.id}" title="Exportar partido para continuar en otro PC" aria-label="Exportar partido para continuar en otro PC">${icono('transferir')}</button>` : ''}
-                    <button class="boton-icono peligro" data-accion="eliminar-partido" data-id="${p.id}" title="Eliminar partido" aria-label="Eliminar partido">${icono('eliminar')}</button>
+                    ${htmlMenu({ icono: 'puntos', etiqueta: 'Más opciones', clase: 'boton-icono', grupos: [{ opciones: [
+                        { icono: p.finalizado ? 'abrir' : 'bandera', texto: p.finalizado ? 'Reabrir partido' : 'Marcar como finalizado', datos: `data-accion="alternar-finalizado" data-id="${p.id}"` },
+                        { icono: 'transferir', texto: 'Exportar', ayuda: 'Para seguir en otro ordenador', datos: `data-accion="exportar-partido" data-id="${p.id}"`, oculta: !config.exportarPartido }
+                    ] }, { opciones: [
+                        { icono: 'eliminar', texto: 'Eliminar', clase: 'peligro', datos: `data-accion="eliminar-partido" data-id="${p.id}"` }
+                    ] }] })}
                 </div>
             </article>`;
     };

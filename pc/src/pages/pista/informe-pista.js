@@ -10,6 +10,7 @@ import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
 import { montarMapaTrayectoriasColocacion } from '../../utils/mapa-trayectorias-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
 import { icono } from '../../utils/iconos.js';
+import { htmlMenu } from '../../utils/menu-desplegable.js';
 
 let chartInstances = [];
 
@@ -213,9 +214,12 @@ export function registerInformePista() {
                     <div class="report-acciones">
                         <button class="btn btn-secondary" id="btn-back">${icono('volver')} Volver</button>
                         ${esComplejo ? `<button class="btn btn-secondary" id="btn-cambiar-equipo-informe" title="Ver el informe del otro equipo">${icono('cambio')} Ver ${escapeHtml(partido.rival_nombre || (verRival ? 'Local' : 'Rival'))}</button>` : ''}
-                        <button class="btn btn-secondary" id="btn-export-csv">${icono('importar')} CSV</button>
-                        <button class="btn btn-secondary" id="btn-export-resumen" title="Una página para repartir a los jugadores">${icono('documento')} Resumen 1 página</button>
-                        <button class="btn btn-primary" id="btn-export-pdf">${icono('documento')} Exportar PDF</button>
+                        ${htmlMenu({ icono: 'exportar', texto: 'Exportar', clase: 'btn btn-primary', grupos: [{ titulo: 'PDF', opciones: [
+                            { id: 'btn-export-pdf', icono: 'documento', texto: 'Informe completo', ayuda: 'Eliges qué apartados lleva' },
+                            { id: 'btn-export-resumen', icono: 'jugadores', texto: 'Resumen de una página', ayuda: 'Para repartir a los jugadores' }
+                        ] }, { titulo: 'Datos', opciones: [
+                            { id: 'btn-export-csv', icono: 'datos', texto: 'Tabla CSV', ayuda: 'Para abrir en Excel' }
+                        ] }] })}
                     </div>
                 </div>
 
