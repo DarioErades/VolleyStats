@@ -59,7 +59,7 @@ export const RESULTADOS = {
     pobre:       { label: 'Pobre',     icon: '-', class: 'pobre',     shortcut: '-' },
     bloqueado:   { label: 'Bloqueado', icon: '/', class: 'bloqueado', shortcut: '7' },
     error:       { label: 'Error',     icon: '=', class: 'error',     shortcut: 'Backspace' },
-    continuidad: { label: 'Continuidad', icon: '↺', class: 'continuidad', shortcut: '' }
+    continuidad: { label: 'Continuidad', icon: '·', class: 'continuidad', shortcut: '' }
 };
 
 export const COMPLEJOS = {

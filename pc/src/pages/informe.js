@@ -9,6 +9,7 @@ import { resumenSets } from '../utils/marcador-playa.js';
 import { getPrefs } from '../utils/theme.js';
 import { MODOS, eficacia, porcentaje, prepararAcciones } from '../utils/modos-playa.js';
 import { actionsForReview, reviewCategories } from '../utils/scouting-review.js';
+import { icono } from '../utils/iconos.js';
 
 // guardamos refs a los charts para destruirlos al salir
 let chartInstances = [];
@@ -105,7 +106,7 @@ export function registerInforme() {
                     </div>
 
                     <div class="report-section">
-                        <h2 class="report-section-title">🔎 Revisión rápida</h2>
+                        <h2 class="report-section-title">${icono('buscar', 18)} Revisión rápida</h2>
                         <p class="report-stat-sublabel" style="margin-bottom: 12px;">Selecciona una cola de jugadas para comentarla o preparar clips.</p>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                             ${reviewOptions.map(option => `<button class="btn btn-sm ${option.id === currentReviewCategory ? 'btn-primary' : 'btn-secondary'} btn-review-filter" data-category="${option.id}">${option.label} (${option.count})</button>`).join('')}
@@ -117,7 +118,7 @@ export function registerInforme() {
 
                     <!-- seccion 0: rendimiento general -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🏆 Rendimiento General</h2>
+                        <h2 class="report-section-title">${icono('trofeo', 18)} Rendimiento General</h2>
                         <div class="report-grid" style="grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
                             <div class="report-stat-card">
                                 <div class="report-stat-value ${stats.jugador1.puntosDirectos - stats.jugador1.erroresPropios >= 0 ? 'good' : 'bad'}">${stats.jugador1.puntosDirectos - stats.jugador1.erroresPropios > 0 ? '+' : ''}${stats.jugador1.puntosDirectos - stats.jugador1.erroresPropios}</div>
@@ -165,18 +166,18 @@ export function registerInforme() {
 
                     <!-- seccion progresion de puntos -->
                     <div class="report-section" id="section-progresion">
-                        <h2 class="report-section-title">📈 Progresión de Puntos</h2>
+                        <h2 class="report-section-title">${icono('tendencia', 18)} Progresión de Puntos</h2>
                         ${renderProgresionPuntos(accionesFiltradas)}
                     </div>
 
                     <div class="report-section">
-                        <h2 class="report-section-title">🔄 Sets y Cambios de Campo</h2>
+                        <h2 class="report-section-title">${icono('recargar', 18)} Sets y Cambios de Campo</h2>
                         ${renderSets(accionesFiltradas)}
                     </div>
 
                     ${avanzado ? `<!-- seccion 1: side-out -->
                     <div class="report-section">
-                        <h2 class="report-section-title">⭐ Porcentaje de Side-Out</h2>
+                        <h2 class="report-section-title">${icono('estrellaLlena', 18)} Porcentaje de Side-Out</h2>
                         <div class="report-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 24px;">
                             <div class="report-stat-card">
                                 <h3 style="margin-bottom: 16px; color: var(--text-primary); font-size: 18px;">${partido.jugador1_nombre}</h3>
@@ -223,7 +224,7 @@ export function registerInforme() {
 
                     <!-- seccion 2: golpes mas repetidos -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🎯 Golpes Más Repetidos</h2>
+                        <h2 class="report-section-title">${icono('objetivo', 18)} Golpes Más Repetidos</h2>
                         <div class="chart-container">
                             <div class="chart-title" style="display: flex; justify-content: space-between; align-items: center;">
                                 <span>Fase de Juego</span>
@@ -279,7 +280,7 @@ export function registerInforme() {
 
                     <!-- seccion 3: distribucion de ataques -->
                     <div class="report-section">
-                        <h2 class="report-section-title">⚡ Análisis de Ataque</h2>
+                        <h2 class="report-section-title">${icono('rayo', 18)} Análisis de Ataque</h2>
                         <div class="report-grid">
                             <div class="report-stat-card">
                                 <div class="report-stat-value ${stats.jugador1.eficaciaAtaque >= 30 ? 'good' : stats.jugador1.eficaciaAtaque >= 10 ? 'average' : 'bad'}">${stats.jugador1.eficaciaAtaque}%</div>
@@ -339,7 +340,7 @@ export function registerInforme() {
 
                     <!-- seccion 4: saques -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🏐 Análisis de Saque</h2>
+                        <h2 class="report-section-title">${icono('balon', 18)} Análisis de Saque</h2>
                         <div class="chart-container">
                             <div class="chart-title" style="display: flex; justify-content: space-between; align-items: center;">
                                 <span>Finalización del Saque</span>
@@ -364,7 +365,7 @@ export function registerInforme() {
 
                     <!-- seccion 5: recepcion -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🤲 Análisis de Recepción</h2>
+                        <h2 class="report-section-title">${icono('recepcion', 18)} Análisis de Recepción</h2>
                         <div class="report-grid">
                             <div class="report-stat-card">
                                 <div class="report-stat-value ${stats.jugador1.recepcionPromedio >= 6 ? 'good' : stats.jugador1.recepcionPromedio >= 4 ? 'average' : 'bad'}">${stats.jugador1.recepcionPromedio}</div>
@@ -381,7 +382,7 @@ export function registerInforme() {
 
                     <!-- seccion 6: bloqueo -->
                     <div class="report-section">
-                        <h2 class="report-section-title">🧱 Bloqueo, Defensa y Colocación</h2>
+                        <h2 class="report-section-title">${icono('bloqueo', 18)} Bloqueo, Defensa y Colocación</h2>
                         <div class="report-grid">
                             <div class="report-stat-card">
                                 <div class="report-stat-value">${stats.jugador1.totalBloqueos}</div>
@@ -401,12 +402,12 @@ export function registerInforme() {
 
                     <!-- seccion 7: patrones y conclusiones -->
                     <div class="report-section" id="section-patrones" ${avanzado ? '' : 'hidden'}>
-                        <h2 class="report-section-title">🧠 Patrones Detectados</h2>
+                        <h2 class="report-section-title">${icono('cerebro', 18)} Patrones Detectados</h2>
                         ${patrones.length > 0 ? `
                             <ul class="patterns-list">
                                 ${patrones.map(p => `
                                     <li class="pattern-item">
-                                        <span class="pattern-icon">${p.icon}</span>
+                                        <span class="pattern-icon">${icono(p.icon, 18)}</span>
                                         <span class="pattern-text">${p.text}</span>
                                     </li>
                                 `).join('')}
@@ -417,16 +418,16 @@ export function registerInforme() {
                     </div>
 
                     <div class="report-section">
-                        <h2 class="report-section-title">📝 Conclusiones del Scout</h2>
+                        <h2 class="report-section-title">${icono('notas', 18)} Conclusiones del Scout</h2>
                         <div class="report-conclusions">
                             <p class="text-muted" style="font-size: 13px;">Añade tus observaciones y conclusiones sobre el partido:</p>
                             <textarea id="conclusiones-text" placeholder="Escribe aquí tus conclusiones...">${partido.notas || ''}</textarea>
-                            <button class="btn btn-sm btn-primary mt-16" id="btn-guardar-notas">💾 Guardar Notas</button>
+                            <button class="btn btn-sm btn-primary mt-16" id="btn-guardar-notas">${icono('guardar')} Guardar Notas</button>
                         </div>
                     </div>
 
                     <div class="report-section" id="section-highlights" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>
-                        <h2 class="report-section-title">🎬 Generador de Vídeos</h2>
+                        <h2 class="report-section-title">${icono('video', 18)} Generador de Vídeos</h2>
                         <div class="report-grid marcador-set">
                             <div style="flex: 1; min-width: 200px;">
                                 <label style="display: block; color: #94a3b8; font-size: 13px; margin-bottom: 8px;">Jugador</label>
@@ -486,11 +487,11 @@ export function registerInforme() {
                             <div style="flex: 2; min-width: 280px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;">
                                 <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 13px;">
                                     <input type="checkbox" id="hl-mostrar-acciones" style="width: 16px; height: 16px; accent-color: #38bdf8;">
-                                    🃏 Mostrar tarjeta con las acciones de cada punto
+                                    ${icono('tarjeta')} Mostrar tarjeta con las acciones de cada punto
                                 </label>
                                 <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 13px; padding-bottom: 4px;">
                                     <input type="checkbox" id="hl-con-marcador" checked style="width: 16px; height: 16px; accent-color: #38bdf8;">
-                                    💯 Incluir marcador en el vídeo
+                                    ${icono('numero')} Incluir marcador en el vídeo
                                 </label>
                             </div>
                             <div style="flex: 1; min-width: 140px;">
@@ -512,7 +513,7 @@ export function registerInforme() {
                             <div style="flex: 2; min-width: 220px; display: flex; align-items: flex-end;">
                                 <label id="hl-portada-wrap" style="display:none; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 13px;">
                                     <input type="checkbox" id="hl-portada" style="width: 16px; height: 16px; accent-color: #38bdf8;">
-                                    🎬 Añadir portada con el nombre del partido
+                                    ${icono('video')} Añadir portada con el nombre del partido
                                 </label>
                             </div>
                             <div style="flex: 3; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 10px; min-width: 250px;">
@@ -524,18 +525,18 @@ export function registerInforme() {
                                     <div style="width: 100%; height: 8px; background: #334155; border-radius: 4px; overflow: hidden;">
                                         <div id="hl-progress-bar" style="width: 0%; height: 100%; background: #38bdf8; transition: width 0.2s;"></div>
                                     </div>
-                                    <button id="btn-cancelar-highlights" class="btn btn-sm btn-secondary" style="margin-top: 6px; width: 100%; color: #ef4444;">✖ Cancelar</button>
+                                    <button id="btn-cancelar-highlights" class="btn btn-sm btn-secondary" style="margin-top: 6px; width: 100%; color: #ef4444;">${icono('cerrar')} Cancelar</button>
                                 </div>
-                                <button id="btn-generar-highlights" class="btn btn-primary" style="width: 100%;">✂️ Generar Vídeo</button>
+                                <button id="btn-generar-highlights" class="btn btn-primary" style="width: 100%;">${icono('video')} Generar Vídeo</button>
                             </div>
                         </div>
                     </div>
 
                     <!-- acciones -->
                     <div class="report-actions">
-                        <button class="btn btn-primary btn-lg" id="btn-exportar-pdf">📄 Exportar a PDF</button>
-                        <button class="btn btn-secondary btn-lg" id="btn-volver-scouting">📋 Volver al Scouting</button>
-                        <button class="btn btn-secondary btn-lg" id="btn-volver-dash">← Dashboard</button>
+                        <button class="btn btn-primary btn-lg" id="btn-exportar-pdf">${icono('documento')} Exportar a PDF</button>
+                        <button class="btn btn-secondary btn-lg" id="btn-volver-scouting">${icono('lista')} Volver al Scouting</button>
+                        <button class="btn btn-secondary btn-lg" id="btn-volver-dash">${icono('volver')} Dashboard</button>
                     </div>
                 </div>
             `;
@@ -649,7 +650,7 @@ export function registerInforme() {
                     filters.titulo = `${partido.jugador1_nombre || ''} / ${partido.jugador2_nombre || ''}`.trim();
 
                     btnHighlights.disabled = true;
-                    btnHighlights.textContent = '⏳ Generando (puede tardar)...';
+                    btnHighlights.innerHTML = `${icono('espera')} Generando (puede tardar)...`;
 
                     const progContainer = document.getElementById('hl-progress-container');
                     const progBar = document.getElementById('hl-progress-bar');
@@ -673,7 +674,7 @@ export function registerInforme() {
                     } finally {
                         btnCancelar?.removeEventListener('click', onCancelar);
                         btnHighlights.disabled = false;
-                        btnHighlights.textContent = '✂️ Generar Vídeo';
+                        btnHighlights.innerHTML = `${icono('video')} Generar Vídeo`;
                         if (progContainer) progContainer.style.display = 'none';
                     }
                 });

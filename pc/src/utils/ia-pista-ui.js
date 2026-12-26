@@ -23,6 +23,7 @@ import {
   calcularDesplazamientoLote,
   alinearSaquesConSilbatos
 } from './ajustes-tiempo-pista.js';
+import { icono } from './iconos.js';
 
 const NOMBRES_ESQUINA = [
   '1 · Fondo izq (lejos)',
@@ -315,14 +316,14 @@ export function crearControladorIA({
           <input type="number" data-calib="desde" class="form-input ia-num-mini" min="0" step="1" value="${calibrandoDesde}">
           <span>(${formatTimestamp(calibrandoDesde)})</span>
         </label>
-        <button type="button" class="btn btn-sm btn-secondary" data-calib="desde-actual" title="Usar el tiempo actual del vídeo">📍</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-calib="desde-actual" title="Usar el tiempo actual del vídeo">${icono('ubicacion')}</button>
         ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" data-calib="plantilla">Usar plantilla</button>' : ''}
         <select data-calib="set" class="form-input" style="width:auto;padding:2px 6px;font-size:11px" title="Set para previsualizar la malla">
           ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>Set ${s}</option>`).join('')}
         </select>
-        <button type="button" class="btn btn-sm btn-secondary" data-calib="invertir" title="Intercambiar campo del set seleccionado">⇄ Set ${setVista}</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-calib="limpiar">↺</button>
-        <button type="button" class="btn btn-sm btn-primary" data-calib="guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>✓ Guardar</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-calib="invertir" title="Intercambiar campo del set seleccionado">${icono('alternar')} Set ${setVista}</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-calib="limpiar">${icono('restablecer')}</button>
+        <button type="button" class="btn btn-sm btn-primary" data-calib="guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>${icono('ok')} Guardar</button>
         <button type="button" class="btn btn-sm btn-secondary" data-calib="cancelar">Cancelar</button>
       </div>`;
     barraEl.querySelector('[data-calib="desde"]')?.addEventListener('change', (e) => {
@@ -1004,13 +1005,13 @@ export function crearControladorIA({
     const numCalib = cfg.calibraciones.length;
     const tActual = Number(getVideoTimestamp?.()) || 0;
     const activaAhora = esquinasEnTiempo(cfg, tActual);
-    const badgeTxt = numCalib === 0 ? '⚠ Sin calibrar' : (numCalib === 1 ? '✓ Pista calibrada' : `✓ ${numCalib} calibraciones`);
+    const badgeTxt = numCalib === 0 ? `${icono('aviso')} Sin calibrar` : (numCalib === 1 ? `${icono('ok')} Pista calibrada` : `${icono('ok')} ${numCalib} calibraciones`);
     return `
       <div class="ia-seccion">
         <div class="ia-fila-estado">
           <span class="ia-badge ${numCalib ? 'ok' : 'pendiente'}">${badgeTxt}</span>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calibrar">${calibrando && calibrandoIndice !== null ? 'Editando…' : (numCalib ? '📐 Recalibrar' : '📐 Calibrar pista')}</button>
+            <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calibrar">${calibrando && calibrandoIndice !== null ? 'Editando…' : (numCalib ? `${icono('regla')} Recalibrar` : `${icono('regla')} Calibrar pista`)}</button>
             ${numCalib ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cambio-camara" title="Añadir otra calibración si se movió la cámara a partir de este segundo">+ Cambio cámara aquí</button>' : ''}
           </div>
         </div>
@@ -1023,8 +1024,8 @@ export function crearControladorIA({
                   ${activaAhora?.indice === idx ? '<small>activa</small>' : ''}
                 </button>
                 <div class="ia-tiempo-btns">
-                  <button type="button" data-calib-edit="${idx}" title="Editar esta calibración">✏️</button>
-                  <button type="button" data-calib-del="${idx}" title="Eliminar esta calibración">🗑️</button>
+                  <button type="button" data-calib-edit="${idx}" title="Editar esta calibración">${icono('editar')}</button>
+                  <button type="button" data-calib-del="${idx}" title="Eliminar esta calibración">${icono('eliminar')}</button>
                 </div>
               </div>`).join('')}
           </div>` : ''}
@@ -1036,7 +1037,7 @@ export function crearControladorIA({
       <div class="ia-seccion">
         <div class="ia-subtitulo">
           <span>Campo de tu equipo por set</span>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-alternar" title="Alterna Cerca/Lejos desde el Set 1">⇄ Alternar</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-alternar" title="Alterna Cerca/Lejos desde el Set 1">${icono('alternar')} Alternar</button>
         </div>
         <div class="ia-campo-sets">
           ${[1, 2, 3, 4, 5].map((s) => {
@@ -1098,10 +1099,10 @@ export function crearControladorIA({
     const modListo = Boolean(estadoModelo?.listo);
     const modNombre = escapeHtml(estadoModelo?.nombre || 'VballNetV4c');
     const modBadge = descargandoModelo
-      ? '<span class="ia-badge pendiente">🧠 Descargando…</span>'
+      ? `<span class="ia-badge pendiente">${icono('cerebro')} Descargando…</span>`
       : modListo
-        ? `<span class="ia-badge ok">🧠 ${modNombre} · Listo</span>`
-        : '<span class="ia-badge pendiente">🧠 Modelo IA (~1 MB, gratis)</span>';
+        ? `<span class="ia-badge ok">${icono('cerebro')} ${modNombre} · Listo</span>`
+        : `<span class="ia-badge pendiente">${icono('cerebro')} Modelo IA (~1 MB, gratis)</span>`;
 
     const gemListo = Boolean(estadoGemini?.tieneApiKey);
     const modelosGem = estadoGemini?.modelosDisponibles || [
@@ -1114,8 +1115,8 @@ export function crearControladorIA({
 
     const bloqueMotor = motor === 'gemini' ? `
       <div class="ia-fila-estado" style="margin-bottom:6px;">
-        <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `✨ Gemini listo (${escapeHtml(estadoGemini.apiKeyMask)})` : '⚠ Configura API Key de Gemini'}</span>
-        <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-probar-gemini" ${probandoGemini || (!gemListo) ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : '✓ Probar'}</button>
+        <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `${icono('brillo')} Gemini listo (${escapeHtml(estadoGemini.apiKeyMask)})` : `${icono('aviso')} Configura API Key de Gemini`}</span>
+        <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-probar-gemini" ${probandoGemini || (!gemListo) ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : `${icono('ok')} Probar`}</button>
       </div>
       <div style="display:flex;gap:4px;margin-bottom:6px;">
         <input type="password" id="ia-inp-gemini-key" class="form-input" style="flex:1;font-size:12px;padding:4px 6px;" placeholder="${gemListo ? 'Cambiar API Key (AIza…)' : 'Pega tu API Key de Google AI Studio (AIza…)'}">
@@ -1131,8 +1132,8 @@ export function crearControladorIA({
       <div class="ia-fila-estado" style="margin-bottom:6px;">
         ${modBadge}
         <div style="display:flex;gap:4px;">
-          ${!modListo ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-descargar-modelo" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-modelo-local" title="Seleccionar archivo .onnx local" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>📂 .onnx</button>
+          ${!modListo ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-descargar-modelo" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>${icono('importar')} Descargar</button>` : ''}
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-modelo-local" title="Seleccionar archivo .onnx local" ${descargandoModelo || analizarEnCurso ? 'disabled' : ''}>${icono('carpeta')} .onnx</button>
         </div>
       </div>
     `;
@@ -1140,8 +1141,8 @@ export function crearControladorIA({
     return `
       <div class="ia-seccion">
         <div class="ia-filtros" style="margin-bottom:8px;">
-          <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">✨ Gemini API</button>
-          <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 Local (VballNet)</button>
+          <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">${icono('brillo')} Gemini API</button>
+          <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">${icono('portatil')} Local (VballNet)</button>
         </div>
         ${bloqueMotor}
         ${sinVideoLocal ? '<div class="ia-aviso">Usa un vídeo local (o descarga el de YouTube) para ejecutar la detección automática.</div>' : ''}
@@ -1149,8 +1150,8 @@ export function crearControladorIA({
           <select id="ia-set-analizar" class="form-input" style="padding:4px 6px;font-size:12px" title="Set a analizar">
             ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
           </select>
-          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${puedeAnalizar ? '' : 'disabled'}>▶ Analizar Set ${setVista}</button>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${puedeAnalizar ? '' : 'disabled'}>▶ Todo</button>
+          <button type="button" class="btn btn-sm btn-primary" id="ia-btn-analizar-set" ${puedeAnalizar ? '' : 'disabled'}>${icono('reproducir')} Analizar Set ${setVista}</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-analizar-partido" ${puedeAnalizar ? '' : 'disabled'}>${icono('reproducir')} Todo</button>
         </div>
         <label class="ia-check">
           <input type="checkbox" id="ia-chk-solo-sin" ${soloSinDireccion ? 'checked' : ''}>
@@ -1160,7 +1161,7 @@ export function crearControladorIA({
           <div class="ia-progreso"><div id="ia-progreso-bar" style="width:${progreso.porcentaje || 0}%"></div></div>
           <div class="ia-progreso-pie">
             <span id="ia-progreso-txt">${escapeHtml(progreso.texto || `${progreso.porcentaje || 0}%`)}</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cancelar">✖ Cancelar</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cancelar">${icono('cerrar')} Cancelar</button>
           </div>
         </div>
         <details class="ia-detalles">
@@ -1183,7 +1184,7 @@ export function crearControladorIA({
       <div class="ia-seccion">
         <div class="ia-subtitulo">
           <span>Revisión (${numPend} pendientes)</span>
-          ${numSeguros > 0 ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-aplicar-seguros">✓ Aplicar ≥${umbral}% (${numSeguros})</button>` : ''}
+          ${numSeguros > 0 ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-aplicar-seguros">${icono('ok')} Aplicar ≥${umbral}% (${numSeguros})</button>` : ''}
         </div>
         <div class="ia-filtros">
           <button type="button" class="ia-filtro-btn ${filtroCola === 'pendientes' ? 'active' : ''}" data-filtro="pendientes">Pendientes</button>
@@ -1194,7 +1195,7 @@ export function crearControladorIA({
           ${lista.length ? lista.map((it) => {
             const diffT = (it.detectado && it.tiempoGolpeo > 0 && it.videoTimestamp > 0) ? round2(it.tiempoGolpeo - it.videoTimestamp) : null;
             const infoTiempo = (it.detectado && it.tiempoGolpeo > 0)
-              ? `<div class="ia-nota">⏱ ${formatTimestamp(it.tiempoGolpeo)}${diffT !== null && Math.abs(diffT) >= 0.1 ? ` (${diffT > 0 ? '+' : ''}${diffT}s)` : ''}</div>`
+              ? `<div class="ia-nota">${icono('cronometro')} ${formatTimestamp(it.tiempoGolpeo)}${diffT !== null && Math.abs(diffT) >= 0.1 ? ` (${diffT > 0 ? '+' : ''}${diffT}s)` : ''}</div>`
               : '';
             return `
             <div class="ia-card-ataque ${seleccionadoId === it.accionId ? 'seleccionada' : ''} ${it.estado === 'aplicado' ? 'aplicada' : ''}" data-ia-id="${it.accionId}">
@@ -1206,10 +1207,10 @@ export function crearControladorIA({
               ${it.detectado && it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
               ${infoTiempo}
               <div class="ia-card-btns">
-                <button type="button" class="btn btn-sm btn-secondary" data-ia-ver="${it.accionId}">${seleccionadoId === it.accionId ? 'Ocultar' : '▶ Ver'}</button>
-                ${it.detectado && it.tiempoGolpeo > 0 ? `<button type="button" class="btn btn-sm btn-secondary" data-ia-slow="${it.accionId}" title="Reproducir el ataque a cámara lenta (0.5×)">↺ 0.5×</button>` : ''}
-                <button type="button" class="btn btn-sm btn-primary" data-ia-aplicar="${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
-                <button type="button" class="btn btn-sm btn-secondary" data-ia-quitar="${it.accionId}" title="Descartar">✕</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-ia-ver="${it.accionId}">${seleccionadoId === it.accionId ? 'Ocultar' : `${icono('reproducir')} Ver`}</button>
+                ${it.detectado && it.tiempoGolpeo > 0 ? `<button type="button" class="btn btn-sm btn-secondary" data-ia-slow="${it.accionId}" title="Reproducir el ataque a cámara lenta (0.5×)">${icono('restablecer')} 0.5×</button>` : ''}
+                <button type="button" class="btn btn-sm btn-primary" data-ia-aplicar="${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? `${icono('ok')} Hecho` : `${icono('ok')} Aplicar`}</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-ia-quitar="${it.accionId}" title="Descartar">${icono('cerrar')}</button>
               </div>
             </div>`;
           }).join('') : '<p class="modulo-vacio" style="padding:6px 0">Pulsa «Analizar» para detectar direcciones de ataque o elige un ataque en el historial.</p>'}
@@ -1245,7 +1246,7 @@ export function crearControladorIA({
       <div class="ia-seccion">
         <div class="ia-subtitulo">
           <span>Ajuste rápido en lote</span>
-          ${ultimoDeshacerTiempos ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-t-deshacer">↩ Deshacer</button>' : ''}
+          ${ultimoDeshacerTiempos ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-t-deshacer">${icono('deshacer')} Deshacer</button>` : ''}
         </div>
         <div class="ia-fila-selects">
           <select id="ia-t-alcance" class="form-input">
@@ -1273,12 +1274,12 @@ export function crearControladorIA({
         <div class="ia-subtitulo"><span>Alinear saques con silbatos</span></div>
         <div class="ia-fila-aplicar">
           <label class="ia-inline-lbl">Margen +<input type="number" id="ia-t-margen-silb" class="form-input ia-num-mini" step="0.1" min="0" max="10" value="${tiemposMargenSilbato}">s</label>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-t-preview-silb">🎯 Buscar</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-t-preview-silb">${icono('objetivo')} Buscar</button>
         </div>
         ${previewSilbatos ? `
           <div class="ia-aviso">
             ${previewSilbatos.cambios.length} saque(s) coinciden (${previewSilbatos.sinCoincidencia} sin pitido cerca).
-            ${previewSilbatos.cambios.length ? '<button type="button" class="btn btn-sm btn-primary" id="ia-t-aplicar-silb" style="margin-left:6px">✓ Aplicar</button>' : ''}
+            ${previewSilbatos.cambios.length ? `<button type="button" class="btn btn-sm btn-primary" id="ia-t-aplicar-silb" style="margin-left:6px">${icono('ok')} Aplicar</button>` : ''}
           </div>` : ''}
       </div>
 
@@ -1307,7 +1308,7 @@ export function crearControladorIA({
               <div class="ia-tiempo-btns">
                 <button type="button" data-t-id="${a.id}" data-t-step="-1">-1</button>
                 <button type="button" data-t-id="${a.id}" data-t-step="-0.5">-0.5</button>
-                <button type="button" data-t-aqui="${a.id}" title="Usar tiempo actual del vídeo">📍</button>
+                <button type="button" data-t-aqui="${a.id}" title="Usar tiempo actual del vídeo">${icono('ubicacion')}</button>
                 <button type="button" data-t-id="${a.id}" data-t-step="0.5">+0.5</button>
                 <button type="button" data-t-id="${a.id}" data-t-step="1">+1</button>
               </div>
@@ -1329,9 +1330,9 @@ export function crearControladorIA({
     cont.innerHTML = `
       <div class="ia-panel">
         <div class="ia-tabs">
-          <button type="button" class="ia-tab ${tabActiva === 'campo' ? 'active' : ''}" data-ia-tab="campo">📐 Campo</button>
-          <button type="button" class="ia-tab ${tabActiva === 'ataques' ? 'active' : ''}" data-ia-tab="ataques">🤖 Ataques IA</button>
-          <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-ia-tab="tiempos">⏱️ Tiempos</button>
+          <button type="button" class="ia-tab ${tabActiva === 'campo' ? 'active' : ''}" data-ia-tab="campo">${icono('regla')} Campo</button>
+          <button type="button" class="ia-tab ${tabActiva === 'ataques' ? 'active' : ''}" data-ia-tab="ataques">${icono('ia')} Ataques IA</button>
+          <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-ia-tab="tiempos">${icono('cronometro')} Tiempos</button>
         </div>
         <div class="ia-tab-cuerpo">
           ${tabActiva === 'campo' ? renderTabCampo(cfg, state) : tabActiva === 'ataques' ? renderTabAtaques(cfg, state, prefs) : renderTabTiempos(state)}

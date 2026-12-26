@@ -23,6 +23,7 @@ import {
   calcularDesplazamientoLote,
   alinearSaquesConSilbatos
 } from '../../utils/ajustes-tiempo-pista.js';
+import { icono } from '../../utils/iconos.js';
 
 const NOMBRES_ESQUINA = [
   '1 · Fondo izq (lejos)',
@@ -382,8 +383,8 @@ export function registerIaPista() {
           <div class="ia-calib-acciones">
             <label class="ia-calib-desde"><span>Desde</span><input type="number" id="ia-cal-desde" class="form-input ia-num-mini" min="0" step="1" value="${calibrandoDesde}"><span>(${formatTimestamp(calibrandoDesde)})</span></label>
             ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-cal-plantilla">Plantilla</button>' : ''}
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-cal-limpiar">↺</button>
-            <button type="button" class="btn btn-sm btn-primary" id="ia-cal-guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>✓ Guardar</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-cal-limpiar">${icono('restablecer')}</button>
+            <button type="button" class="btn btn-sm btn-primary" id="ia-cal-guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>${icono('ok')} Guardar</button>
             <button type="button" class="btn btn-sm btn-secondary" id="ia-cal-cancelar">Cancelar</button>
           </div>
         </div>`;
@@ -587,25 +588,25 @@ export function registerIaPista() {
       return `
         <div class="ia-page-motor-bar">
           <div class="ia-filtros" style="width:390px;">
-            <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">✨ Gemini API</button>
-            <button type="button" class="ia-filtro-btn ${motor === 'ensemble' ? 'active' : ''}" data-ia-motor="ensemble" title="Combina VballNetV4c (512p) + VballNetGridV3 (1024p) al estilo Volleyball-Metrics">📊 Volleyball-Metrics</button>
-            <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">💻 VballNet</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'gemini' ? 'active' : ''}" data-ia-motor="gemini">${icono('brillo')} Gemini API</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'ensemble' ? 'active' : ''}" data-ia-motor="ensemble" title="Combina VballNetV4c (512p) + VballNetGridV3 (1024p) al estilo Volleyball-Metrics">${icono('grafico')} Volleyball-Metrics</button>
+            <button type="button" class="ia-filtro-btn ${motor === 'local' ? 'active' : ''}" data-ia-motor="local">${icono('portatil')} VballNet</button>
           </div>
           ${motor === 'gemini' ? `
-            <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `✓ ${escapeHtml(estadoGemini.apiKeyMask)}` : '⚠ Falta API Key'}</span>
+            <span class="ia-badge ${gemListo ? 'ok' : 'pendiente'}">${gemListo ? `${icono('ok')} ${escapeHtml(estadoGemini.apiKeyMask)}` : `${icono('aviso')} Falta API Key`}</span>
             <input type="password" id="ia-inp-gem-key" class="form-input" style="width:210px;padding:4px 8px;font-size:12px;" placeholder="${gemListo ? 'Cambiar API Key…' : 'Pega tu API Key (AIza…)'}">
             <button type="button" class="btn btn-sm btn-primary" id="ia-btn-gem-guardar">Guardar</button>
             <select id="ia-sel-gem-mod" class="form-input" style="width:210px;padding:4px 6px;font-size:12px;">
               ${modelos.map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === modActual ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-gem-probar" ${probandoGemini || !gemListo ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : '✓ Probar'}</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-gem-probar" ${probandoGemini || !gemListo ? 'disabled' : ''}>${probandoGemini ? 'Probando…' : `${icono('ok')} Probar`}</button>
           ` : motor === 'ensemble' ? `
-            <span class="ia-badge ${ensListo ? 'ok' : 'pendiente'}">${ensListo ? '📊 V4c + GridV3 (1024p) · Listo' : '📊 Ensemble V4c + GridV3 (~5.7 MB, gratis)'}</span>
-            ${!ensListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-ens" ${descargandoModelo ? 'disabled' : ''}>${descargandoModelo ? 'Descargando…' : '⬇ Descargar 2 modelos'}</button>` : ''}
+            <span class="ia-badge ${ensListo ? 'ok' : 'pendiente'}">${ensListo ? `${icono('grafico')} V4c + GridV3 (1024p) · Listo` : `${icono('grafico')} Ensemble V4c + GridV3 (~5.7 MB, gratis)`}</span>
+            ${!ensListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-ens" ${descargandoModelo ? 'disabled' : ''}>${descargandoModelo ? 'Descargando…' : `${icono('importar')} Descargar 2 modelos`}</button>` : ''}
           ` : `
-            <span class="ia-badge ${modListo ? 'ok' : 'pendiente'}">${modListo ? `🧠 ${escapeHtml(estadoModelo.nombre)} · Listo` : '🧠 Modelo local (~1 MB)'}</span>
-            ${!modListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-mod" ${descargandoModelo ? 'disabled' : ''}>⬇ Descargar</button>` : ''}
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-local-mod">📂 .onnx</button>
+            <span class="ia-badge ${modListo ? 'ok' : 'pendiente'}">${modListo ? `${icono('cerebro')} ${escapeHtml(estadoModelo.nombre)} · Listo` : `${icono('cerebro')} Modelo local (~1 MB)`}</span>
+            ${!modListo ? `<button type="button" class="btn btn-sm btn-primary" id="ia-btn-dl-mod" ${descargandoModelo ? 'disabled' : ''}>${icono('importar')} Descargar</button>` : ''}
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-local-mod">${icono('carpeta')} .onnx</button>
           `}
         </div>`;
     }
@@ -619,13 +620,13 @@ export function registerIaPista() {
         <div class="card" style="padding:12px;margin-top:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <strong>📐 Calibración y campo por set</strong>
-              <span class="ia-badge ${numCal ? 'ok' : 'pendiente'}">${numCal ? `✓ ${numCal} cal.` : 'Sin calibrar'}</span>
+              <strong>${icono('regla')} Calibración y campo por set</strong>
+              <span class="ia-badge ${numCal ? 'ok' : 'pendiente'}">${numCal ? `${icono('ok')} ${numCal} cal.` : 'Sin calibrar'}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calib">${calibrando ? 'Editando…' : (numCal ? '📐 Recalibrar' : '📐 Calibrar pista')}</button>
+              <button type="button" class="btn btn-sm btn-primary" id="ia-btn-calib">${calibrando ? 'Editando…' : (numCal ? `${icono('regla')} Recalibrar` : `${icono('regla')} Calibrar pista`)}</button>
               ${numCal ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cam-cambio">+ Cambio cámara aquí</button>' : ''}
-              <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-alt-lados">⇄ Alternar sets</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-alt-lados">${icono('alternar')} Alternar sets</button>
               <label class="ia-check" style="margin:0;"><input type="checkbox" id="ia-chk-malla" ${iaConfig.mostrarMalla ? 'checked' : ''} ${numCal ? '' : 'disabled'}><span>Malla</span></label>
             </div>
           </div>
@@ -641,8 +642,8 @@ export function registerIaPista() {
                 <div class="ia-calib-item ${activa?.indice === idx ? 'activa' : ''}">
                   <button type="button" class="ia-tiempo-ir" data-cal-ir="${c.desde}"><span>Desde ${formatTimestamp(c.desde)}</span></button>
                   <div class="ia-tiempo-btns">
-                    <button type="button" data-cal-edit="${idx}">✏️</button>
-                    <button type="button" data-cal-del="${idx}">🗑️</button>
+                    <button type="button" data-cal-edit="${idx}">${icono('editar')}</button>
+                    <button type="button" data-cal-del="${idx}">${icono('eliminar')}</button>
                   </div>
                 </div>`).join('')}
             </div>` : ''}
@@ -652,11 +653,11 @@ export function registerIaPista() {
     function renderAutoBloque(prefs) {
       return `
         <div class="card" style="padding:12px;margin-bottom:10px;">
-          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">⚡ Análisis automático al guardar punto (o analiza al final abajo)</div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${icono('rayo')} Análisis automático al guardar punto (o analiza al final abajo)</div>
           <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <label class="ia-check"><input type="checkbox" id="ia-auto-tiempos" ${prefs.iaAutoTiemposEnVivo ? 'checked' : ''}><span>⏱️ Tiempos</span></label>
-            <label class="ia-check"><input type="checkbox" id="ia-auto-col" ${prefs.iaAutoColocacionEnVivo ? 'checked' : ''}><span>🎈 Colocación</span></label>
-            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>🎯 Saques y Rece</span></label>
+            <label class="ia-check"><input type="checkbox" id="ia-auto-tiempos" ${prefs.iaAutoTiemposEnVivo ? 'checked' : ''}><span>${icono('cronometro')} Tiempos</span></label>
+            <label class="ia-check"><input type="checkbox" id="ia-auto-col" ${prefs.iaAutoColocacionEnVivo ? 'checked' : ''}><span>${icono('trayectorias')} Colocación</span></label>
+            <label class="ia-check"><input type="checkbox" id="ia-auto-saque" ${prefs.iaAutoSaqueEnVivo ? 'checked' : ''}><span>${icono('objetivo')} Saques y Rece</span></label>
           </div>
         </div>`;
     }
@@ -687,10 +688,10 @@ export function registerIaPista() {
             </select>
           </div>
           <div class="ia-botones-analisis">
-            <button type="button" class="btn btn-sm btn-primary" data-run-modo="tiempos" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="tiempos" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo el partido</button>
+            <button type="button" class="btn btn-sm btn-primary" data-run-modo="tiempos" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Analizar Set ${setVista}</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="tiempos" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Todo el partido</button>
           </div>
-          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;margin-top:6px;" data-aplicar-todos="tiempos">✓ Aplicar ${pend.length} tiempos detectados</button>` : ''}
+          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;margin-top:6px;" data-aplicar-todos="tiempos">${icono('ok')} Aplicar ${pend.length} tiempos detectados</button>` : ''}
           <div class="ia-cola" style="margin-top:8px;">
             ${items.map((it) => {
               const diff = it.detectado ? round2(it.tiempoGolpeo - it.videoTimestamp) : 0;
@@ -702,8 +703,8 @@ export function registerIaPista() {
                   </div>
                   ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
                   <div class="ia-card-btns">
-                    <button type="button" class="btn btn-sm btn-secondary" data-ver-item="tiempos:${it.accionId}">▶ Ver</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-ap-item="tiempos:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-ver-item="tiempos:${it.accionId}">${icono('reproducir')} Ver</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-ap-item="tiempos:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? `${icono('ok')} Hecho` : `${icono('ok')} Aplicar`}</button>
                   </div>
                 </div>`;
             }).join('')}
@@ -713,7 +714,7 @@ export function registerIaPista() {
         <div class="ia-seccion">
           <div class="ia-subtitulo">
             <span>Ajuste rápido en lote y silbatos</span>
-            ${ultimoDeshacerTiempos ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-t-deshacer">↩ Deshacer</button>' : ''}
+            ${ultimoDeshacerTiempos ? `<button type="button" class="btn btn-sm btn-secondary" id="ia-t-deshacer">${icono('deshacer')} Deshacer</button>` : ''}
           </div>
           <div class="ia-fila-selects">
             <select id="ia-t-alcance" class="form-input">
@@ -734,9 +735,9 @@ export function registerIaPista() {
             <input type="number" id="ia-t-delta-inp" class="form-input ia-num-mini" step="0.1" value="${tiemposDelta}">
             <span class="ia-nota">${previas.totalAfectadas} acc.</span>
             <button type="button" class="btn btn-sm btn-primary" id="ia-t-aplicar" ${!previas.totalAfectadas || !tiemposDelta ? 'disabled' : ''}>Aplicar</button>
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-t-silbatos" title="Alinear saques con silbatos">🎯 Silbatos</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-t-silbatos" title="Alinear saques con silbatos">${icono('objetivo')} Silbatos</button>
           </div>
-          ${previewSilbatos ? `<div class="ia-aviso">${previewSilbatos.cambios.length} saque(s) coinciden. ${previewSilbatos.cambios.length ? '<button type="button" class="btn btn-sm btn-primary" id="ia-t-ap-silb">✓ Aplicar</button>' : ''}</div>` : ''}
+          ${previewSilbatos ? `<div class="ia-aviso">${previewSilbatos.cambios.length} saque(s) coinciden. ${previewSilbatos.cambios.length ? `<button type="button" class="btn btn-sm btn-primary" id="ia-t-ap-silb">${icono('ok')} Aplicar</button>` : ''}</div>` : ''}
         </div>`;
     }
 
@@ -782,11 +783,11 @@ export function registerIaPista() {
             <select id="ia-set-sel" class="form-input" style="padding:4px 6px;font-size:12px;">
               ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" data-run-modo="colocacion" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista}</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="colocacion" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo</button>
+            <button type="button" class="btn btn-sm btn-primary" data-run-modo="colocacion" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Analizar Set ${setVista}</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="colocacion" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Todo</button>
           </div>
           <label class="ia-check"><input type="checkbox" id="ia-chk-solo-pend" ${soloPendientes ? 'checked' : ''}><span>Solo ataques sin vuelo medido</span></label>
-          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="colocacion">✓ Aplicar ${pend.length} colocaciones</button>` : ''}
+          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="colocacion">${icono('ok')} Aplicar ${pend.length} colocaciones</button>` : ''}
         </div>
         <div class="ia-seccion">
           <div class="ia-filtros">
@@ -803,9 +804,9 @@ export function registerIaPista() {
                 </div>
                 ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
                 <div class="ia-card-btns">
-                  <button type="button" class="btn btn-sm btn-secondary" data-ver-item="colocacion:${it.accionId}">▶ Ver</button>
-                  <button type="button" class="btn btn-sm btn-secondary" data-slow-item="colocacion:${it.accionId}">↺ 0.5×</button>
-                  <button type="button" class="btn btn-sm btn-primary" data-ap-item="colocacion:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Guardado' : '✓ Aplicar'}</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-ver-item="colocacion:${it.accionId}">${icono('reproducir')} Ver</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-slow-item="colocacion:${it.accionId}">${icono('restablecer')} 0.5×</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-ap-item="colocacion:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? `${icono('ok')} Guardado` : `${icono('ok')} Aplicar`}</button>
                 </div>
               </div>`).join('') : '<p class="modulo-vacio" style="padding:8px 0;">Analiza un set para medir la duración de la bola en el aire y ver las trayectorias.</p>'}
           </div>
@@ -831,11 +832,11 @@ export function registerIaPista() {
             </select>
           </div>
           <div class="ia-botones-analisis">
-            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Analizar Set ${setVista} (${contarAccionesModo('saques', setVista)})</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="saques" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo (${contarAccionesModo('saques', null)})</button>
+            <button type="button" class="btn btn-sm btn-primary" data-run-modo="saques" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Analizar Set ${setVista} (${contarAccionesModo('saques', setVista)})</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-run-modo="saques" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Todo (${contarAccionesModo('saques', null)})</button>
           </div>
           <label class="ia-check"><input type="checkbox" id="ia-chk-solo-pend" ${soloPendientes ? 'checked' : ''}><span>Solo saques/rece sin zona asignada</span></label>
-          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="saques">✓ Aplicar ${pend.length} saques/rece</button>` : ''}
+          ${pend.length ? `<button type="button" class="btn btn-sm btn-primary" style="width:100%;" data-aplicar-todos="saques">${icono('ok')} Aplicar ${pend.length} saques/rece</button>` : ''}
         </div>
         <div class="ia-seccion">
           <div class="ia-cola">
@@ -847,9 +848,9 @@ export function registerIaPista() {
                 </div>
                 ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
                 <div class="ia-card-btns">
-                  <button type="button" class="btn btn-sm btn-secondary" data-ver-item="saques:${it.accionId}">▶ Ver</button>
-                  <button type="button" class="btn btn-sm btn-secondary" data-slow-item="saques:${it.accionId}">↺ 0.5×</button>
-                  <button type="button" class="btn btn-sm btn-primary" data-ap-item="saques:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-ver-item="saques:${it.accionId}">${icono('reproducir')} Ver</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-slow-item="saques:${it.accionId}">${icono('restablecer')} 0.5×</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-ap-item="saques:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? `${icono('ok')} Hecho` : `${icono('ok')} Aplicar`}</button>
                 </div>
               </div>`).join('') : '<p class="modulo-vacio" style="padding:8px 0;">Pulsa «Analizar» para detectar origen y destino de saques y recepciones en 6 zonas.</p>'}
           </div>
@@ -862,15 +863,15 @@ export function registerIaPista() {
       const items = [...colas.ataques_beta.values()];
       return `
         <details class="ia-beta-details" id="ia-beta-details" ${betaAbierto ? 'open' : ''}>
-          <summary>🧪 Direcciones de ataque <span class="ia-beta-pill">BETA</span></summary>
+          <summary>${icono('probador')} Direcciones de ataque <span class="ia-beta-pill">BETA</span></summary>
           <div class="ia-beta-cuerpo">
-            <div class="ia-aviso">⚠️ <strong>BETA experimental:</strong> la detección automática de direcciones de ataque puede cometer muchos errores. Revísalas siempre antes de aplicar (puedes corregir haciendo clic en el vídeo).</div>
+            <div class="ia-aviso">${icono('aviso')} <strong>BETA experimental:</strong> la detección automática de direcciones de ataque puede cometer muchos errores. Revísalas siempre antes de aplicar (puedes corregir haciendo clic en el vídeo).</div>
             <div class="ia-botones-analisis" style="grid-template-columns:auto 1fr 1fr;margin-top:6px;">
               <select id="ia-set-sel-beta" class="form-input" style="padding:4px 6px;font-size:12px;">
                 ${sets.map((s) => `<option value="${s}" ${s === setVista ? 'selected' : ''}>S${s}</option>`).join('')}
               </select>
-              <button type="button" class="btn btn-sm btn-secondary" data-run-modo="ataques_beta" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>▶ Probar Set ${setVista}</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-run-modo="ataques_beta" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>▶ Todo</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-run-modo="ataques_beta" data-run-scope="set" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Probar Set ${setVista}</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-run-modo="ataques_beta" data-run-scope="todo" ${analizarEnCurso ? 'disabled' : ''}>${icono('reproducir')} Todo</button>
             </div>
             <div class="ia-cola" style="margin-top:8px;">
               ${items.map((it) => `
@@ -881,9 +882,9 @@ export function registerIaPista() {
                   </div>
                   ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
                   <div class="ia-card-btns">
-                    <button type="button" class="btn btn-sm btn-secondary" data-ver-item="ataques_beta:${it.accionId}">▶ Ver</button>
-                    <button type="button" class="btn btn-sm btn-secondary" data-slow-item="ataques_beta:${it.accionId}">↺ 0.5×</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-ap-item="ataques_beta:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? '✓ Hecho' : '✓ Aplicar'}</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-ver-item="ataques_beta:${it.accionId}">${icono('reproducir')} Ver</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-slow-item="ataques_beta:${it.accionId}">${icono('restablecer')} 0.5×</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-ap-item="ataques_beta:${it.accionId}" ${!it.detectado || it.estado === 'aplicado' ? 'disabled' : ''}>${it.estado === 'aplicado' ? `${icono('ok')} Hecho` : `${icono('ok')} Aplicar`}</button>
                   </div>
                 </div>`).join('')}
             </div>
@@ -906,14 +907,14 @@ export function registerIaPista() {
               <div class="ia-progreso"><div id="ia-page-prog-bar" style="width:${progreso.porcentaje}%"></div></div>
               <div class="ia-progreso-pie">
                 <span id="ia-page-prog-txt">${escapeHtml(progreso.texto)}</span>
-                <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cancelar-todo">✖ Cancelar</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-cancelar-todo">${icono('cerrar')} Cancelar</button>
               </div>
             </div>` : ''}
           <div class="card" style="padding:12px;">
             <div class="ia-tabs" style="margin-bottom:10px;">
-              <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-tab="tiempos">⏱️ Tiempos</button>
-              <button type="button" class="ia-tab ${tabActiva === 'colocacion' ? 'active' : ''}" data-tab="colocacion">🎈 Colocación</button>
-              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">🎯 Saques y Rece</button>
+              <button type="button" class="ia-tab ${tabActiva === 'tiempos' ? 'active' : ''}" data-tab="tiempos">${icono('cronometro')} Tiempos</button>
+              <button type="button" class="ia-tab ${tabActiva === 'colocacion' ? 'active' : ''}" data-tab="colocacion">${icono('trayectorias')} Colocación</button>
+              <button type="button" class="ia-tab ${tabActiva === 'saques' ? 'active' : ''}" data-tab="saques">${icono('objetivo')} Saques y Rece</button>
             </div>
             <div class="ia-tab-cuerpo">
               ${tabActiva === 'tiempos' ? renderTabTiempos() : tabActiva === 'colocacion' ? renderTabColocacion(prefs) : renderTabSaques()}
@@ -1241,10 +1242,10 @@ export function registerIaPista() {
       <div class="ia-page">
         <div class="ia-page-header">
           <div style="display:flex;align-items:center;gap:10px;">
-            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-volver">← Volver al scouting</button>
-            <h2 style="margin:0;font-size:16px;">🤖 Análisis IA · ${escapeHtml(partido.equipo_nombre)} vs ${escapeHtml(partido.rival_nombre)}</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-volver">${icono('volver')} Volver al scouting</button>
+            <h2 style="margin:0;font-size:16px;">${icono('ia', 18)} Análisis IA · ${escapeHtml(partido.equipo_nombre)} vs ${escapeHtml(partido.rival_nombre)}</h2>
           </div>
-          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-ir-informe">📊 Ver informe</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="ia-btn-ir-informe">${icono('grafico')} Ver informe</button>
         </div>
         <div id="ia-page-motor-slot"></div>
         <div class="ia-page-grid">

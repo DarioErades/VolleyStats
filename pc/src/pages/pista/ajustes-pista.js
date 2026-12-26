@@ -1,6 +1,6 @@
 import { router } from '../../router.js';
 import { showToast, escapeHtml } from '../../utils/helpers.js';
-import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme, ACCENT_PRESETS } from '../../utils/theme.js';
+import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme } from '../../utils/theme.js';
 import { renderKeybindings, bindKeybindings } from '../../utils/settings-ui.js';
 import { SUBTIPOS_PISTA, TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
 import {
@@ -9,6 +9,8 @@ import {
 } from '../../utils/codigos-pista.js';
 import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { tarjetaNube, montarNube } from './nube-panel.js';
+import { htmlSelectorTema, enlazarSelectorTema } from '../../utils/selector-tema.js';
+import { icono } from '../../utils/iconos.js';
 
 // The requested imports ask for setPrefs, applyTheme, applyDensity, applyAccentColor,
 // but the underlying theme.js uses savePrefs and applyPrefs. We map them internally
@@ -28,7 +30,7 @@ function renderSeccionLlamadasDV(prefs) {
             <td style="padding:6px 8px"><code><strong>${escapeHtml(code)}</strong></code></td>
             <td style="padding:6px 8px;text-align:left">${escapeHtml(desc)}</td>
             <td style="padding:6px 8px;text-align:right">
-                <button type="button" class="btn btn-sm btn-secondary btn-del-llamada-dv" data-code="${escapeHtml(code)}" title="Eliminar">✕</button>
+                <button type="button" class="btn btn-sm btn-secondary btn-del-llamada-dv" data-code="${escapeHtml(code)}" title="Eliminar">${icono('cerrar')}</button>
             </td>
         </tr>`).join('');
 
@@ -41,7 +43,7 @@ function renderSeccionLlamadasDV(prefs) {
             <td style="padding:6px 8px">${escapeHtml(c.destino || '—')}</td>
             <td style="padding:6px 8px"><code>${c.origen ? `${c.origen}${c.subzonaOrigen || ''}` : '—'}</code></td>
             <td style="padding:6px 8px;text-align:right">
-                <button type="button" class="btn btn-sm btn-secondary btn-del-comb-dv" data-code="${escapeHtml(c.codigo)}" title="Eliminar">✕</button>
+                <button type="button" class="btn btn-sm btn-secondary btn-del-comb-dv" data-code="${escapeHtml(c.codigo)}" title="Eliminar">${icono('cerrar')}</button>
             </td>
         </tr>`).join('');
 
@@ -49,13 +51,13 @@ function renderSeccionLlamadasDV(prefs) {
         <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
                 <div>
-                    <h3 class="settings-section-title" style="margin:0;">📋 Llamadas del colocador y Combinaciones de ataque (DataVolley)</h3>
+                    <h3 class="settings-section-title" style="margin:0;">${icono('lista', 18)} Llamadas del colocador y Combinaciones de ataque (DataVolley)</h3>
                     <p class="setting-hint" style="margin:4px 0 0; font-size:13px; color:var(--text-secondary);">
                         Define las llamadas al central (<code>K1</code>, <code>K2</code>, <code>KM</code>, <code>K0</code>…) y combinaciones de ataque (<code>X1</code>, <code>XC</code>, <code>V5</code>, <code>XB</code>…) reconocidas al escribir códigos.
                         Admite códigos con o sin colocador (ej. <code>a18eh3bk1f</code> o <code>3BK1F</code>).
                     </p>
                 </div>
-                <button type="button" class="btn btn-sm btn-secondary" id="btn-reset-llamadas-dv">↺ Restablecer predeterminadas</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-reset-llamadas-dv">${icono('restablecer')} Restablecer predeterminadas</button>
             </div>
 
             <details class="keybinding-group" open style="margin-bottom:12px;">
@@ -123,7 +125,7 @@ function renderPage(container) {
         <div class="ajustes-page page-enter">
             <div class="page-header" style="margin-bottom: 24px;">
                 <div style="display: flex; align-items: center; gap: 16px;">
-                    <button class="btn btn-secondary btn-icon" id="btn-back" title="Volver">←</button>
+                    <button class="btn btn-secondary btn-icon" id="btn-back" title="Volver">${icono('volver')}</button>
                     <div>
                         <h1 class="page-title">Ajustes</h1>
                         <p class="page-subtitle">Personaliza el aspecto de la aplicación y gestiona datos</p>
@@ -132,46 +134,9 @@ function renderPage(container) {
             </div>
 
             <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">🎨 Apariencia</h3>
+                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('paleta', 18)} Apariencia</h3>
 
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Estilo de interfaz</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Tema nuevo (estilo profesional de análisis) o el tema viejo de la app</div>
-                    </div>
-                    <div class="theme-toggle-group" style="display: flex; gap: 8px;">
-                        <button class="btn ui-opt ${prefs.uiStyle !== 'clasico' ? 'btn-primary' : 'btn-secondary'}" data-ui="nuevo" style="white-space: nowrap;">✨ Tema nuevo</button>
-                        <button class="btn ui-opt ${prefs.uiStyle === 'clasico' ? 'btn-primary' : 'btn-secondary'}" data-ui="clasico" style="white-space: nowrap;">🕹️ Tema viejo</button>
-                    </div>
-                </div>
-
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Tema</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Elige entre modo claro u oscuro</div>
-                    </div>
-                    <div class="theme-toggle-group" style="display: flex; gap: 8px;">
-                        <button class="btn theme-opt ${prefs.theme === 'dark' ? 'btn-primary' : 'btn-secondary'}" data-theme="dark">🌙 Oscuro</button>
-                        <button class="btn theme-opt ${prefs.theme === 'light' ? 'btn-primary' : 'btn-secondary'}" data-theme="light">☀️ Claro</button>
-                    </div>
-                </div>
-
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Color de acento</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">El color principal de botones y resaltados</div>
-                    </div>
-                    <div class="accent-picker" style="display: flex; gap: 8px;">
-                        ${ACCENT_PRESETS.map(c => `
-                            <button class="accent-swatch ${prefs.accent.toLowerCase() === c.value.toLowerCase() ? 'active' : ''}"
-                                data-accent="${c.value}" title="${c.name}" aria-label="Color ${c.name}" style="background:${c.value};"></button>
-                        `).join('')}
-                        <label class="accent-swatch accent-custom" title="Color personalizado">
-                            <input type="color" id="accent-custom-input" value="${prefs.accent}" style="opacity: 0; position: absolute; width: 0; height: 0;">
-                            <span style="font-size: 12px;">🎨</span>
-                        </label>
-                    </div>
-                </div>
+                ${htmlSelectorTema('vóley pista')}
 
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -179,8 +144,8 @@ function renderPage(container) {
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Espaciado de la interfaz</div>
                     </div>
                     <div class="theme-toggle-group" style="display: flex; gap: 8px;">
-                        <button class="btn density-opt ${prefs.density === 'normal' ? 'btn-primary' : 'btn-secondary'}" data-density="normal">Normal</button>
-                        <button class="btn density-opt ${prefs.density === 'compact' ? 'btn-primary' : 'btn-secondary'}" data-density="compact">Compacta</button>
+                        <button class="ajuste-opt density-opt ${prefs.density === 'normal' ? 'active' : ''}" data-density="normal">Normal</button>
+                        <button class="ajuste-opt density-opt ${prefs.density === 'compact' ? 'active' : ''}" data-density="compact">Compacta</button>
                     </div>
                 </div>
                 <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
@@ -189,24 +154,24 @@ function renderPage(container) {
                 </div>
                 <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
                     <div><div class="setting-label" style="font-weight:500; margin-bottom:4px;">Reducir animaciones</div><div class="setting-hint">Para una experiencia más estable durante el scouting</div></div>
-                    <label><input type="checkbox" id="reduce-motion" ${prefs.reduceMotion ? 'checked' : ''}> Activado</label>
+                    <label class="toggle-switch"><input type="checkbox" id="reduce-motion" ${prefs.reduceMotion ? 'checked' : ''} aria-label="Reducir animaciones"><span class="toggle-slider"></span></label>
                 </div>
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🎬 Reproducción</h3>
+                <h3 class="settings-section-title">${icono('video', 18)} Reproducción</h3>
                 <div class="setting-row"><div><div class="setting-label">Salto de vídeo</div><div class="setting-hint">Segundos al avanzar o retroceder</div></div><input type="number" id="video-seek-seconds" class="form-input" min="1" max="60" value="${prefs.videoSeekSeconds || 5}" style="width:90px"></div>
                 <div class="setting-row"><div><div class="setting-label">Velocidad inicial</div><div class="setting-hint">Se aplica a los nuevos scoutings</div></div><select id="video-default-speed" class="form-input" style="width:90px">${[0.5,0.75,1,1.25,1.5,2].map(speed => `<option value="${speed}" ${Number(prefs.videoDefaultSpeed || 1) === speed ? 'selected' : ''}>${speed}×</option>`).join('')}</select></div>
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">⏱️ Desfases automáticos al guardar</h3>
+                <h3 class="settings-section-title">${icono('cronometro', 18)} Desfases automáticos al guardar</h3>
                 <div class="setting-row">
                     <div>
                         <div class="setting-label">Aplicar desfases al guardar cada punto</div>
                         <div class="setting-hint">Compensa el retraso al teclear el tiempo de vídeo en saques, ataques y acciones finalizadoras</div>
                     </div>
-                    <label><input type="checkbox" id="ia-t-auto" ${prefs.iaTiemposAuto ? 'checked' : ''}> Activado</label>
+                    <label class="toggle-switch"><input type="checkbox" id="ia-t-auto" ${prefs.iaTiemposAuto ? 'checked' : ''} aria-label="Aplicar desfases al guardar cada punto"><span class="toggle-slider"></span></label>
                 </div>
                 <div class="setting-row"><div><div class="setting-label">Desfase en saques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-saque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetSaque ?? -1.5}" style="width:90px"></div>
                 <div class="setting-row"><div><div class="setting-label">Desfase en ataques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-ataque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetAtaque ?? -1.0}" style="width:90px"></div>
@@ -215,8 +180,8 @@ function renderPage(container) {
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-                    <h3 class="settings-section-title" style="margin:0;">⌨️ Sistema de códigos</h3>
-                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">📖 Guía completa de códigos</button>
+                    <h3 class="settings-section-title" style="margin:0;">${icono('teclado', 18)} Sistema de códigos</h3>
+                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">${icono('libro')} Guía completa de códigos</button>
                 </div>
                 <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:${prefs.sistemaCodigos === 'datavolley' ? '14px' : '0'};">
                     <div>
@@ -228,8 +193,8 @@ function renderPage(container) {
                         </div>
                     </div>
                     <div class="theme-toggle-group" style="display:flex; gap:8px; flex-shrink:0;">
-                        <button type="button" class="btn codigos-opt ${prefs.sistemaCodigos !== 'datavolley' ? 'btn-primary' : 'btn-secondary'}" data-codigos="volleystats">🏐 VolleyStats</button>
-                        <button type="button" class="btn codigos-opt ${prefs.sistemaCodigos === 'datavolley' ? 'btn-primary' : 'btn-secondary'}" data-codigos="datavolley">📊 DataVolley</button>
+                        <button type="button" class="ajuste-opt codigos-opt ${prefs.sistemaCodigos !== 'datavolley' ? 'active' : ''}" data-codigos="volleystats">${icono('balon')} VolleyStats</button>
+                        <button type="button" class="ajuste-opt codigos-opt ${prefs.sistemaCodigos === 'datavolley' ? 'active' : ''}" data-codigos="datavolley">${icono('grafico')} DataVolley</button>
                     </div>
                 </div>
                 ${prefs.sistemaCodigos === 'datavolley' ? `
@@ -248,13 +213,13 @@ function renderPage(container) {
             ${renderSeccionLlamadasDV(prefs)}
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🏐 Selección de jugador</h3>
+                <h3 class="settings-section-title">${icono('balon', 18)} Selección de jugador</h3>
                 <div class="setting-row"><div><div class="setting-label">Teclas numéricas</div><div class="setting-hint">Dorsales: escribes el dorsal. Posiciones (según el colocador, que debe ser único en pista; tras él van receptor, central, opuesto, receptor y central en orden de posición): 1 colocador/opuesto zaguero, 2 colocador/opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero, 7 líbero</div></div>
                     <select id="player-select-mode" class="form-input" style="width:140px"><option value="dorsales" ${prefs.playerSelectMode !== 'posiciones' ? 'selected' : ''}>Dorsales</option><option value="posiciones" ${prefs.playerSelectMode === 'posiciones' ? 'selected' : ''}>Posiciones</option></select></div>
             </div>
 
             <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">🎯 ${prefs.sistemaCodigos === 'datavolley' ? 'Tempo por defecto (DataVolley)' : 'Subtipo por defecto'}</h3>
+                <h3 class="settings-section-title">${icono('objetivo', 18)} ${prefs.sistemaCodigos === 'datavolley' ? 'Tempo por defecto (DataVolley)' : 'Subtipo por defecto'}</h3>
                 <p class="setting-hint" style="margin-bottom:12px;">${prefs.sistemaCodigos === 'datavolley'
                     ? 'Se usa en DataVolley cuando no indicas tempo ni combinación (p. ej. con Saque en M, «12S15» cuenta como «12SM15»).'
                     : 'Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.'}</p>
@@ -268,44 +233,44 @@ function renderPage(container) {
             ${tarjetaNube()}
 
             <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">📲 Tablet</h3>
+                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('tablet', 18)} Tablet</h3>
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; gap: 16px;">
                     <div>
                         <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Importar todos los partidos</div>
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Elige el archivo «Exportar todos los partidos» de la tablet (puedes seleccionar varios, de distintas tablets). Los partidos se asignan solos al equipo correcto —por su id, nombre o plantilla— y los ya importados se omiten. Luego, en Equipos → «Estadísticas del equipo», verás el análisis conjunto.</div>
                     </div>
-                    <button class="btn btn-primary" id="btn-importar-todo-tablet">📥 Importar</button>
+                    <button class="btn btn-primary" id="btn-importar-todo-tablet">${icono('importar')} Importar</button>
                 </div>
                 <div id="resultado-import-tablet" style="margin-top:12px; font-size:13px; color: var(--text-secondary);"></div>
             </div>
 
             <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">💾 Base de Datos (Pista)</h3>
+                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('guardar', 18)} Base de Datos (Pista)</h3>
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div>
                         <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Exportar copia de seguridad</div>
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Guarda todos los datos de voleibol pista en un archivo .db</div>
                     </div>
-                    <button class="btn btn-primary" id="btn-backup-db-pista">📤 Exportar</button>
+                    <button class="btn btn-primary" id="btn-backup-db-pista">${icono('exportar')} Exportar</button>
                 </div>
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Restaurar copia de seguridad</div>
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Sustituye los datos actuales de pista por una copia anterior</div>
                     </div>
-                    <button class="btn btn-secondary" id="btn-restore-db-pista" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">📥 Restaurar</button>
+                    <button class="btn btn-secondary" id="btn-restore-db-pista" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">${icono('importar')} Restaurar</button>
                 </div>
                 <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px;">
                     <div>
                         <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Vaciar caché de vídeos de YouTube</div>
                         <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Borra los vídeos ya descargados (se comparte con voley playa). La próxima vez que hagan falta se volverán a descargar.</div>
                     </div>
-                    <button class="btn btn-secondary" id="btn-clear-yt-cache">🗑️ Vaciar</button>
+                    <button class="btn btn-secondary" id="btn-clear-yt-cache">${icono('eliminar')} Vaciar</button>
                 </div>
             </div>
 
             <div class="card settings-card" style="padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">ℹ️ Acerca de VolleyStats Pista</h3>
+                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('info', 18)} Acerca de VolleyStats Pista</h3>
                 <div class="setting-row">
                     <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5;">
                         Módulo de scouting para voleibol indoor. <br>
@@ -324,64 +289,17 @@ function bindEvents(container) {
         router.navigate('dashboard-pista');
     });
 
-    container.querySelectorAll('.ui-opt').forEach(btn => {
-        btn.addEventListener('click', () => {
-            setPrefs({ uiStyle: btn.dataset.ui });
-            container.querySelectorAll('.ui-opt').forEach(b => {
-                b.classList.toggle('btn-primary', b === btn);
-                b.classList.toggle('btn-secondary', b !== btn);
-            });
-            showToast('Estilo de interfaz actualizado', 'success');
-        });
-    });
+    enlazarSelectorTema(container);
 
-    container.querySelectorAll('.theme-opt').forEach(btn => {
-        btn.addEventListener('click', () => {
-            setPrefs({ theme: btn.dataset.theme });
-            
-            // update UI buttons
-            container.querySelectorAll('.theme-opt').forEach(b => {
-                b.classList.remove('btn-primary');
-                b.classList.add('btn-secondary');
-            });
-            btn.classList.add('btn-primary');
-            btn.classList.remove('btn-secondary');
-            
-            showToast('Tema actualizado', 'success');
-        });
-    });
-
-    container.querySelectorAll('.density-opt').forEach(btn => {
-        btn.addEventListener('click', () => {
-            setPrefs({ density: btn.dataset.density });
-            
-            container.querySelectorAll('.density-opt').forEach(b => {
-                b.classList.remove('btn-primary');
-                b.classList.add('btn-secondary');
-            });
-            btn.classList.add('btn-primary');
-            btn.classList.remove('btn-secondary');
-        });
-    });
+    container.querySelectorAll('.density-opt').forEach(btn => btn.addEventListener('click', () => {
+        setPrefs({ density: btn.dataset.density });
+        container.querySelectorAll('.density-opt').forEach(b => b.classList.toggle('active', b === btn));
+    }));
     container.querySelectorAll('.font-opt').forEach(btn => btn.addEventListener('click', () => {
         setPrefs({ fontScale: btn.dataset.font });
         container.querySelectorAll('.font-opt').forEach(b => b.classList.toggle('active', b === btn));
     }));
     container.querySelector('#reduce-motion')?.addEventListener('change', e => setPrefs({ reduceMotion: e.target.checked }));
-
-    container.querySelectorAll('.accent-swatch[data-accent]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            setPrefs({ accent: btn.dataset.accent });
-            container.querySelectorAll('.accent-swatch').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-        });
-    });
-
-    const customInput = container.querySelector('#accent-custom-input');
-    customInput?.addEventListener('input', (e) => {
-        setPrefs({ accent: e.target.value });
-        container.querySelectorAll('.accent-swatch').forEach(b => b.classList.remove('active'));
-    });
 
     container.querySelectorAll('.codigos-opt').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -513,7 +431,7 @@ function bindEvents(container) {
     });
 
     container.querySelector('#btn-restore-db-pista')?.addEventListener('click', async () => {
-        if (confirm('⚠️ ADVERTENCIA: Esta acción sobrescribirá todos los datos actuales de pista. ¿Deseas continuar?')) {
+        if (confirm('ADVERTENCIA: Esta acción sobrescribirá todos los datos actuales de pista. ¿Deseas continuar?')) {
             try {
                 const success = await window.apiPista.restoreDatabasePista();
                 if (success) {

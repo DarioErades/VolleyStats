@@ -11,6 +11,7 @@ import { aplicarPosicionEnVideo, guardarPosicionVideo, leerPosicionVideo } from 
 import { agruparPuntos, crearPartida } from '../partida.js';
 import { abrirHoja, confirmar, elegir } from '../ui.js';
 import { elegirVideoDe, videoElegido } from '../videos.js';
+import { icono } from '../../../pc/src/utils/iconos.js';
 
 const CLAVE_MARCADOR = 'volleystats_marcador_playa'; // la misma que usa la app del PC
 const DE_JUGADOR = ['saque', 'recepcion', 'colocacion', 'ataque', 'bloqueo', 'defensa'];
@@ -95,10 +96,10 @@ function htmlBase() {
             <h2>Historial</h2><div class="scout-historial" data-historial></div>
         </aside>
         <footer class="scout-pie">
-            <button data-deshacer>↩<span>Deshacer</span></button>
-            <button data-ver="historial" class="solo-estrecho">☰<span>Historial</span></button>
+            <button data-deshacer>${icono('deshacer')}<span>Deshacer</span></button>
+            <button data-ver="historial" class="solo-estrecho">${icono('menu')}<span>Historial</span></button>
             <button data-ver="datos" class="solo-estrecho">%<span>En directo</span></button>
-            <button data-cerrar-set>⚑<span>Cerrar set</span></button>
+            <button data-cerrar-set>${icono('bandera')}<span>Cerrar set</span></button>
         </footer>`;
 }
 
@@ -183,7 +184,7 @@ function htmlHistorial() {
             <div class="historial-punto">
                 <div class="historial-cabecera">
                     <span>${acciones[0].marcador_local}-${acciones[0].marcador_rival}</span>
-                    <button data-favorito="${ids}" aria-pressed="${favorito}" aria-label="Punto favorito">${favorito ? '★' : '☆'}</button>
+                    <button data-favorito="${ids}" aria-pressed="${favorito}" aria-label="Punto favorito">${favorito ? icono('estrellaLlena') : icono('estrella')}</button>
                 </div>
                 ${acciones.map(a => `
                     <button class="historial-accion ${escapeHtml(a.resultado)}" data-editar="${a.id}">

@@ -39,7 +39,7 @@ export function registrarAjustes() {
                 </section>
                 <section class="card">
                     <h2>Aspecto</h2>
-                    ${fila('Tema', 'El claro se lee mejor al sol.', opciones('theme', [['dark', 'Oscuro'], ['light', 'Claro']]))}
+                    ${fila('Tema', 'El claro se lee mejor al sol.', opciones('theme', [['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']]))}
                     ${fila('Color', '', `<div class="colores">${ACCENT_PRESETS.map(c => `<button data-accent="${c.value}" style="background:${c.value}" aria-label="${c.name}" aria-pressed="${getPrefs().accent === c.value}"></button>`).join('')}</div>`)}
                 </section>
                 <section class="card">

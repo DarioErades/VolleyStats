@@ -3,6 +3,7 @@ import { showToast, formatDateInput, escapeHtml } from '../../utils/helpers.js';
 import { FASES_TORNEO_PISTA } from '../../utils/constants-pista.js';
 import { rosterRivalDesdeJugadores } from '../../utils/codigos-pista.js';
 import { getPrefs } from '../../utils/theme.js';
+import { icono } from '../../utils/iconos.js';
 
 export function registerNuevoPartidoPista() {
     router.register('nuevo-partido-pista', async (container) => {
@@ -49,7 +50,7 @@ export function registerNuevoPartidoPista() {
                                 <select class="form-select" id="select-equipo" required>
                                     <option value="">Selecciona un equipo...</option>
                                     ${equipos.map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')}
-                                    <option value="NEW">➕ Escribir manualmente (Nuevo equipo)</option>
+                                    <option value="NEW">Escribir manualmente (Nuevo equipo)</option>
                                 </select>
                                 <input type="text" class="form-input mt-2" id="input-equipo-nombre" placeholder="Nombre del equipo" style="display: none; margin-top: 8px;">
                             </div>
@@ -81,7 +82,7 @@ export function registerNuevoPartidoPista() {
                         <div class="form-group" style="margin-top: 12px; background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border);">
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; color: var(--text-primary); margin-bottom: 0;">
                                 <input type="checkbox" id="input-llevar-rotaciones" style="width: 18px; height: 18px; cursor: pointer;">
-                                🔄 Llevar control de rotaciones y posiciones en pista
+                                ${icono('recargar')} Llevar control de rotaciones y posiciones en pista
                             </label>
                             <div style="font-size: 12px; color: var(--text-secondary); margin-left: 28px; margin-top: 4px;">
                                 Activa el campo virtual en scouting, rotación automática en Side-Out (K1) y configuración inicial por set.
@@ -92,10 +93,10 @@ export function registerNuevoPartidoPista() {
 
                         <div class="flex justify-between items-center" style="margin-bottom: 16px;">
                             <h3 style="font-size: 16px; font-weight: 600; color: var(--text-primary);">
-                                📋 Roster del Partido
+                                ${icono('lista')} Roster del Partido
                             </h3>
                             <button type="button" class="btn btn-secondary btn-sm" id="btn-add-player">
-                                ➕ Añadir Jugador
+                                ${icono('mas')} Añadir Jugador
                             </button>
                         </div>
                         <p class="text-muted" style="font-size:12px; margin-top:-8px; margin-bottom: 16px;">Configura los jugadores que participan en este partido.</p>
@@ -118,7 +119,7 @@ export function registerNuevoPartidoPista() {
                         <hr style="border: none; border-top: 1px solid var(--border); margin: 24px 0;">
 
                         <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text-primary);">
-                            🎬 Vídeo del Partido
+                            ${icono('video')} Vídeo del Partido
                         </h3>
 
                         <div class="form-group">
@@ -144,7 +145,7 @@ export function registerNuevoPartidoPista() {
                         <div class="form-group" id="local-input-group" style="display: none;">
                             <label class="form-label">Archivo de Vídeo</label>
                             <div class="flex gap-12 items-center">
-                                <button type="button" class="btn btn-secondary" id="btn-seleccionar-video">📁 Seleccionar Archivo</button>
+                                <button type="button" class="btn btn-secondary" id="btn-seleccionar-video">${icono('carpeta')} Seleccionar Archivo</button>
                                 <span id="video-file-name" class="text-muted" style="font-size: 13px;">Ningún archivo seleccionado</span>
                             </div>
                             <label class="setting-hint" style="display:block; margin-top:10px; cursor:pointer;"><input type="checkbox" id="input-detect-whistles"> Analizar localmente los silbatos para navegar con Mouse Atrás/Adelante</label>
@@ -152,10 +153,10 @@ export function registerNuevoPartidoPista() {
 
                         <div class="flex gap-12" style="margin-top: 24px;">
                             <button type="submit" class="btn btn-primary btn-lg">
-                                🏐 Crear e Iniciar Scouting
+                                ${icono('balon')} Crear e Iniciar Scouting
                             </button>
                             <button type="button" class="btn btn-secondary btn-lg" id="btn-solo-crear">
-                                💾 Solo Guardar
+                                ${icono('guardar')} Solo Guardar
                             </button>
                         </div>
                     </form>
@@ -198,7 +199,7 @@ export function registerNuevoPartidoPista() {
                     </select>
                 </td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn btn-secondary btn-sm text-danger btn-remove-row" title="Eliminar">🗑️</button>
+                    <button type="button" class="btn btn-secondary btn-sm text-danger btn-remove-row" title="Eliminar">${icono('eliminar')}</button>
                 </td>
             `;
 

@@ -333,7 +333,7 @@ export function detectarPatrones(acciones, jugador1Nombre, jugador2Nombre) {
             const pct = Math.round((favorito[1] / ataques.length) * 100);
             if (pct >= 40) {
                 patrones.push({
-                    icon: '🎯',
+                    icon: 'objetivo',
                     text: `${nombre} usa "${favorito[0]}" en el ${pct}% de sus ataques`
                 });
             }
@@ -347,7 +347,7 @@ export function detectarPatrones(acciones, jugador1Nombre, jugador2Nombre) {
         const pctErrores = Math.round((errores.length / totalJ) * 100);
         if (pctErrores >= 30 && errores.length >= 3) {
             patrones.push({
-                icon: '⚠️',
+                icon: 'aviso',
                 text: `${nombre} tiene una tasa de error alta (${pctErrores}%)`
             });
         }
@@ -359,12 +359,12 @@ export function detectarPatrones(acciones, jugador1Nombre, jugador2Nombre) {
             const soRate = Math.round((puntosK1 / k1.length) * 100);
             if (soRate >= 75) {
                 patrones.push({
-                    icon: '🔥',
+                    icon: 'racha',
                     text: `${nombre} tiene un side-out excelente (${soRate}%)`
                 });
             } else if (soRate <= 40) {
                 patrones.push({
-                    icon: '📉',
+                    icon: 'bajada',
                     text: `${nombre} tiene un side-out bajo (${soRate}%) - punto débil`
                 });
             }

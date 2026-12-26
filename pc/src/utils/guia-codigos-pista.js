@@ -6,6 +6,7 @@ import {
 import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA } from './constants-pista.js';
 import { escapeHtml } from './helpers.js';
 import { getPrefs } from './theme.js';
+import { icono } from './iconos.js';
 
 function svgDiagramaZonasGuia() {
   const zonas = [
@@ -188,7 +189,7 @@ function renderPestanaVSyModos() {
       </div>
 
       <div style="padding:12px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3)">
-        <strong>⚡ Modo «Scout Avanzado» (por códigos, solo un equipo)</strong>
+        <strong>${icono('rayo')} Modo «Scout Avanzado» (por códigos, solo un equipo)</strong>
         <p style="margin:6px 0 0;color:var(--text-secondary)">Pensado para analizar con la velocidad de los códigos (DataVolley o VolleyStats) pero <strong>únicamente a nuestro equipo</strong>, sin tener que meter rotaciones ni dorsales del rival:</p>
         <ul style="margin:6px 0 0 18px;padding:0;color:var(--text-secondary)">
           <li><strong>En K1 (recibimos):</strong> empieza directamente por nuestra recepción, ej. <code>10R#6B 3EK1 4V5#5A</code>. El sistema detecta solo que sacaba el rival.</li>
@@ -204,7 +205,7 @@ function renderPestanaProbador(sistemaInicial) {
   return `
     <div style="display:grid;gap:16px;font-size:13px">
       <div style="padding:14px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
-        <strong>🧪 Probador interactivo de códigos en vivo</strong>
+        <strong>${icono('probador')} Probador interactivo de códigos en vivo</strong>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
           <select id="guia-test-sistema" class="form-input" style="width:auto;padding:5px 10px">
             <option value="datavolley" ${sistemaInicial === 'datavolley' ? 'selected' : ''}>Sistema: DataVolley 4</option>
@@ -233,11 +234,11 @@ export function abrirGuiaCodigos(sistemaInicial = 'datavolley') {
 
   let pestana = sistemaInicial === 'volleystats' ? 'vs' : 'dv';
   const pestanas = [
-    ['dv', '📊 DataVolley 4'],
-    ['comb', '💥 Combinaciones y K'],
-    ['zonas', '🗺️ Zonas y Mapas'],
-    ['vs', '🏐 VolleyStats y 1 Equipo'],
-    ['test', '🧪 Probador']
+    ['dv', `${icono('grafico')} DataVolley 4`],
+    ['comb', `${icono('ataque')} Combinaciones y K`],
+    ['zonas', `${icono('mapa')} Zonas y Mapas`],
+    ['vs', `${icono('balon')} VolleyStats y 1 Equipo`],
+    ['test', `${icono('probador')} Probador`]
   ];
 
   const actualizarProbador = () => {
@@ -282,8 +283,8 @@ export function abrirGuiaCodigos(sistemaInicial = 'datavolley') {
     overlay.innerHTML = `
       <div class="card" style="width:100%;max-width:880px;max-height:90vh;display:flex;flex-direction:column;background:var(--bg-card,#0f172a);border:1px solid var(--border,#334155);border-radius:12px;overflow:hidden;box-shadow:0 24px 50px rgba(0,0,0,0.6)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border,#334155)">
-          <h3 style="margin:0;font-size:17px">📖 Guía de Códigos, Zonas y Mapas (DataVolley 4 / VolleyStats)</h3>
-          <button type="button" class="btn btn-sm btn-secondary" data-cerrar-guia>✖</button>
+          <h3 style="margin:0;font-size:17px">${icono('libro', 18)} Guía de Códigos, Zonas y Mapas (DataVolley 4 / VolleyStats)</h3>
+          <button type="button" class="btn btn-sm btn-secondary" data-cerrar-guia aria-label="Cerrar">${icono('cerrar')}</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border,#334155);background:rgba(255,255,255,0.02)">
           ${pestanas.map(([id, txt]) => `<button type="button" class="btn btn-sm ${pestana === id ? 'btn-primary' : 'btn-secondary'}" data-tab-guia="${id}">${txt}</button>`).join('')}

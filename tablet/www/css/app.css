@@ -880,3 +880,6 @@ button.pt:active { transform: scale(0.9); }
 .tm-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .tm-row:last-child { border-bottom: none; }
 @media (max-width: 900px) { .tm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+span > .ico { vertical-align: -0.15em; }
+.pt.timeout .ico { display: block; margin: auto; }

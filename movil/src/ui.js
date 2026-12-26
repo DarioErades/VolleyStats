@@ -1,5 +1,6 @@
 // Hojas que suben desde abajo: menús, confirmaciones y formularios pensados para el pulgar.
 import { escapeHtml } from '../../pc/src/utils/helpers.js';
+import { icono } from '../../pc/src/utils/iconos.js';
 
 // Abre una hoja y se resuelve con lo que se pase a cerrar(); undefined si se cierra sin elegir.
 export function abrirHoja({ titulo, html, preparar }) {
@@ -9,7 +10,7 @@ export function abrirHoja({ titulo, html, preparar }) {
         hoja.innerHTML = `
             <div class="hoja-cabecera">
                 <h2>${escapeHtml(titulo)}</h2>
-                <button class="hoja-cerrar" data-cerrar aria-label="Cerrar">✕</button>
+                <button class="hoja-cerrar" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button>
             </div>
             <div class="hoja-cuerpo">${html}</div>`;
         let valor;

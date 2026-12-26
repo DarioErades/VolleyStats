@@ -63,7 +63,7 @@
 }
 
 [data-ui="nuevo"] body { font-size: 13px; letter-spacing: 0.01em; }
-[data-ui="nuevo"] ::-webkit-scrollbar-thumb { background: #22324f; }
+[data-ui="nuevo"] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-muted) 45%, transparent); }
 
 /* ---------- Sidebar ---------- */
 [data-ui="nuevo"] .sidebar {
@@ -178,7 +178,7 @@
 [data-ui="nuevo"] .btn-primary {
     background: var(--accent-primary);
     border: 1px solid var(--accent-primary);
-    color: #fff;
+    color: var(--sobre-acento);
 }
 [data-ui="nuevo"] .btn-primary:hover {
     background: var(--accent-primary-hover);
@@ -218,7 +218,7 @@
 [data-ui="nuevo"] .theme-opt.active,
 [data-ui="nuevo"] .density-opt.active,
 [data-ui="nuevo"] .font-opt.active,
-[data-ui="nuevo"] .ui-opt.active { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
+[data-ui="nuevo"] .ui-opt.active { background: var(--accent-primary); color: var(--sobre-acento); border-color: var(--accent-primary); }
 
 /* ---------- Formularios ---------- */
 [data-ui="nuevo"] .form-input,
@@ -362,7 +362,7 @@
 }
 [data-ui="nuevo"] .video-controls button:hover { background: var(--accent-primary); border-color: var(--accent-primary); }
 [data-ui="nuevo"] .video-progress { height: 5px; border-radius: 3px; }
-[data-ui="nuevo"] .resize-handle-h::after { margin-bottom: 0; height: 3px; background: #1d2a44; }
+[data-ui="nuevo"] .resize-handle-h::after { margin-bottom: 0; height: 3px; background: var(--border); }
 
 /* Historial de jugadas como fichas */
 [data-ui="nuevo"] .timeline-container {
@@ -460,9 +460,9 @@
 [data-ui="nuevo"] .subtype-btn.selected {
     background: var(--accent-primary) !important;
     border-color: var(--accent-primary) !important;
-    color: #fff !important;
+    color: var(--sobre-acento) !important;
 }
-[data-ui="nuevo"] .action-btn.selected .shortcut-hint { color: rgba(255, 255, 255, 0.75); }
+[data-ui="nuevo"] .action-btn.selected .shortcut-hint { color: inherit; opacity: 0.75; }
 [data-ui="nuevo"] .res-btn.punto { border-color: color-mix(in srgb, var(--accent-success) 55%, transparent) !important; }
 [data-ui="nuevo"] .res-btn.punto:hover { background: color-mix(in srgb, var(--accent-success) 18%, transparent) !important; }
 [data-ui="nuevo"] .res-btn.error { border-color: color-mix(in srgb, var(--accent-error) 55%, transparent) !important; }
@@ -490,7 +490,7 @@
     height: 30px;
     border-radius: 50%;
     background: var(--nv-local);
-    color: #fff !important;
+    color: var(--sobre-acento) !important;
     font-family: var(--font-mono);
     font-size: 13px !important;
 }

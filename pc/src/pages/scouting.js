@@ -12,6 +12,7 @@ import { applyScoreDelta, scoreDeltaForResult } from '../utils/scoring.js';
 import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultadoPartido, saqueTrasAcciones, setsGanados, setTerminado } from '../utils/marcador-playa.js';
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
 import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../utils/video-posicion.js';
+import { icono } from '../utils/iconos.js';
 
 let scoutingState = null;
 let keyHandler = null;
@@ -234,7 +235,7 @@ function sumarPunto(resultado) {
     if (!punto.local && !punto.rival) return;
     updateScore(punto.local ? 'local' : 'rival', 1);
     if (getPrefs().avisarFinSet && setTerminado(estadoMarcador(), reglasSet())) {
-        showToast(`Set ${scoutingState.setActual} ganado ${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}. Pulsa «🏁 Set» para cerrarlo.`, 'warning');
+        showToast(`Set ${scoutingState.setActual} ganado ${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}. Pulsa «Set» para cerrarlo.`, 'warning');
     }
 }
 
@@ -347,7 +348,7 @@ function renderScoutingUI(container) {
             <!-- registrar y deshacer -->
             <div class="registro-botones">
                 <button class="btn btn-sm btn-secondary" id="btn-undo" title="Deshacer la última acción">
-                    ↩️ Deshacer (Z)
+                    ${icono('deshacer')} Deshacer (Z)
                 </button>
             </div>
 
@@ -370,7 +371,7 @@ function renderScoutingUI(container) {
         htmlPanel('registro', panelRegistro, { fuera: asistente }),
         hasVideo ? htmlPanel('video', `<div class="video-container" id="video-container">${renderVideoPlayer()}</div>`) : '',
         htmlPanel('historial', `<div class="timeline-container" id="timeline-container"><div class="timeline-items" id="timeline-items">${renderTimeline()}</div></div>`, {
-            botones: '<button class="modulo-btn" id="btn-fullscreen-timeline" title="Ampliar el historial">⛶</button>'
+            botones: `<button class="modulo-btn" id="btn-fullscreen-timeline" title="Ampliar el historial">${icono('ampliar')}</button>`
         }),
         htmlPanel('estadisticas', `<div class="live-stats" id="live-stats">${renderLiveStats()}</div>`)
     ].join('');
@@ -385,25 +386,25 @@ function renderScoutingUI(container) {
                 </div>
                 <div class="scoreboard-controls">
                     <div class="scoreboard">
-                        <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">🏐</div>
+                        <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">${icono('balon')}</div>
                         <span class="set-label" id="set-label">${textoSet()}</span>
                         <span class="score" id="score-local" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorLocal}</span>
                         <span class="score-separator">-</span>
                         <span class="score" id="score-rival" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorRival}</span>
-                        <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">🏐</div>
+                        <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">${icono('balon')}</div>
                     </div>
                 </div>
                 <div class="scouting-botones">
-                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar el set actual y pasar al siguiente">🏁 Set</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido">📝 Notas</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido">⚙️ Ajustes</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">💾 Guardar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>🎬 Vídeos</button>
-                    ${hasVideo ? '<button class="btn btn-sm btn-secondary" id="btn-ia-playa" title="Direcciones y tiempos a partir del vídeo">🤖 IA</button>' : ''}
-                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe">📊 Informe</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">↺ Paneles</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
+                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar el set actual y pasar al siguiente">${icono('bandera')} Set</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido">${icono('notas')} Notas</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido">${icono('ajustes')} Ajustes</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">${icono('guardar')} Guardar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">${icono('exportar')} Exportar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>${icono('video')} Vídeos</button>
+                    ${hasVideo ? `<button class="btn btn-sm btn-secondary" id="btn-ia-playa" title="Direcciones y tiempos a partir del vídeo">${icono('ia')} IA</button>` : ''}
+                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe">${icono('grafico')} Informe</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">${icono('restablecer')} Paneles</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-volver">${icono('volver')} Volver</button>
                 </div>
             </div>
 
@@ -414,8 +415,8 @@ function renderScoutingUI(container) {
         <div class="attack-modal" id="notes-modal" style="display: none;">
             <div class="notes-modal-content">
                 <div class="notes-header">
-                    <h3>📝 Notas del Partido</h3>
-                    <button id="btn-close-notes" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('notas', 18)} Notas del Partido</h3>
+                    <button id="btn-close-notes" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div class="notes-toolbar" id="notes-toolbar">
                     <button class="btn btn-sm btn-secondary" data-cmd="bold"><b>B</b></button>
@@ -426,7 +427,7 @@ function renderScoutingUI(container) {
                 </div>
                 <div id="notes-editor" class="notes-editor" contenteditable="true" spellcheck="false"></div>
                 <div class="notes-footer">
-                    <button id="btn-save-notes" class="btn btn-primary">💾 Guardar Notas</button>
+                    <button id="btn-save-notes" class="btn btn-primary">${icono('guardar')} Guardar Notas</button>
                 </div>
             </div>
         </div>
@@ -435,16 +436,16 @@ function renderScoutingUI(container) {
         <div class="attack-modal" id="videos-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 500px;">
                 <div class="notes-header">
-                    <h3>🎬 Generador de Vídeos</h3>
-                    <button id="btn-close-videos" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('video', 18)} Generador de Vídeos</h3>
+                    <button id="btn-close-videos" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                     <div style="margin-bottom: 4px;">
                         <label class="form-label">Modo de Generación</label>
-                        <select id="vid-generar-modo" class="form-input" style="width: 100%; background: #0f172a; border: 1px solid #334155; color: white; padding: 8px; border-radius: 6px; height: 38px;">
+                        <select id="vid-generar-modo" class="form-input" style="width: 100%; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-primary); padding: 8px; border-radius: 6px; height: 38px;">
                             <option value="filtrar">Filtrar jugadas específicas</option>
                             <option value="puntos">Todos los puntos completos (de principio a fin)</option>
-                            <option value="favoritos">Sólo las jugadas marcadas como Favoritas ⭐</option>
+                            <option value="favoritos">Sólo las jugadas marcadas como Favoritas</option>
                         </select>
                     </div>
                     
@@ -511,24 +512,24 @@ function renderScoutingUI(container) {
                             <input type="number" id="vid-margin-post" class="form-input" value="${getPrefs().clipDespues}" min="0" max="10">
                         </div>
                     </div>
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 0.9rem; padding: 8px 0;">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; padding: 8px 0;">
                         <input type="checkbox" id="vid-mostrar-acciones" ${getPrefs().clipAcciones ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #38bdf8;">
-                        🃏 Mostrar tarjeta con las acciones de cada punto en el vídeo
+                        ${icono('tarjeta')} Mostrar tarjeta con las acciones de cada punto en el vídeo
                     </label>
-                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #e2e8f0; font-size: 0.9rem; padding: 8px 0; margin-top: -8px;">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; padding: 8px 0; margin-top: -8px;">
                         <input type="checkbox" id="vid-con-marcador" ${getPrefs().clipMarcador ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #38bdf8;">
-                        💯 Incluir marcador en el vídeo
+                        ${icono('numero')} Incluir marcador en el vídeo
                     </label>
                     <div id="vid-progress-container" style="display: none; margin-top: 8px;">
                         <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                             <label class="form-label" style="margin: 0;">Exportando vídeo...</label>
-                            <span id="vid-progress-text" style="color: white; font-size: 12px;">0%</span>
+                            <span id="vid-progress-text" style="color: var(--text-primary); font-size: 12px;">0%</span>
                         </div>
                         <div style="width: 100%; height: 8px; background: #334155; border-radius: 4px; overflow: hidden;">
                             <div id="vid-progress-bar" style="width: 0%; height: 100%; background: #38bdf8; transition: width 0.2s;"></div>
                         </div>
                     </div>
-                    <button id="btn-generar-videos-run" class="btn btn-primary mt-16" style="width: 100%;">✂️ Generar Vídeo (Combina la jugada)</button>
+                    <button id="btn-generar-videos-run" class="btn btn-primary mt-16" style="width: 100%;">${icono('video')} Generar Vídeo (Combina la jugada)</button>
                 </div>
             </div>
         </div>
@@ -537,8 +538,8 @@ function renderScoutingUI(container) {
         <div class="attack-modal" id="edit-action-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 400px;">
                 <div class="notes-header">
-                    <h3>✏️ Editar Acción</h3>
-                    <button id="btn-close-edit" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('editar', 18)} Editar Acción</h3>
+                    <button id="btn-close-edit" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                     <div>
@@ -592,7 +593,7 @@ function renderScoutingUI(container) {
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-edit" class="btn btn-primary">💾 Guardar Cambios</button>
+                    <button id="btn-save-edit" class="btn btn-primary">${icono('guardar')} Guardar Cambios</button>
                 </div>
             </div>
         </div>
@@ -601,8 +602,8 @@ function renderScoutingUI(container) {
         <div class="attack-modal" id="modal-ajustes-partido" style="display: none;">
             <div class="notes-modal-content" style="max-width: 500px;">
                 <div class="notes-header">
-                    <h3>⚙️ Ajustes del Partido</h3>
-                    <button id="btn-ajustes-cancelar-x" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('ajustes', 18)} Ajustes del Partido</h3>
+                    <button id="btn-ajustes-cancelar-x" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                     <div>
@@ -636,13 +637,13 @@ function renderScoutingUI(container) {
                     <div>
                         <label class="form-label">Origen del Vídeo</label>
                         <div style="display: flex; gap: 16px; margin-top: 6px;">
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="youtube"> YouTube
                             </label>
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="local"> Archivo Local
                             </label>
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="ninguno"> Sin vídeo
                             </label>
                         </div>
@@ -658,14 +659,14 @@ function renderScoutingUI(container) {
                     <div id="ajustes-group-local" style="display: none;">
                         <label class="form-label">Archivo de Vídeo Local</label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="ajustes-local-path" class="form-input" readonly style="flex: 1; background: #0f172a; color: #94a3b8; cursor: not-allowed; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <input type="text" id="ajustes-local-path" class="form-input" readonly style="flex: 1; background: var(--bg-input); color: var(--text-secondary); cursor: not-allowed; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                             <button class="btn btn-secondary" id="btn-ajustes-elegir-local">Seleccionar...</button>
                         </div>
                     </div>
                 </div>
                 <div class="notes-footer" style="display: flex; gap: 12px; justify-content: flex-end;">
                     <button class="btn btn-secondary" id="btn-ajustes-cancelar">Cancelar</button>
-                    <button class="btn btn-primary" id="btn-ajustes-guardar">💾 Guardar Cambios</button>
+                    <button class="btn btn-primary" id="btn-ajustes-guardar">${icono('guardar')} Guardar Cambios</button>
                 </div>
             </div>
         </div>
@@ -793,7 +794,7 @@ function setupEditActionEvents() {
         filters.post_margin = mPost ? parseFloat(mPost) : getPrefs().clipDespues;
 
         btnRun.disabled = true;
-        btnRun.textContent = '⏳ Generando...';
+        btnRun.innerHTML = `${icono('espera')} Generando...`;
         
         const progContainer = document.getElementById('vid-progress-container');
         const progBar = document.getElementById('vid-progress-bar');
@@ -813,7 +814,7 @@ function setupEditActionEvents() {
             showToast(err.message || 'Error al generar vídeo', 'error');
         } finally {
             btnRun.disabled = false;
-            btnRun.textContent = '✂️ Generar Vídeo (Combina la jugada)';
+            btnRun.innerHTML = `${icono('video')} Generar Vídeo (Combina la jugada)`;
             if (progContainer) progContainer.style.display = 'none';
         }
     });
@@ -860,7 +861,7 @@ function renderVideoPlayer() {
     if (!partido.video_tipo || !partido.video_url) {
         return `
             <div class="video-placeholder">
-                <div class="video-placeholder-icon">🎬</div>
+                <div class="video-placeholder-icon">${icono('video')}</div>
                 <p>Sin vídeo cargado</p>
                 <p style="font-size: 12px; margin-top: 4px;">Puedes añadir un vídeo editando el partido</p>
             </div>
@@ -871,17 +872,17 @@ function renderVideoPlayer() {
         const ytId = getYoutubeId(partido.video_url);
         return `
             <div class="video-placeholder" id="yt-choice-container" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; text-align:center;">
-                <div style="font-size: 32px;">📺</div>
+                <div style="font-size: 32px;">${icono('television', 36)}</div>
                 <div style="font-weight: bold; color: white; font-size: 16px;">Vídeo de YouTube Detectado</div>
                 <p style="font-size: 12px; color: var(--text-muted); max-width: 320px;">
                     ¿Cómo prefieres reproducir este vídeo para la sesión de scouting?
                 </p>
                 <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; justify-content:center;">
                     <button id="btn-yt-iframe" class="btn btn-primary" style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;">
-                        🔴 Ver con Iframe (Streaming Directo)
+                        ${icono('television')} Ver con Iframe (Streaming Directo)
                     </button>
                     <button id="btn-yt-download" class="btn btn-secondary" style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;">
-                        ⬇️ Descargar y Ver Localmente (Offline)
+                        ${icono('importar')} Descargar y Ver Localmente (Offline)
                     </button>
                 </div>
                 <div id="yt-progress-bar-wrap" style="width:80%;height:4px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:12px;overflow:hidden;display:none;">
@@ -905,7 +906,7 @@ function renderLocalVideoHtml(srcUrl) {
             Tu navegador no soporta la reproducción de vídeo
         </video>
         <div class="video-controls" id="video-controls">
-            <button id="btn-play-pause">▶</button>
+            <button id="btn-play-pause">${icono('reproducir')}</button>
             <div class="video-progress" id="video-progress">
                 <div class="video-progress-bar" id="video-progress-bar"></div>
             </div>
@@ -915,7 +916,7 @@ function renderLocalVideoHtml(srcUrl) {
                 <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
                 <button id="btn-speed-up" style="background:transparent; border:none; color:white; cursor:pointer;" title="Aumentar Velocidad">+</button>
             </div>
-            <button id="btn-fullscreen">⛶</button>
+            <button id="btn-fullscreen">${icono('ampliar')}</button>
         </div>
     `;
 }
@@ -984,8 +985,8 @@ function setupVideoPlayer(container) {
         guardarPosicionActual(false);
     });
 
-    video.addEventListener('play', () => { playPause.textContent = '⏸'; });
-    video.addEventListener('pause', () => { playPause.textContent = '▶'; guardarPosicionActual(true); });
+    video.addEventListener('play', () => { playPause.innerHTML = icono('pausa'); });
+    video.addEventListener('pause', () => { playPause.innerHTML = icono('reproducir'); guardarPosicionActual(true); });
     video.addEventListener('seeked', () => guardarPosicionActual(true));
 
     playPause.addEventListener('click', () => {
@@ -1048,7 +1049,7 @@ async function setupYoutubeDownload(container) {
         if (statusMsg) statusMsg.textContent = 'Analizando silbatos localmente…';
         if (whistleProgressWrap) whistleProgressWrap.style.display = 'block';
         if (!window.api.analyzeWhistles || !window.api.onWhistleProgress) {
-            if (statusMsg) statusMsg.textContent = '⚠️ Reinicia VolleyStats para activar el análisis local de silbatos.';
+            if (statusMsg) statusMsg.innerHTML = `${icono('aviso')} Reinicia VolleyStats para activar el análisis local de silbatos.`;
             showToast('Reinicia la aplicación para activar el análisis de silbatos', 'warning');
         } else {
         window.api.onWhistleProgress?.((progress) => {
@@ -1056,7 +1057,7 @@ async function setupYoutubeDownload(container) {
         });
         try {
             const whistles = await window.api.analyzeWhistles(localUrl);
-            if (statusMsg) statusMsg.textContent = `✅ Análisis terminado: ${whistles.length} silbatos cargados`;
+            if (statusMsg) statusMsg.innerHTML = `${icono('correcto')} Análisis terminado: ${whistles.length} silbatos cargados`;
             if (whistleProgressBar) whistleProgressBar.style.width = '100%';
             showToast(`Análisis terminado: ${whistles.length} silbatos cargados`, 'success');
         } catch (error) {
@@ -1073,7 +1074,7 @@ async function setupYoutubeDownload(container) {
                     Tu navegador no soporta la reproducción de vídeo
                 </video>
                 <div class="video-controls" id="video-controls">
-                    <button id="btn-play-pause">▶</button>
+                    <button id="btn-play-pause">${icono('reproducir')}</button>
                     <div class="video-progress" id="video-progress">
                         <div class="video-progress-bar" id="video-progress-bar"></div>
                     </div>
@@ -1083,7 +1084,7 @@ async function setupYoutubeDownload(container) {
                         <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
                         <button id="btn-speed-up" style="background:transparent; border:none; color:white; cursor:pointer;" title="Aumentar Velocidad">+</button>
                     </div>
-                    <button id="btn-fullscreen">⛶</button>
+                    <button id="btn-fullscreen">${icono('ampliar')}</button>
                 </div>
             `;
             setupVideoPlayer(videoContainer);
@@ -1232,7 +1233,7 @@ function setupActionPanelEvents(container) {
     // pantalla completa historial
     document.getElementById('btn-fullscreen-timeline').addEventListener('click', () => {
         const ampliado = document.querySelector('.modulo[data-modulo="historial"]').classList.toggle('modulo-ampliado');
-        document.getElementById('btn-fullscreen-timeline').textContent = ampliado ? '✖ Cerrar' : '⛶';
+        document.getElementById('btn-fullscreen-timeline').innerHTML = ampliado ? `${icono('cerrar')} Cerrar` : icono('ampliar');
     });
 
     router.registerDestroy(() => {
@@ -1748,7 +1749,7 @@ async function registrarAccion(forceResult = null) {
     if (getPrefs().avisarPrimerToque && isFirstOfRally) {
         const expectedAction = scoutingState.equipoAlSaque === 'local' ? 'saque' : 'recepcion';
         if (scoutingState.tipoAccion !== expectedAction) {
-            if (!confirm(`⚠️ ALERTA: El equipo ${scoutingState.equipoAlSaque} tiene el saque. El primer toque de este punto debería ser "${expectedAction.toUpperCase()}".\n\n¿Ignorar y añadir de todos modos?`)) {
+            if (!confirm(`ALERTA: El equipo ${scoutingState.equipoAlSaque} tiene el saque. El primer toque de este punto debería ser "${expectedAction.toUpperCase()}".\n\n¿Ignorar y añadir de todos modos?`)) {
                 limpiarSeleccion();
                 return;
             }
@@ -1872,7 +1873,7 @@ function refreshTimelineAndStats() {
                 a.es_favorito = nuevoValor;
                 await window.api.updateAccion(a.id, { es_favorito: nuevoValor });
             }
-            showToast(nuevoValor ? 'Punto añadido a favoritos ★' : 'Punto quitado de favoritos', nuevoValor ? 'success' : 'info');
+            showToast(nuevoValor ? 'Punto añadido a favoritos' : 'Punto quitado de favoritos', nuevoValor ? 'success' : 'info');
             refreshTimelineAndStats();
         });
     });
@@ -1974,10 +1975,10 @@ function renderTimeline() {
     }
 
     return rallies.reverse().map(rally => {
-        if (rally.cambio) return `<div class="cambio-campo-linea">🔄 Cambio de campo · ${rally.cambio.local}-${rally.cambio.rival}</div>`;
+        if (rally.cambio) return `<div class="cambio-campo-linea">${icono('recargar')} Cambio de campo · ${rally.cambio.local}-${rally.cambio.rival}</div>`;
         if (rally.finSet) {
             const f = rally.finSet;
-            return `<div class="fin-set-linea">🏁 Set ${f.set_numero}: ${f.marcador_local}-${f.marcador_rival} · ${f.resultado === 'local' ? 'ganado' : 'perdido'}
+            return `<div class="fin-set-linea">${icono('bandera')} Set ${f.set_numero}: ${f.marcador_local}-${f.marcador_rival} · ${f.resultado === 'local' ? 'ganado' : 'perdido'}
                 <button class="btn-delete-action" data-action-id="${f.id}" title="Quitar este fin de set">×</button></div>`;
         }
         const rallyIds = rally.acciones.map(a => a.id).join(',');
@@ -1986,9 +1987,9 @@ function renderTimeline() {
             <span>Marcador: ${rally.marcador_local} - ${rally.marcador_rival}</span>
             <div class="rally-header-actions">
                 <button class="btn-fav-rally ${isFav ? 'is-fav' : ''}" data-rally-ids="${rallyIds}" title="${isFav ? 'Quitar punto de favoritos' : 'Marcar punto como favorito'}">
-                    <span class="fav-star">${isFav ? '★' : '☆'}</span>
+                    <span class="fav-star">${isFav ? icono('estrellaLlena') : icono('estrella')}</span>
                 </button>
-                <button class="btn-delete-rally" data-rally-ids="${rallyIds}" title="Eliminar Punto (y todas sus acciones)">🗑️</button>
+                <button class="btn-delete-rally" data-rally-ids="${rallyIds}" title="Eliminar Punto (y todas sus acciones)">${icono('eliminar')}</button>
             </div>
         </div>`;
 
@@ -2012,7 +2013,7 @@ function renderTimeline() {
                     ${a.detalle ? `· ${a.detalle}` : ''}
                     ${RESULTADOS[resultado]?.icon || ''}
                     <div style="margin-left: auto; display: flex; gap: 4px;">
-                        <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción">✏️</button>
+                        <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción">${icono('editar')}</button>
                         <button class="btn-delete-action" data-action-id="${a.id}" title="Eliminar Acción">×</button>
                     </div>
                 </div>

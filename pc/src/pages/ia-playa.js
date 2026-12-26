@@ -13,6 +13,7 @@ import {
   validarEsquinas
 } from '../utils/ia-pista-geometria.js';
 import { accionesParaIA, ladoParejaPlaya, subtipoDesdeVuelo, tiempoParaGuardar } from '../utils/ia-playa.js';
+import { icono } from '../utils/iconos.js';
 
 const ESQUINAS = ['fondo izquierda (lejos)', 'fondo derecha (lejos)', 'fondo derecha (cerca)', 'fondo izquierda (cerca)'];
 const CONFIANZA_ALTA = 75;
@@ -57,10 +58,10 @@ export function registerIaPlaya() {
       <div class="ia-page">
         <div class="ia-page-header">
           <div>
-            <h2 style="margin:0;">🤖 IA de direcciones y tiempos</h2>
+            <h2 style="margin:0;">${icono('ia', 18)} IA de direcciones y tiempos</h2>
             <small style="color:var(--text-muted);">${escapeHtml(partido.jugador1_nombre)} / ${escapeHtml(partido.jugador2_nombre)}</small>
           </div>
-          <button class="btn btn-sm btn-secondary" id="ia-volver">← Volver al scouting</button>
+          <button class="btn btn-sm btn-secondary" id="ia-volver">${icono('volver')} Volver al scouting</button>
         </div>
         <div class="ia-page-grid">
           <div style="display:flex;flex-direction:column;gap:10px;">
@@ -83,7 +84,7 @@ export function registerIaPlaya() {
         : `<div class="video-placeholder"><p>${partido.video_tipo === 'youtube'
           ? 'Para analizarlo hay que descargar el vídeo de YouTube'
           : 'Este partido no tiene un vídeo local'}</p>
-          ${partido.video_tipo === 'youtube' ? '<button class="btn btn-sm btn-primary" id="ia-descargar">⬇️ Descargar</button>' : ''}</div>`;
+          ${partido.video_tipo === 'youtube' ? `<button class="btn btn-sm btn-primary" id="ia-descargar">${icono('importar')} Descargar</button>` : ''}</div>`;
       $('ia-descargar')?.addEventListener('click', descargar);
       if (!src) return;
       for (const evento of ['loadedmetadata', 'timeupdate', 'seeked']) video().addEventListener(evento, pintarOverlay);
@@ -102,7 +103,7 @@ export function registerIaPlaya() {
         if (vivo) { pintarVideo(); pintarAnalisis(); }
       } catch (err) {
         boton.disabled = false;
-        boton.textContent = '⬇️ Descargar';
+        boton.innerHTML = `${icono('importar')} Descargar`;
         showToast(`No se pudo descargar: ${err.message}`, 'error');
       }
     }
@@ -201,7 +202,7 @@ export function registerIaPlaya() {
         : `<div class="ia-subtitulo">Pista
              <span class="ia-badge ${cals.length ? 'ok' : 'pendiente'}">${cals.length ? 'Marcada' : 'Sin marcar'}</span></div>
            <div class="ia-calib-acciones">
-             <button class="btn btn-sm ${cals.length ? 'btn-secondary' : 'btn-primary'}" id="ia-cal-nueva" ${src ? '' : 'disabled'}>📐 ${cals.length ? 'Volver a marcar' : 'Marcar las 4 esquinas'}</button>
+             <button class="btn btn-sm ${cals.length ? 'btn-secondary' : 'btn-primary'}" id="ia-cal-nueva" ${src ? '' : 'disabled'}>${icono('regla')} ${cals.length ? 'Volver a marcar' : 'Marcar las 4 esquinas'}</button>
              ${cals.length ? '<button class="btn btn-sm btn-secondary" id="ia-cal-cambio" title="Si la cámara se mueve, marca la pista otra vez desde este momento">+ La cámara cambia aquí</button>' : ''}
            </div>
            ${cals.length > 1 ? cals.map((c, i) => `
@@ -351,14 +352,14 @@ export function registerIaPlaya() {
       if (!det.detectado) {
         return `<div class="${clases}"><div class="ia-card-cab"><span>${cab}</span></div>
           <small class="ia-nota">${escapeHtml(det.motivo || 'No se ha encontrado')}</small>
-          <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">▶ Ver</button></div></div>`;
+          <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">${icono('reproducir')} Ver</button></div></div>`;
       }
       const { subtipo, video_timestamp: t } = det.aplicado ? accion : cambiosDe(det);
       return `<div class="${clases}">
         <div class="ia-card-cab"><span>${cab}</span><span class="ia-confianza ${nivel(det.confianza)}" title="Seguridad del resultado">${det.confianza}%</span></div>
         <div class="ia-card-dir">${modo === 'direcciones' ? `${escapeHtml(subtipo || '')} · ` : ''}${conDecimas(t)}${det.velocidadKmh ? ` · ${det.velocidadKmh} km/h` : ''}</div>
-        <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">▶ Ver</button>
-          <button class="btn btn-sm btn-primary" data-aplicar="${det.accionId}" ${det.aplicado ? 'disabled' : ''}>${det.aplicado ? '✓ Aplicado' : 'Aplicar'}</button></div></div>`;
+        <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">${icono('reproducir')} Ver</button>
+          <button class="btn btn-sm btn-primary" data-aplicar="${det.accionId}" ${det.aplicado ? 'disabled' : ''}>${det.aplicado ? `${icono('ok')} Aplicado` : 'Aplicar'}</button></div></div>`;
     }
 
     function pintarCola() {

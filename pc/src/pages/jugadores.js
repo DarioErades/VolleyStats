@@ -3,6 +3,7 @@
 import { router } from '../router.js';
 import { showToast, escapeHtml } from '../utils/helpers.js';
 import { NACIONALIDADES } from '../utils/constants.js';
+import { icono } from '../utils/iconos.js';
 
 let jugadoresCache = [];
 let filtro = '';
@@ -32,11 +33,11 @@ function renderPage(container) {
                     <h1 class="page-title">Jugadores</h1>
                     <p class="page-subtitle">Gestiona tu base de datos de jugadores</p>
                 </div>
-                <button class="btn btn-primary" id="btn-nuevo-jugador">➕ Nuevo Jugador</button>
+                <button class="btn btn-primary" id="btn-nuevo-jugador">${icono('mas')} Nuevo Jugador</button>
             </div>
 
             <div class="search-bar" style="margin-bottom: 20px;">
-                <span class="search-icon">🔍</span>
+                <span class="search-icon">${icono('buscar')}</span>
                 <input type="text" id="input-buscar-jugador" class="form-input search-input"
                     placeholder="Buscar por nombre, apellidos, nacionalidad..." value="${escapeHtml(filtro)}">
             </div>
@@ -104,7 +105,7 @@ function renderGrid() {
     if (lista.length === 0) {
         grid.innerHTML = `
             <div class="empty-state" style="grid-column: 1 / -1;">
-                <div class="empty-icon">👤</div>
+                <div class="empty-icon">${icono('jugador')}</div>
                 <p>${jugadoresCache.length === 0 ? 'Todavía no has añadido jugadores' : 'Ningún jugador coincide con la búsqueda'}</p>
             </div>`;
         return;
@@ -125,8 +126,8 @@ function renderGrid() {
                     ${j.notas ? `<div class="jugador-notas">${escapeHtml(j.notas)}</div>` : ''}
                 </div>
                 <div class="jugador-actions">
-                    <button class="icon-btn" data-edit="${j.id}" title="Editar">✏️</button>
-                    <button class="icon-btn icon-btn-danger" data-del="${j.id}" title="Eliminar">🗑️</button>
+                    <button class="icon-btn" data-edit="${j.id}" title="Editar">${icono('editar')}</button>
+                    <button class="icon-btn icon-btn-danger" data-del="${j.id}" title="Eliminar">${icono('eliminar')}</button>
                 </div>
             </div>`;
     }).join('');

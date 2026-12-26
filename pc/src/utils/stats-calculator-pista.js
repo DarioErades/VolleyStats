@@ -366,7 +366,7 @@ export function detectarPatronesPista(acciones, roster) {
       const pctErrores = Math.round((errores.length / accs.length) * 100);
       if (pctErrores >= 25) {
         patrones.push({
-          icon: '⚠️',
+          icon: 'aviso',
           text: `${jNombre} tiene una tasa de error alta (${pctErrores}%)`
         });
       }
@@ -379,7 +379,7 @@ export function detectarPatronesPista(acciones, roster) {
       const pctKills = Math.round((kills / ataques.length) * 100);
       if (pctKills >= 50) {
         patrones.push({
-          icon: '🔥',
+          icon: 'racha',
           text: `${jNombre} tiene una excelente eficacia en ataque (${pctKills}%)`
         });
       }
@@ -407,13 +407,13 @@ export function detectarPatronesPista(acciones, roster) {
       const soPct = Math.round((porRotacion[i].k1Puntos / porRotacion[i].k1) * 100);
       if (soPct <= 30) {
         patrones.push({
-          icon: '📉',
+          icon: 'bajada',
           text: `Rotación ${i} sufre en side-out (${soPct}%)`
         });
       }
       if (soPct >= 70) {
         patrones.push({
-          icon: '💪',
+          icon: 'fuerza',
           text: `Rotación ${i} domina en side-out (${soPct}%)`
         });
       }

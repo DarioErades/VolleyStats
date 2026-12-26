@@ -5,17 +5,17 @@ export const POSICIONES_PISTA = [
 ];
 
 export const TIPOS_ACCION_PISTA = {
-  saque:      { label: 'Saque',      key: 's', abbr: 'SAQ', icon: '🏐' },
-  recepcion:  { label: 'Recepción',  key: 'r', abbr: 'REC', icon: '🤲' },
-  colocacion: { label: 'Colocación', key: 'c', abbr: 'COL', icon: '👆' },
-  ataque:     { label: 'Ataque',     key: 'a', abbr: 'ATQ', icon: '💥' },
-  bloqueo:    { label: 'Bloqueo',    key: 'b', abbr: 'BLQ', icon: '🛡️' },
-  defensa:    { label: 'Defensa',    key: 'd', abbr: 'DEF', icon: '🏊' },
-  freeball:   { label: 'Free Ball',  key: 'f', abbr: 'FRB', icon: '🎯' },
-  tiempo_muerto: { label: 'Tiempo Muerto', key: 't', abbr: 'TM', icon: '⏱️' },
-  cambio:     { label: 'Sustitución',key: '',  abbr: 'CAM', icon: '🔄' },
-  rival:      { label: 'Rival',      key: 'v', abbr: 'RIV', icon: '❌' },
-  error_general: { label: 'Error General', key: 'e', abbr: 'ERR', icon: '⚠️' },
+  saque:      { label: 'Saque',      key: 's', abbr: 'SAQ', icon: 'saque' },
+  recepcion:  { label: 'Recepción',  key: 'r', abbr: 'REC', icon: 'recepcion' },
+  colocacion: { label: 'Colocación', key: 'c', abbr: 'COL', icon: 'colocacion' },
+  ataque:     { label: 'Ataque',     key: 'a', abbr: 'ATQ', icon: 'ataque' },
+  bloqueo:    { label: 'Bloqueo',    key: 'b', abbr: 'BLQ', icon: 'bloqueo' },
+  defensa:    { label: 'Defensa',    key: 'd', abbr: 'DEF', icon: 'defensa' },
+  freeball:   { label: 'Free Ball',  key: 'f', abbr: 'FRB', icon: 'freeball' },
+  tiempo_muerto: { label: 'Tiempo Muerto', key: 't', abbr: 'TM', icon: 'cronometro' },
+  cambio:     { label: 'Sustitución',key: '',  abbr: 'CAM', icon: 'cambio' },
+  rival:      { label: 'Rival',      key: 'v', abbr: 'RIV', icon: 'versus' },
+  error_general: { label: 'Error General', key: 'e', abbr: 'ERR', icon: 'aviso' },
 };
 
 export const SUBTIPOS_PISTA = {
@@ -139,3 +139,6 @@ export const SHORTCUTS_PISTA = {
   'ArrowRight': { action: 'videoForward' },
   'ArrowLeft': { action: 'videoBackward' },
 };
+
+// los cambios guardados con versiones anteriores llevan un emoji delante
+export const subtipoVisible = (subtipo) => String(subtipo || '').replace(/^\u{1F504}\s*/u, '');

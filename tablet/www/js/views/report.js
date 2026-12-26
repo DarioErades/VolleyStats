@@ -186,7 +186,7 @@ function marcador(m, setN, porFila = Infinity) {
       best[e.winner] = Math.max(best[e.winner], run);
       up = Math.max(up, e.sc.l - e.sc.r); down = Math.max(down, e.sc.r - e.sc.l);
     });
-    const timeoutBar = (e) => `<button class="pt timeout" data-pt="${e.id}" title="Tiempo muerto ${e.team === 'local' ? 'nuestro' : 'rival'}">⏱</button>`;
+    const timeoutBar = (e) => `<button class="pt timeout" data-pt="${e.id}" title="Tiempo muerto ${e.team === 'local' ? 'nuestro' : 'rival'}">${icon('clock', 10)}</button>`;
     const box = (e, team) => {
       if (e.kind === 'timeout') return timeoutBar(e);
       return e.winner === team

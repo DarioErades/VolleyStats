@@ -1,4 +1,5 @@
 import { ESTILOS_MARCADOR, POSICION_MARCADOR, COLORES_POR_DEFECTO, abreviatura, dibujarMarcador } from './marcador-video.js';
+import { icono } from './iconos.js';
 
 // Configuración del marcador del vídeo resumen: estilo, y color/abreviatura/logo por equipo.
 // Se recuerda por nombre de equipo para no tener que subir el logo en cada partido.
@@ -21,14 +22,14 @@ export function htmlConfigMarcador() {
       <input type="text" id="mv-${lado}-nombre" class="form-input" maxlength="40" placeholder="Nombre">
       <div style="display:flex; gap:6px; align-items:center;">
         <input type="text" id="mv-${lado}-abrev" class="form-input" maxlength="4" placeholder="ABR" title="Abreviatura (marcador minimal)" style="width:64px; text-transform:uppercase;">
-        <input type="color" id="mv-${lado}-color" title="Color del equipo" style="width:40px; height:34px; padding:0; border:1px solid #334155; border-radius:6px; background:none; cursor:pointer;">
+        <input type="color" id="mv-${lado}-color" title="Color del equipo" style="width:40px; height:34px; padding:0; border:1px solid var(--border); border-radius:6px; background:none; cursor:pointer;">
         <button type="button" id="mv-${lado}-subir" class="btn btn-sm btn-secondary" style="flex:1; white-space:nowrap;">Subir logo</button>
-        <button type="button" id="mv-${lado}-quitar" class="btn btn-sm btn-secondary" title="Quitar logo" style="display:none;">✕</button>
+        <button type="button" id="mv-${lado}-quitar" class="btn btn-sm btn-secondary" title="Quitar logo" style="display:none;">${icono('cerrar')}</button>
         <input type="file" id="mv-${lado}-archivo" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;">
       </div>
     </div>`;
   return `
-    <div id="mv-config" style="display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid #334155; border-radius:8px; background:rgba(15,23,42,.45);">
+    <div id="mv-config" style="display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input);">
       <div>
         <label for="mv-estilo" class="form-label" style="display:block; margin-bottom:4px;">Estilo del marcador</label>
         <select id="mv-estilo" class="form-input pista-select" style="width:100%;">

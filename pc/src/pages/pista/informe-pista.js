@@ -9,6 +9,7 @@ import { leerRosterRival } from '../../utils/codigos-pista.js';
 import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
 import { montarMapaTrayectoriasColocacion } from '../../utils/mapa-trayectorias-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
+import { icono } from '../../utils/iconos.js';
 
 let chartInstances = [];
 
@@ -166,7 +167,7 @@ export function registerInformePista() {
             .sort((x, y) => y.t.puntosJugados - x.t.puntosJugados);
         const seccionTiempo = `
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="tiempo">
-                    <h2 class="report-section-title">⏱️ Tiempo de juego (puntos jugados)</h2>
+                    <h2 class="report-section-title">${icono('cronometro', 18)} Tiempo de juego (puntos jugados)</h2>
                     ${tiempo.hayDatos && filasTiempo.length ? `
                     <table class="data-table" style="width: 100%; font-size: 12px; text-align: center; border-collapse: collapse;">
                         <thead><tr style="background: rgba(255,255,255,0.05);"><th>Nº</th><th style="text-align:left;">Nombre</th><th>Sets</th><th>Puntos jugados</th><th>Ganados</th><th>Perdidos</th><th>Balance</th></tr></thead>
@@ -210,16 +211,16 @@ export function registerInformePista() {
                         </div>
                     </div>
                     <div class="report-acciones">
-                        <button class="btn btn-secondary" id="btn-back">← Volver</button>
-                        ${esComplejo ? `<button class="btn btn-secondary" id="btn-cambiar-equipo-informe" title="Ver el informe del otro equipo">🔁 Ver ${escapeHtml(partido.rival_nombre || (verRival ? 'Local' : 'Rival'))}</button>` : ''}
-                        <button class="btn btn-secondary" id="btn-export-csv">📥 CSV</button>
-                        <button class="btn btn-secondary" id="btn-export-resumen" title="Una página para repartir a los jugadores">📃 Resumen 1 página</button>
-                        <button class="btn btn-primary" id="btn-export-pdf">📄 Exportar PDF</button>
+                        <button class="btn btn-secondary" id="btn-back">${icono('volver')} Volver</button>
+                        ${esComplejo ? `<button class="btn btn-secondary" id="btn-cambiar-equipo-informe" title="Ver el informe del otro equipo">${icono('cambio')} Ver ${escapeHtml(partido.rival_nombre || (verRival ? 'Local' : 'Rival'))}</button>` : ''}
+                        <button class="btn btn-secondary" id="btn-export-csv">${icono('importar')} CSV</button>
+                        <button class="btn btn-secondary" id="btn-export-resumen" title="Una página para repartir a los jugadores">${icono('documento')} Resumen 1 página</button>
+                        <button class="btn btn-primary" id="btn-export-pdf">${icono('documento')} Exportar PDF</button>
                     </div>
                 </div>
 
                 <div class="report-section" id="review-queue-pista">
-                    <h2 class="report-section-title">🔎 Cola de revisión</h2>
+                    <h2 class="report-section-title">${icono('buscar', 18)} Cola de revisión</h2>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                         ${reviewCategories(acciones).map(option => `<button class="btn btn-sm ${option.id === currentReviewCategory ? 'btn-primary' : 'btn-secondary'} btn-review-filter-pista" data-category="${option.id}">${option.label} (${option.count})</button>`).join('')}
                     </div>
@@ -233,7 +234,7 @@ export function registerInformePista() {
                         <div class="report-stat-card"><div class="report-stat-label">Break Point</div><div class="report-stat-value">${advancedStats.breakPoint.ratio}</div><div class="report-stat-sublabel">${advancedStats.breakPoint.puntos}/${advancedStats.breakPoint.saques} puntos</div></div>
                         <div class="report-stat-card" style="border-color:${calidadDatos.isValid ? '#10b981' : '#ef4444'};"><div class="report-stat-label">Calidad del dato</div><div class="report-stat-value" style="color:${calidadDatos.isValid ? '#10b981' : '#ef4444'};">${calidadDatos.isValid ? 'OK' : 'REVISAR'}</div><div class="report-stat-sublabel">${calidadDatos.errors} errores · ${calidadDatos.warnings} avisos</div></div>
                     </div>
-                    ${calidadDatos.issues.length ? `<div data-pdf-sec="calidad" data-pdf-label="Avisos de calidad del dato" style="padding:14px; border-radius:10px; border:1px solid ${calidadDatos.isValid ? '#f59e0b' : '#ef4444'}; background:${calidadDatos.isValid ? 'rgba(245,158,11,.08)' : 'rgba(239,68,68,.08)'}; margin-bottom:18px;"><strong>${calidadDatos.isValid ? 'Avisos de calidad' : 'Datos que requieren revisión'}</strong><ul style="list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px;">${calidadDatos.issues.map((issue, i) => `<li class="${i >= 5 ? 'calidad-oculta' : ''}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--text-secondary);"><span>${escapeHtml(issue.text)}</span><button class="btn btn-sm btn-secondary btn-ignorar-calidad" data-key="${issue.key}" title="Ignorar esta incidencia; no volverá a contar en la calidad del dato">🚫 Ignorar</button></li>`).join('')}</ul>${calidadDatos.issues.length > 5 ? `<button class="btn btn-sm btn-secondary calidad-mas" id="btn-calidad-mas">Ver ${calidadDatos.issues.length - 5} más</button>` : ''}</div>` : ''}
+                    ${calidadDatos.issues.length ? `<div data-pdf-sec="calidad" data-pdf-label="Avisos de calidad del dato" style="padding:14px; border-radius:10px; border:1px solid ${calidadDatos.isValid ? '#f59e0b' : '#ef4444'}; background:${calidadDatos.isValid ? 'rgba(245,158,11,.08)' : 'rgba(239,68,68,.08)'}; margin-bottom:18px;"><strong>${calidadDatos.isValid ? 'Avisos de calidad' : 'Datos que requieren revisión'}</strong><ul style="list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px;">${calidadDatos.issues.map((issue, i) => `<li class="${i >= 5 ? 'calidad-oculta' : ''}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--text-secondary);"><span>${escapeHtml(issue.text)}</span><button class="btn btn-sm btn-secondary btn-ignorar-calidad" data-key="${issue.key}" title="Ignorar esta incidencia; no volverá a contar en la calidad del dato">${icono('ignorar')} Ignorar</button></li>`).join('')}</ul>${calidadDatos.issues.length > 5 ? `<button class="btn btn-sm btn-secondary calidad-mas" id="btn-calidad-mas">Ver ${calidadDatos.issues.length - 5} más</button>` : ''}</div>` : ''}
                     <div data-pdf-sec="jugadores">
                     <h2 class="report-section-title">Estadísticas de Jugadores</h2>
                     <div style="overflow-x: auto; margin-bottom: 24px;">
@@ -423,22 +424,22 @@ export function registerInformePista() {
                 </div>
 
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="rotaciones">
-                    <h2 class="report-section-title">🎯 Rendimiento por Rotación</h2>
+                    <h2 class="report-section-title">${icono('objetivo', 18)} Rendimiento por Rotación</h2>
                     ${renderRendimientoRotaciones(rallies)}
                 </div>
 
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="zonas" data-pdf-label="Mapas de direcciones y calor por zonas (DataVolley)">
-                    <h2 class="report-section-title">🗺️ Análisis por Zonas y Mapas DataVolley</h2>
+                    <h2 class="report-section-title">${icono('mapa', 18)} Análisis por Zonas y Mapas DataVolley</h2>
                     <div id="panel-mapas-zonas-informe"></div>
                 </div>
 
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="colocaciones" data-pdf-label="Mapa de trayectorias de colocación y velocidad">
-                    <h2 class="report-section-title">🎈 Mapa de Trayectorias de Colocación</h2>
+                    <h2 class="report-section-title">${icono('trayectorias', 18)} Mapa de Trayectorias de Colocación</h2>
                     <div id="panel-trayectorias-colocacion-informe"></div>
                 </div>
 
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="marcador">
-                    <h2 class="report-section-title">📋 Marcador Punto a Punto</h2>
+                    <h2 class="report-section-title">${icono('lista', 18)} Marcador Punto a Punto</h2>
                     ${renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival)}
                 </div>
             </div>

@@ -1,6 +1,6 @@
 import { router } from '../../router.js';
 import { showToast, formatTimestamp, getYoutubeId, escapeHtml } from '../../utils/helpers.js';
-import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA, RESULTADOS_PISTA, RESULTADOS_POR_ACCION } from '../../utils/constants-pista.js';
+import { TIPOS_ACCION_PISTA, SUBTIPOS_PISTA, RESULTADOS_PISTA, RESULTADOS_POR_ACCION, subtipoVisible } from '../../utils/constants-pista.js';
 import { actionForKey, keyFor, subtypeForKey } from '../../utils/keybindings.js';
 import { calcularStatsPista } from '../../utils/stats-calculator-pista.js';
 import { getPrefs, savePrefs } from '../../utils/theme.js';
@@ -23,6 +23,7 @@ import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from 
 import { crearControladorIA } from '../../utils/ia-pista-ui.js';
 import { normalizarIaConfig, ladoEquipoEnAccion } from '../../utils/ia-pista-geometria.js';
 import { aplicarDesfasesAlGuardar } from '../../utils/ajustes-tiempo-pista.js';
+import { icono } from '../../utils/iconos.js';
 
 let scoutingState = null;
 let iaController = null;
@@ -469,7 +470,7 @@ function renderScoutingUI(container) {
                         <div class="match-info-label">Rotación</div>
                         <div class="match-info-value" style="display: flex; gap: 8px; align-items: center; cursor: pointer;" id="box-rotacion" title="Haz clic para cambiar rotación inicial o actual">
                             <span id="label-rotacion" style="color: var(--accent-primary); font-weight: bold; font-size: 16px;">R${getRotacionEfectiva()}</span>
-                            <button class="btn btn-sm btn-secondary" id="btn-rotar" title="Avanzar Rotación (+1)">↻</button>
+                            <button class="btn btn-sm btn-secondary" id="btn-rotar" title="Avanzar Rotación (+1)">${icono('girar')}</button>
                         </div>
                     </div>
                 </div>
@@ -477,27 +478,27 @@ function renderScoutingUI(container) {
                     <div id="marcador-casa" class="marcador-casa"><div id="marcador-bloque" class="marcador-bloque">
                     <div class="scoreboard-controls">
                         <div class="scoreboard">
-                            <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">🏐</div>
+                            <div class="server-indicator local ${scoutingState.equipoAlSaque === 'local' ? 'active' : ''}" id="server-local">${icono('balon')}</div>
                             <span class="set-label" id="set-label">SET ${scoutingState.setActual}</span>
                             <span class="score" id="score-local" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorLocal}</span>
                             <span class="score-separator">-</span>
                             <span class="score" id="score-rival" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorRival}</span>
                             <span id="sets-score" title="Sets ganados (local - rival)" style="font-weight:700; font-size:18px; color:var(--text-secondary); margin-left:6px;">(${getMarcadorSets().local}-${getMarcadorSets().rival})</span>
-                            <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">🏐</div>
+                            <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">${icono('balon')}</div>
                         </div>
                     </div>
                     </div></div>
-                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar set actual y pasar al siguiente">🏁 Set</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver informe estadístico DataVolley">📊 Informe</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido" title="Ver/Editar notas del partido">📝 Notas</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido" title="Ajustes del partido">⚙️ Ajustes</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">🎬 Vídeo</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">💾 Guardar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">📤 Exportar</button>
-                    ${esModoAvanzado() ? '<button class="btn btn-sm btn-secondary" id="btn-ia-ataques" title="Detección IA de direcciones de ataque y ajuste de tiempos">🤖 IA</button>' : ''}
-                    <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">🧩 Módulos</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">⛶ Toma</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-volver">← Volver</button>
+                    <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar set actual y pasar al siguiente">${icono('bandera')} Set</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver informe estadístico DataVolley">${icono('grafico')} Informe</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido" title="Ver/Editar notas del partido">${icono('notas')} Notas</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido" title="Ajustes del partido">${icono('ajustes')} Ajustes</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">${icono('video')} Vídeo</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">${icono('guardar')} Guardar</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">${icono('exportar')} Exportar</button>
+                    ${esModoAvanzado() ? `<button class="btn btn-sm btn-secondary" id="btn-ia-ataques" title="Detección IA de direcciones de ataque y ajuste de tiempos">${icono('ia')} IA</button>` : ''}
+                    <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">${icono('modulos')} Módulos</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">${icono('ampliar')} Toma</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-volver">${icono('volver')} Volver</button>
                 </div>
             </div>
 
@@ -528,13 +529,13 @@ function renderRegistro() {
     return `
         <div class="action-panel registro-panel">
             <div id="rotation-pending-banner" style="display: none; background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%); border: 2px dashed #facc15; border-radius: 12px; padding: 20px 16px; text-align: center; box-shadow: 0 10px 25px -5px rgba(234, 179, 8, 0.15);">
-                <div style="font-size: 36px; margin-bottom: 10px;">⏳</div>
+                <div style="font-size: 36px; margin-bottom: 10px;">${icono('espera', 36)}</div>
                 <h3 style="color: #ffffff; font-size: 17px; font-weight: 800; margin-bottom: 8px;">Set <span id="pending-set-num">${scoutingState.setActual}</span> No Iniciado</h3>
-                <p style="color: #cbd5e1; font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
+                <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
                     Reproduce el vídeo para ver la disposición inicial en pista. Cuando identifiques a los titulares y su posición, configura la rotación para iniciar el scouting.
                 </p>
                 <button class="btn btn-primary" id="btn-iniciar-rotacion-banner" style="padding: 12px 24px; font-size: 14px; font-weight: bold; background: linear-gradient(135deg, #facc15 0%, #eab308 100%); color: #000000; border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4); cursor: pointer; width: 100%;">
-                    ⚙️ Configurar Rotación Set <span id="pending-btn-set-num">${scoutingState.setActual}</span>
+                    ${icono('ajustes')} Configurar Rotación Set <span id="pending-btn-set-num">${scoutingState.setActual}</span>
                 </button>
             </div>
 
@@ -543,7 +544,7 @@ function renderRegistro() {
             </div>
 
             <button class="btn btn-sm btn-secondary" id="btn-undo" style="width: 100%;" title="Deshacer (Ctrl+Z)">
-                ${esModoComplejo() ? '↩️ Deshacer último punto (Ctrl+Z)' : '↩️ Deshacer Última (Ctrl+Z)'}
+                ${esModoComplejo() ? `${icono('deshacer')} Deshacer último punto (Ctrl+Z)` : `${icono('deshacer')} Deshacer Última (Ctrl+Z)`}
             </button>
         </div>`;
 }
@@ -561,7 +562,7 @@ function renderBotonesRegistro() {
             <div class="action-buttons" id="action-buttons">
                 ${Object.entries(TIPOS_ACCION_PISTA).filter(([key]) => !['cambio', 'tiempo_muerto'].includes(key)).map(([key, config]) => `
                     <button class="action-btn ${scoutingState.tipoAccion === key ? 'selected' : ''}" data-action="${key}">
-                        ${config.icon} ${config.label}
+                        ${icono(config.icon)} ${config.label}
                         ${config.key ? `<span class="shortcut-hint">${config.key.toUpperCase()}</span>` : ''}
                     </button>
                 `).join('')}
@@ -572,7 +573,7 @@ function renderBotonesRegistro() {
             <div class="subtype-buttons" id="subtype-buttons">${renderSubtipos()}</div>
         </div>
         <div id="zonas-simple-container" style="margin-top: 12px; display: none;">
-            <div class="form-label">🗺️ Zona en pista (opcional)</div>
+            <div class="form-label">${icono('mapa')} Zona en pista (opcional)</div>
             <div id="zonas-simple-selector"></div>
         </div>
         <div id="resultados-container" style="margin-top: 12px; display: ${scoutingState.tipoAccion ? 'block' : 'none'}">
@@ -600,7 +601,7 @@ function guardarDiseno(diseno) {
 }
 
 function tituloModulo(id) {
-    if (id === 'registro' && esModoComplejo()) return { icono: '⌨️', titulo: 'Códigos del punto' };
+    if (id === 'registro' && esModoComplejo()) return { icono: 'teclado', titulo: 'Códigos del punto' };
     return MODULOS_PISTA[id];
 }
 
@@ -612,7 +613,7 @@ function contenidoModulo(id) {
         case 'estadisticas': return `<div class="live-stats" id="live-stats">${tablaStatsVivo('live-stats-tbody')}</div>`;
         case 'campo': return scoutingState.partido.llevar_rotaciones
             ? renderVisualCourtWidget()
-            : '<p class="modulo-vacio">Activa «Llevar control de rotaciones» en ⚙️ Ajustes del partido para ver el campo.</p>';
+            : '<p class="modulo-vacio">Activa «Llevar control de rotaciones» en Ajustes del partido para ver el campo.</p>';
         case 'registro': return renderRegistro();
         case 'ayuda': return renderAyudaCodigos();
         case 'notas': return `<textarea id="mod-notas" class="form-input mod-notas" placeholder="Observaciones del partido… (se guardan solas)">${escapeHtml(scoutingState.partido.notas || '')}</textarea>`;
@@ -621,15 +622,15 @@ function contenidoModulo(id) {
 }
 
 function renderModulo(id) {
-    const { icono, titulo } = tituloModulo(id);
+    const { icono: dibujo, titulo } = tituloModulo(id);
     const fijo = esObligatorio(id, modoDiseno());
     return `
         <section class="modulo" data-modulo="${id}">
             <header class="modulo-cabecera" draggable="true" title="Arrastra para mover la ventana">
-                <span class="modulo-titulo ${id === 'historial' ? 'timeline-title' : ''}">${icono} ${escapeHtml(titulo)}</span>
+                <span class="modulo-titulo ${id === 'historial' ? 'timeline-title' : ''}">${icono(dibujo)} ${escapeHtml(titulo)}</span>
                 <span class="modulo-botones">
                     <button class="modulo-btn" data-accion-modulo="minimizar" title="Minimizar / desplegar">▁</button>
-                    ${fijo ? '' : '<button class="modulo-btn" data-accion-modulo="cerrar" title="Quitar este módulo">✕</button>'}
+                    ${fijo ? '' : `<button class="modulo-btn" data-accion-modulo="cerrar" title="Quitar este módulo">${icono('cerrar')}</button>`}
                 </span>
             </header>
             <div class="modulo-cuerpo">${contenidoModulo(id)}</div>
@@ -906,14 +907,14 @@ function abrirMenuModulos(boton) {
         menu.innerHTML = `
             <div class="menu-modulos-titulo">Módulos visibles</div>
             ${modulosDisponibles(modo).map(id => {
-                const { icono, titulo } = tituloModulo(id);
+                const { icono: dibujo, titulo } = tituloModulo(id);
                 const fijo = esObligatorio(id, modo);
                 return `<label class="menu-modulos-item ${fijo ? 'fijo' : ''}" title="${fijo ? 'Obligatorio en este modo' : ''}">
                     <input type="checkbox" data-modulo-menu="${id}" ${estaVisible(scoutingState.diseno, id) ? 'checked' : ''} ${fijo ? 'disabled' : ''}>
-                    <span>${icono} ${escapeHtml(titulo)}</span></label>`;
+                    <span>${icono(dibujo)} ${escapeHtml(titulo)}</span></label>`;
             }).join('')}
             <p class="menu-modulos-nota">Arrastra la cabecera de una ventana para moverla, su borde inferior para cambiar la altura y la barra entre columnas para el ancho. Se guarda solo.</p>
-            <button class="btn btn-sm btn-secondary" data-restablecer style="width:100%;">↺ Diseño por defecto</button>`;
+            <button class="btn btn-sm btn-secondary" data-restablecer style="width:100%;">${icono('restablecer')} Diseño por defecto</button>`;
     };
     pintar();
     menu.addEventListener('change', (e) => {
@@ -1035,7 +1036,7 @@ function refrescarModulos() {
             return `<div class="mod-subtitulo">${titulo} · ${ataques.length} ataques</div>${Object.entries(por).sort((x, y) => y[1].total - x[1].total).map(([d, p]) => `
                 <div class="mod-barra-fila"><span>${equipo === 'rival' ? '*' : '#'}${d}</span>
                     <div class="mod-barra"><div style="width:${Math.round((p.total / ataques.length) * 100)}%" class="${equipo}"></div></div>
-                    <span>${pctTexto(p.total, ataques.length)} · ${p.puntos}✓ ${p.fallos}✕</span></div>`).join('')}`;
+                    <span>${pctTexto(p.total, ataques.length)} · ${p.puntos}${icono('ok')} ${p.fallos}${icono('cerrar')}</span></div>`).join('')}`;
         };
         pintarModulo('reparto', reparto('local', nombreLocal) + (esDosEquipos() ? reparto('rival', nombreRival) : ''));
     }
@@ -1072,7 +1073,7 @@ function refrescarModulos() {
             <div class="mod-ultima ${a.equipo === 'rival' ? 'rival' : ''}">
                 <span class="mod-ultima-t">${formatTimestamp(a.video_timestamp)}</span>
                 <strong>${a.dorsal ? `${a.equipo === 'rival' ? '*' : '#'}${a.dorsal}` : ''}</strong>
-                <span>${TIPOS_ACCION_PISTA[a.tipo_accion]?.label || a.tipo_accion}${a.subtipo ? ` · ${escapeHtml(a.subtipo)}` : ''}</span>
+                <span>${TIPOS_ACCION_PISTA[a.tipo_accion]?.label || a.tipo_accion}${a.subtipo ? ` · ${escapeHtml(subtipoVisible(a.subtipo))}` : ''}</span>
                 <span class="mod-ultima-res">${a.resultado || ''}</span>
             </div>`).join('') : '<p class="modulo-vacio">Sin acciones todavía.</p>');
     }
@@ -1080,7 +1081,7 @@ function refrescarModulos() {
     if (moduloVisible('atajos')) {
         const k = (id) => escapeHtml(({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓', MouseBack: 'Ratón atrás', MouseForward: 'Ratón adelante' }[keyFor('pista', id)] || keyFor('pista', id) || '—'));
         const filas = [
-            ['Vídeo ▶/⏸', esModoComplejo() ? k('complex-video-play') : k('video-play')], ['Vídeo a 3×', k('video-speed-3x')],
+            [`Vídeo ${icono('reproducir')}/${icono('pausa')}`, esModoComplejo() ? k('complex-video-play') : k('video-play')], ['Vídeo a 3×', k('video-speed-3x')],
             ['Avanzar / retroceder', esModoComplejo() ? `${k('complex-video-forward')} / ${k('complex-video-backward')}` : `${k('video-forward')} / ${k('video-backward')}`], ['Silbato anterior / siguiente', `${k('whistle-previous')} / ${k('whistle-next')}`],
             ['Tiempo muerto', k('timeout')], ['Ajustes', k('open-settings')],
             ['Líberos (cuál juega / rece-defensa)', 'Ctrl+L'], ['Modo toma (pantalla completa)', 'Alt+Intro'], ['Barras de las ventanas (en modo toma)', 'Alt']
@@ -1202,9 +1203,9 @@ function abrirSelectorLiberos() {
     const pintar = () => {
         opciones = [];
         overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta selector-liberos">
-            <h3>🟡 Líberos</h3>
+            <h3>${icono('jugador', 18)} Líberos</h3>
             ${seccion('local', getLiberosRoster().map(j => Number(j.dorsal)), 'No hay líberos en la plantilla.')}
-            ${esDosEquipos() ? seccion('rival', liberosRivalSet(), 'Sin líberos: añádelos en «🆚 Rival».') : ''}
+            ${esDosEquipos() ? seccion('rival', liberosRivalSet(), `Sin líberos: añádelos en «Rival».`) : ''}
             <p class="modulo-nota">Número = elegir · Intro o Esc = cerrar. «Recepción» juega cuando saca el otro equipo y «defensa» cuando sacan ellos.</p>
         </div>`;
     };
@@ -1243,18 +1244,18 @@ function textoRotacionRival() {
     const libero = liberoRivalEnJuego();
     const cfg = getCfgLiberosRival();
     const reparto = cfg.recepcion != null && cfg.defensa != null;
-    return `🆚 R${rotacionRivalActual() ?? '?'}${libero != null ? ` · L *${libero}${reparto ? (scoutingState.equipoAlSaque === 'rival' ? ' (def.)' : ' (rec.)') : ''}` : ''}`;
+    return `Rival R${rotacionRivalActual() ?? '?'}${libero != null ? ` · L *${libero}${reparto ? (scoutingState.equipoAlSaque === 'rival' ? ' (def.)' : ' (rec.)') : ''}` : ''}`;
 }
 
 function renderRivalCourtContenido() {
     const datos = datosRivalSet();
-    if (!datos) return '<p class="campo-sin-rival">Rotación del rival sin fijar · pulsa «🆚 Rival»</p>';
+    if (!datos) return `<p class="campo-sin-rival">Rotación del rival sin fijar · pulsa «Rival»</p>`;
     const lineup = lineupRivalActual();
     const roles = rolesEnPista(lineup, datos.colocador);
     const saca = scoutingState.equipoAlSaque === 'rival';
     const circulo = (p) => `
         <div class="campo-jugador rival ${p === 1 && saca ? 'sacando' : ''}" title="P${p}${roles[p] ? ' · ' + roles[p] : ''}">
-            <span class="campo-pos">P${p}${p === 1 && saca ? ' 🏐' : ''}</span>
+            <span class="campo-pos">P${p}${p === 1 && saca ? ` ${icono('balon')}` : ''}</span>
             <strong>${lineup[p] !== undefined ? '*' + lineup[p] : '—'}</strong>
             <span class="campo-rol">${ABREV_ROL[roles[p]] || ''}</span>
         </div>`;
@@ -1353,13 +1354,13 @@ function renderPanelComplejo() {
 function renderAyudaCodigos() {
     const tecla = (id) => ({ ' ': 'Espacio', Shift: 'Shift', Tab: 'Tab' }[keyFor('pista', id)] || keyFor('pista', id) || '—');
     const { sistema, modo } = opcionesCodigosActuales();
-    const botonGuia = '<button type="button" class="btn btn-sm btn-secondary" data-abrir-guia-codigos style="padding:1px 8px;font-size:11px">📖 Guía completa</button>';
+    const botonGuia = `<button type="button" class="btn btn-sm btn-secondary" data-abrir-guia-codigos style="padding:1px 8px;font-size:11px">${icono('libro')} Guía completa</button>`;
     if (sistema === 'datavolley') {
         return `
             <div class="codigos-ayuda">
                 ${modo === 'complejo' ? `<span><b>.</b> compound al otro equipo (<code>S.</code>→R, <code>A.</code>→D)</span><span><b>a</b> equipo rival · <b>*</b> local</span><span><b>${escapeHtml(tecla('complex-rival'))}</b> alterna equipo</span>` : '<span><b>Espacio</b> separa acciones</span><span><b>*p</b> / <b>p</b> punto nuestro · <b>ap</b> punto rival</span>'}
                 <span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
-                <span><b>S</b> saque P1 · <b>Intro</b> envía</span><span><b>${escapeHtml(tecla('complex-video-play'))}</b> ▶/⏸ · <b>${escapeHtml(tecla('video-speed-3x'))}</b> 3×</span>
+                <span><b>S</b> saque P1 · <b>Intro</b> envía</span><span><b>${escapeHtml(tecla('complex-video-play'))}</b> ${icono('reproducir')}/${icono('pausa')} · <b>${escapeHtml(tecla('video-speed-3x'))}</b> 3×</span>
                 <span>Skills: <b>S</b> <b>R</b> <b>E</b> <b>A</b> <b>B</b> <b>D</b> <b>F</b> · Comb: <b>V5</b> <b>V6</b> <b>VP</b> <b>X5</b> <b>X1</b> <b>X2</b> <b>X7</b> <b>CF</b> <b>PP</b> · Zonas: <b>1-9</b> + <b>A-D</b></span>
                 ${botonGuia}
             </div>`;
@@ -1369,7 +1370,7 @@ function renderAyudaCodigos() {
             ${modo === 'complejo' ? `<span><b>.</b> siguiente del otro equipo</span><span><b>${escapeHtml(tecla('complex-rival'))}</b> cambia de equipo (*)</span>` : '<span><b>p</b> punto nuestro · <b>*p</b> punto rival</span>'}
             <span><b>Espacio</b> mismo equipo</span><span><b>${escapeHtml(tecla('complex-perfect'))}</b> resultado #</span><span><b>${escapeHtml(tecla('complex-error'))}</b> error (=)</span>
             <span><b>S</b> al empezar: saque P1</span><span><b>Intro</b> envía el punto</span>
-            <span><b>${escapeHtml(tecla('complex-video-play'))}</b> vídeo ▶/⏸</span><span><b>${escapeHtml(tecla('video-speed-3x'))}</b> vídeo a 3×</span><span><b>${escapeHtml(keyFor('pista', 'timeout') || 't')}</b> tiempo muerto</span>
+            <span><b>${escapeHtml(tecla('complex-video-play'))}</b> vídeo ${icono('reproducir')}/${icono('pausa')}</span><span><b>${escapeHtml(tecla('video-speed-3x'))}</b> vídeo a 3×</span><span><b>${escapeHtml(keyFor('pista', 'timeout') || 't')}</b> tiempo muerto</span>
             <span>Acciones: <b>S</b> · <b>R</b> · <b>C</b> · <b>A</b> · <b>B</b> · <b>D</b> · <b>F</b> · Zonas: <b>1-9</b> + <b>A-D</b></span>
             ${botonGuia}
         </div>`;
@@ -1405,7 +1406,7 @@ function renderChipCodigo(c, enCurso, cierra) {
     if (!c.valido) {
         return enCurso
             ? `<span class="codigo-chip en-curso">${escapeHtml(c.texto)}…</span>`
-            : `<span class="codigo-chip invalido" title="${escapeHtml(c.error)}">${escapeHtml(c.texto)} ⚠ ${escapeHtml(c.error)}</span>`;
+            : `<span class="codigo-chip invalido" title="${escapeHtml(c.error)}">${escapeHtml(c.texto)} ${icono('aviso')} ${escapeHtml(c.error)}</span>`;
     }
     if (c.punto) return `<span class="codigo-chip ${c.punto} cierra">Punto ${escapeHtml(nombreEquipo(c.punto))}</span>`;
     const clase = RESULTADOS_PISTA[c.resultado]?.class || '';
@@ -1564,7 +1565,7 @@ function manejarTeclaCodigo(e, desdeFuera) {
         scoutingState.equipoForzado = null;
         const dorsal = dorsalSacador(saca);
         if (dorsal === null) {
-            showToast(`⚠️ No se sabe quién está en P1 de ${nombreEquipo(saca)}. Revisa su rotación o escribe el dorsal.`, 'warning');
+            showToast(`No se sabe quién está en P1 de ${nombreEquipo(saca)}. Revisa su rotación o escribe el dorsal.`, 'warning');
             return;
         }
         insertarEnCodigo(`${saca === 'rival' ? prefRival : ''}${dorsal}S`);
@@ -1588,7 +1589,7 @@ function manejarTeclaCodigo(e, desdeFuera) {
         if (modoPosiciones && n >= 1 && n <= 7) {
             const dorsal = dorsalParaTecla(n, eqEfectivo);
             if (dorsal === null || dorsal === undefined) {
-                showToast(`⚠️ No se encuentra al jugador de la tecla ${n} (${nombreEquipo(eqEfectivo)}). Revisa la rotación y el colocador.`, 'warning');
+                showToast(`No se encuentra al jugador de la tecla ${n} (${nombreEquipo(eqEfectivo)}). Revisa la rotación y el colocador.`, 'warning');
                 return;
             }
             insertarEnCodigo(pre + dorsal);
@@ -1642,8 +1643,8 @@ async function enviarPuntoComplejo() {
     if (!input || !input.value.trim()) return;
     if (isRotationPending()) {
         showToast(esDosEquipos()
-            ? `⚠️ Configura las rotaciones del Set ${scoutingState.setActual} de los dos equipos antes de anotar`
-            : `⚠️ Configura la rotación del Set ${scoutingState.setActual} antes de anotar`, 'warning');
+            ? `Configura las rotaciones del Set ${scoutingState.setActual} de los dos equipos antes de anotar`
+            : `Configura la rotación del Set ${scoutingState.setActual} antes de anotar`, 'warning');
         return;
     }
     const cfg = opcionesCodigosActuales();
@@ -1955,7 +1956,7 @@ async function deshacerUltimaJugada() {
 function openLineupRivalModal() {
     const modal = document.getElementById('modal-lineup-rival');
     if (!modal) return;
-    document.getElementById('lineup-rival-titulo').textContent = `🆚 Rotación de ${nombreEquipo('rival')} - Set ${scoutingState.setActual}`;
+    document.getElementById('lineup-rival-titulo').innerHTML = `${icono('versus')} Rotación de ${escapeHtml(nombreEquipo('rival'))} - Set ${scoutingState.setActual}`;
     const datalist = document.getElementById('rival-dorsals-list');
     if (datalist) {
         datalist.innerHTML = scoutingState.rosterRival.map(j => `<option value="${j.dorsal}">${escapeHtml(nombreJugador(j) || j.posicion || '')}</option>`).join('');
@@ -2039,11 +2040,11 @@ function renderVisualCourtWidget() {
                     ${complejo ? `· <span class="campo-rot rival" id="court-rot-rival" title="Rotación del rival">${textoRotacionRival()}</span>` : ''}
                 </span>
                 <div class="campo-botones">
-                    <button class="btn btn-sm btn-secondary" id="btn-cambio-jugador" title="Registrar un cambio / sustitución">🔄 Cambio</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-edit-lineup-set" title="Configurar titulares de este set">⚙️ Titulares</button>
-                    ${complejo ? '<button class="btn btn-sm btn-secondary" id="btn-lineup-rival" title="Dorsales y colocador del rival en este set">🆚 Rival</button>' : ''}
-                    <button class="btn btn-sm btn-secondary" id="btn-rotar-prev" title="Rotar atrás (-1)">↺</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-rotar-next" title="Rotar adelante (+1)">↻</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-cambio-jugador" title="Registrar un cambio / sustitución">${icono('cambio')} Cambio</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-edit-lineup-set" title="Configurar titulares de este set">${icono('ajustes')} Titulares</button>
+                    ${complejo ? `<button class="btn btn-sm btn-secondary" id="btn-lineup-rival" title="Dorsales y colocador del rival en este set">${icono('versus')} Rival</button>` : ''}
+                    <button class="btn btn-sm btn-secondary" id="btn-rotar-prev" title="Rotar atrás (-1)">${icono('restablecer')}</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-rotar-next" title="Rotar adelante (+1)">${icono('girar')}</button>
                 </div>
             </div>
             <div class="campo-pista ${complejo ? 'completo' : ''}">
@@ -2055,7 +2056,7 @@ function renderVisualCourtWidget() {
                     <div class="campo-fila" id="court-row-back">${renderCourtPlayerCircle(5)}${renderCourtPlayerCircle(6)}${renderCourtPlayerCircle(1)}</div>
                 </div>
             </div>
-            <div class="campo-ayuda">💡 Clic en un jugador para seleccionarlo. La rotación avanza sola al ganar el punto con saque contrario.</div>
+            <div class="campo-ayuda">${icono('idea')} Clic en un jugador para seleccionarlo. La rotación avanza sola al ganar el punto con saque contrario.</div>
         </div>
     `;
 }
@@ -2070,7 +2071,7 @@ function renderCourtPlayerCircle(posNum) {
     return `
         <div class="court-player-circle ${isSelected ? 'selected' : ''}" data-dorsal="${dorsal !== undefined ? dorsal : ''}" title="${jugador ? `#${dorsal} - ${jugador.nombre || ''} ${jugador.apellidos || ''} (${jugador.posicion || ''})` : 'Titular sin fijar'}" style="width: 52px; height: 52px; border-radius: 50%; background: ${isSelected ? 'var(--accent-primary)' : 'rgba(15, 23, 42, 0.95)'}; border: 2px solid ${isSelected ? '#ffffff' : (posNum === 1 ? '#60a5fa' : '#475569')}; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; position: relative; box-shadow: 0 3px 8px rgba(0,0,0,0.5); transform: ${isSelected ? 'scale(1.08)' : 'scale(1)'};">
             <span style="position: absolute; top: -7px; left: 50%; transform: translateX(-50%); background: #0f172a; border: 1px solid ${posNum === 1 ? '#3b82f6' : '#334155'}; font-size: 9px; padding: 0px 5px; border-radius: 8px; font-weight: bold; color: ${posNum === 1 ? '#60a5fa' : '#cbd5e1'}; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">
-                P${posNum}${posNum === 1 && scoutingState.equipoAlSaque === 'local' ? ' 🏐' : ''}
+                P${posNum}${posNum === 1 && scoutingState.equipoAlSaque === 'local' ? ` ${icono('balon')}` : ''}
             </span>
             <span style="font-size: 15px; font-weight: 900; color: #ffffff; line-height: 1; margin-top: 4px;">
                 ${dorsal !== undefined ? `#${dorsal}` : '—'}
@@ -2154,7 +2155,7 @@ async function createOrGetPlayerByDorsal(dorsal) {
 function openLineupSetModal() {
     const modal = document.getElementById('modal-lineup-set');
     if (!modal) return;
-    document.getElementById('lineup-modal-title').textContent = `🏐 Titulares y Rotación - Set ${scoutingState.setActual}`;
+    document.getElementById('lineup-modal-title').innerHTML = `${icono('balon')} Titulares y Rotación - Set ${scoutingState.setActual}`;
     
     // El valor lleva el nombre para que el desplegable filtre también al escribirlo.
     const optionsHtml = scoutingState.roster.map(j => `<option value="#${j.dorsal} - ${nombreJugador(j)} (${j.posicion || 'Jug.'})"></option>`).join('');
@@ -2260,13 +2261,13 @@ function openCambioModal() {
 
 // Plantillas del generador de vídeos: cada una fija el modo, la acción y qué filtros se muestran.
 const PLANTILLAS_VIDEO = {
-    puntos_jugador: { icono: '🏐', titulo: 'Puntos de un jugador', desc: 'El punto completo cada vez que ataca', modo: 'puntos_ataques', tipo: 'ataque', jugador: true },
-    aciertos: { icono: '🔥', titulo: 'Aciertos de un jugador', desc: 'Aces, ataques ganadores y bloqueos punto', modo: 'filtrar', aciertos: true, jugador: true },
-    saques: { icono: '🎯', titulo: 'Saques', desc: 'Todos los saques de un jugador', modo: 'filtrar', tipo: 'saque', jugador: true },
-    recepciones: { icono: '🛡️', titulo: 'Recepciones', desc: 'Todas las recepciones de un jugador', modo: 'filtrar', tipo: 'recepcion', jugador: true },
-    todos_puntos: { icono: '📼', titulo: 'Todos los puntos', desc: 'Todos los rallies, del partido o de un set', modo: 'puntos' },
-    favoritos: { icono: '⭐', titulo: 'Favoritos', desc: 'Sólo los puntos marcados como favoritos', modo: 'favoritos' },
-    personalizado: { icono: '⚙️', titulo: 'Personalizado', desc: 'Elige jugador, acción y set', modo: 'filtrar', jugador: true, accion: true, puntoEntero: true }
+    puntos_jugador: { icono: 'balon', titulo: 'Puntos de un jugador', desc: 'El punto completo cada vez que ataca', modo: 'puntos_ataques', tipo: 'ataque', jugador: true },
+    aciertos: { icono: 'racha', titulo: 'Aciertos de un jugador', desc: 'Aces, ataques ganadores y bloqueos punto', modo: 'filtrar', aciertos: true, jugador: true },
+    saques: { icono: 'saque', titulo: 'Saques', desc: 'Todos los saques de un jugador', modo: 'filtrar', tipo: 'saque', jugador: true },
+    recepciones: { icono: 'recepcion', titulo: 'Recepciones', desc: 'Todas las recepciones de un jugador', modo: 'filtrar', tipo: 'recepcion', jugador: true },
+    todos_puntos: { icono: 'cinta', titulo: 'Todos los puntos', desc: 'Todos los rallies, del partido o de un set', modo: 'puntos' },
+    favoritos: { icono: 'estrellaLlena', titulo: 'Favoritos', desc: 'Sólo los puntos marcados como favoritos', modo: 'favoritos' },
+    personalizado: { icono: 'ajustes', titulo: 'Personalizado', desc: 'Elige jugador, acción y set', modo: 'filtrar', jugador: true, accion: true, puntoEntero: true }
 };
 
 function isPlayerLibero(j) {
@@ -2393,13 +2394,13 @@ function menuLibero(x, y, dorsal) {
     document.getElementById('libero-menu')?.remove();
     const menu = document.createElement('div');
     menu.id = 'libero-menu';
-    menu.style.cssText = `position:fixed; left:${x}px; top:${y}px; z-index:10000; background:#0f172a; border:1px solid #334155; border-radius:8px; padding:4px; display:flex; flex-direction:column; min-width:230px; box-shadow:0 8px 24px rgba(0,0,0,.5);`;
+    menu.style.cssText = `position:fixed; left:${x}px; top:${y}px; z-index:10000; background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:4px; display:flex; flex-direction:column; min-width:230px; box-shadow:0 8px 24px rgba(0,0,0,.5);`;
     const opciones = [
         { id: 'activo', txt: `Usar ahora (#${dorsal})` },
         { id: 'defensa', txt: 'Líbero de defensa (saque nuestro)', on: Number(scoutingState.liberoDefensa) === Number(dorsal) },
         { id: 'recepcion', txt: 'Líbero de recepción (saque rival)', on: Number(scoutingState.liberoRecepcion) === Number(dorsal) }
     ];
-    menu.innerHTML = opciones.map(o => `<button class="btn btn-secondary" data-op="${o.id}" style="text-align:left; border:none; padding:8px 10px;">${o.on ? '✓ ' : ''}${o.txt}</button>`).join('');
+    menu.innerHTML = opciones.map(o => `<button class="btn btn-secondary" data-op="${o.id}" style="text-align:left; justify-content:flex-start; border:none; padding:8px 10px;">${o.on ? `${icono('ok')} ` : ''}${o.txt}</button>`).join('');
     const cerrar = (e) => {
         if (menu.contains(e.target)) return;
         menu.remove();
@@ -2438,9 +2439,9 @@ function renderDorsalesGrid() {
 
     if (jugadoresCampo.length > 0) {
         html += jugadoresCampo.map(j => `
-            <button class="dorsal-btn ${scoutingState.dorsalSeleccionado === j.dorsal ? 'active' : ''}" data-dorsal="${j.dorsal}" style="padding:8px; border-radius:6px; background:#1e293b; border:1px solid #334155; color:white; cursor:pointer; display:flex; flex-direction:column; align-items:center; transition:0.2s;">
+            <button class="dorsal-btn ${scoutingState.dorsalSeleccionado === j.dorsal ? 'active' : ''}" data-dorsal="${j.dorsal}" style="padding:8px; border-radius:6px; background:var(--bg-hover); border:1px solid var(--border); color:var(--text-primary); cursor:pointer; display:flex; flex-direction:column; align-items:center; transition:0.2s;">
                 <span style="font-size:1.2rem; font-weight:bold; color:var(--accent);">${j.dorsal}</span>
-                <span style="font-size:0.7rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; text-align:center;">${j.apellidos || j.nombre}</span>
+                <span style="font-size:0.7rem; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; text-align:center;">${j.apellidos || j.nombre}</span>
             </button>
         `).join('');
     } else {
@@ -2459,7 +2460,7 @@ function renderDorsalesGrid() {
                 ? ['#065f46', '#34d399', '#d1fae5', '#a7f3d0']
                 : ['#78350f', '#f59e0b', '#fef08a', '#fde68a'];
             return `
-            <button class="dorsal-btn dorsal-libero ${esActivo ? 'libero-activo' : ''} ${scoutingState.dorsalSeleccionado === j.dorsal ? 'active' : ''}" data-dorsal="${j.dorsal}" data-libero="1" title="Clic derecho: líbero de defensa / recepción" style="padding:8px; border-radius:6px; background:${fondo}; border:2px solid ${borde}; color:white; cursor:pointer; display:flex; flex-direction:column; align-items:center; transition:0.2s;">
+            <button class="dorsal-btn dorsal-libero ${esActivo ? 'libero-activo' : ''} ${scoutingState.dorsalSeleccionado === j.dorsal ? 'active' : ''}" data-dorsal="${j.dorsal}" data-libero="1" title="Clic derecho: líbero de defensa / recepción" style="padding:8px; border-radius:6px; background:${fondo}; border:2px solid ${borde}; color:var(--text-primary); cursor:pointer; display:flex; flex-direction:column; align-items:center; transition:0.2s;">
                 <span style="font-size:1.2rem; font-weight:bold; color:${num};">${j.dorsal}</span>
                 <span style="font-size:0.7rem; color:${txt}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%; text-align:center;">${j.apellidos || j.nombre} (L${marcas ? ' · ' + marcas : ''})</span>
             </button>`;
@@ -2493,8 +2494,8 @@ function renderResultados() {
             label = 'Balón regalado';
         }
         return `
-        <button class="res-btn ${conf.class}" data-res="${res}" style="flex:1; padding:10px; font-weight:bold; border:1px solid #334155; border-radius:6px; background:#0f172a; color:white; cursor:pointer;">
-            ${conf.icon} ${label}
+        <button class="res-btn ${conf.class}" data-res="${res}" style="flex:1; padding:10px; font-weight:bold; border:1px solid var(--border); border-radius:6px; background:var(--bg-input); color:var(--text-primary); cursor:pointer;">
+            ${icono(conf.icon)} ${label}
             ${conf.shortcut ? `<span class="shortcut-hint" style="display:block; font-size:10px; font-weight:normal; margin-top:4px;">${conf.shortcut}</span>` : ''}
         </button>
         `;
@@ -2506,7 +2507,7 @@ function renderModals() {
         <!-- Modal Edición Acción -->
         <div class="attack-modal" id="edit-action-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 420px;">
-                <div class="notes-header"><h3 id="edit-titulo">✏️ Editar Acción</h3><button id="btn-close-edit" class="btn btn-sm btn-secondary">✖</button></div>
+                <div class="notes-header"><h3 id="edit-titulo">${icono('editar', 18)} Editar Acción</h3><button id="btn-close-edit" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button></div>
                 <div class="edit-accion-form">
                     <div id="edit-grupo-equipo">
                         <label class="form-label">Equipo</label>
@@ -2561,12 +2562,12 @@ function renderModals() {
                         <label class="form-label">Tiempo de vídeo (segundos)</label>
                         <div style="display:flex;gap:8px;align-items:center;">
                             <input type="number" id="edit-tiempo" class="form-input" min="0" step="0.01" placeholder="0.00" style="flex:1;">
-                            <button type="button" id="btn-edit-tiempo-actual" class="btn btn-sm btn-secondary" title="Usar el tiempo actual del vídeo">📍 Actual</button>
+                            <button type="button" id="btn-edit-tiempo-actual" class="btn btn-sm btn-secondary" title="Usar el tiempo actual del vídeo">${icono('ubicacion')} Actual</button>
                         </div>
                     </div>
                     <p id="edit-aviso" class="setting-hint" style="margin:0;"></p>
                 </div>
-                <div class="notes-footer"><button id="btn-save-edit" class="btn btn-primary">💾 Guardar</button></div>
+                <div class="notes-footer"><button id="btn-save-edit" class="btn btn-primary">${icono('guardar')} Guardar</button></div>
             </div>
         </div>
 
@@ -2574,8 +2575,8 @@ function renderModals() {
         <div class="attack-modal floating-modal" id="modal-lineup-rival" style="display: none;">
             <div class="notes-modal-content" style="max-width: 480px;">
                 <div class="notes-header">
-                    <h3 id="lineup-rival-titulo">🆚 Rotación del rival</h3>
-                    <button id="btn-close-lineup-rival" class="btn btn-sm btn-secondary">✖</button>
+                    <h3 id="lineup-rival-titulo">${icono('versus', 18)} Rotación del rival</h3>
+                    <button id="btn-close-lineup-rival" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px;">
                     <p style="font-size: 13px; color: var(--text-muted); margin: 0 0 12px;">
@@ -2599,7 +2600,7 @@ function renderModals() {
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-lineup-rival" class="btn btn-primary" style="width: 100%;">💾 Confirmar rotación del rival</button>
+                    <button id="btn-save-lineup-rival" class="btn btn-primary" style="width: 100%;">${icono('guardar')} Confirmar rotación del rival</button>
                 </div>
             </div>
         </div>
@@ -2608,13 +2609,13 @@ function renderModals() {
         <div class="attack-modal floating-modal" id="rotacion-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 380px; text-align: center;">
                 <div class="notes-header">
-                    <h3>🔄 Rotación del Equipo</h3>
-                    <button id="btn-close-rotacion" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('recargar', 18)} Rotación del Equipo</h3>
+                    <button id="btn-close-rotacion" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <p id="rotacion-modal-subtitle" style="font-size: 13px; color: var(--text-muted); margin: 12px 16px;">Selecciona en qué rotación (1 a 6) se encuentra tu equipo en la cancha:</p>
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px;">
                     ${[1,2,3,4,5,6].map(r => `
-                        <button class="btn btn-secondary btn-select-rotacion" data-rot="${r}" style="padding: 18px; font-size: 20px; font-weight: 800; background: #1e293b; border: 2px solid #334155; color: white; border-radius: 8px; cursor: pointer; transition: 0.2s;">
+                        <button class="btn btn-secondary btn-select-rotacion" data-rot="${r}" style="padding: 18px; font-size: 20px; font-weight: 800; background: var(--bg-hover); border: 2px solid var(--border); color: var(--text-primary); border-radius: 8px; cursor: pointer; transition: 0.2s;">
                             R${r}
                         </button>
                     `).join('')}
@@ -2626,14 +2627,14 @@ function renderModals() {
         <div class="attack-modal" id="notes-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 500px;">
                 <div class="notes-header">
-                    <h3>📝 Notas del Partido</h3>
-                    <button id="btn-close-notes" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('notas', 18)} Notas del Partido</h3>
+                    <button id="btn-close-notes" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px;">
-                    <textarea id="partido-notas-text" class="form-input" rows="6" placeholder="Escribe aquí observaciones estratégicas, incidencias del partido..." style="width: 100%; background: #0f172a; color: white; border: 1px solid #334155; padding: 12px; border-radius: 6px; font-family: sans-serif; font-size: 14px; resize: vertical;">${scoutingState.partido.notas || ''}</textarea>
+                    <textarea id="partido-notas-text" class="form-input" rows="6" placeholder="Escribe aquí observaciones estratégicas, incidencias del partido..." style="width: 100%; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); padding: 12px; border-radius: 6px; font-family: sans-serif; font-size: 14px; resize: vertical;">${scoutingState.partido.notas || ''}</textarea>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-notes" class="btn btn-primary" style="width: 100%;">💾 Guardar Notas</button>
+                    <button id="btn-save-notes" class="btn btn-primary" style="width: 100%;">${icono('guardar')} Guardar Notas</button>
                 </div>
             </div>
         </div>
@@ -2642,62 +2643,62 @@ function renderModals() {
         <div class="attack-modal floating-modal" id="modal-lineup-set" style="display: none;">
             <div class="notes-modal-content" style="max-width: 480px;">
                 <div class="notes-header">
-                    <h3 id="lineup-modal-title">🏐 Titulares y Rotación - Set 1</h3>
-                    <button id="btn-close-lineup" class="btn btn-sm btn-secondary">✖</button>
+                    <h3 id="lineup-modal-title">${icono('balon', 18)} Titulares y Rotación - Set 1</h3>
+                    <button id="btn-close-lineup" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px;">
                     <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
                         Escribe el dorsal o busca por nombre en cada una de las 6 posiciones para este set. Si escribes un dorsal nuevo, se creará automáticamente como jugador.
                     </p>
                     <datalist id="roster-dorsals-list"></datalist>
-                    <div style="background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 14px; position: relative;">
+                    <div style="background: var(--bg-input); border: 2px solid var(--border); border-radius: 10px; padding: 14px; position: relative;">
                         <!-- Red -->
                         <div style="text-align: center; background: #ef4444; color: white; font-weight: bold; font-size: 11px; padding: 2px; border-radius: 4px; margin-bottom: 12px;">RED</div>
                         
                         <!-- Delanteros (P4, P3, P2) -->
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
-                            <div style="background: #1e293b; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: bold;">P4 (Del. Izq)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="4" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="4" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                            <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; text-align: center;">
+                                <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: bold;">P4 (Del. Izq)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="4" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="4" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
-                            <div style="background: #1e293b; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: bold;">P3 (Del. Centro)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="3" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="3" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                            <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; text-align: center;">
+                                <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: bold;">P3 (Del. Centro)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="3" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="3" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
-                            <div style="background: #1e293b; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: bold;">P2 (Del. Der)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="2" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="2" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                            <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; text-align: center;">
+                                <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: bold;">P2 (Del. Der)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="2" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="2" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
                         </div>
 
                         <!-- Línea de 3m -->
-                        <div style="border-top: 1px dashed #475569; margin: 10px 0; text-align: center;"><span style="font-size: 9px; color: #64748b; background: #0f172a; padding: 0 8px;">Línea 3 metros</span></div>
+                        <div style="border-top: 1px dashed var(--border); margin: 10px 0; text-align: center;"><span style="font-size: 9px; color: var(--text-muted); background: var(--bg-input); padding: 0 8px;">Línea 3 metros</span></div>
 
                         <!-- Zagueros (P5, P6, P1) -->
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px;">
-                            <div style="background: #1e293b; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: bold;">P5 (Zag. Izq)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="5" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="5" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                            <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; text-align: center;">
+                                <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: bold;">P5 (Zag. Izq)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="5" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="5" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
-                            <div style="background: #1e293b; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: bold;">P6 (Zag. Centro)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="6" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="6" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                            <div style="background: var(--bg-hover); padding: 8px; border-radius: 6px; text-align: center;">
+                                <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: bold;">P6 (Zag. Centro)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="6" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="6" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
                             <div style="background: rgba(59, 130, 246, 0.15); border: 1px solid #3b82f6; padding: 8px; border-radius: 6px; text-align: center;">
-                                <label style="font-size: 11px; color: #60a5fa; display: block; margin-bottom: 4px; font-weight: bold;">P1 (Saque 🏐)</label>
-                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="1" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: #0f172a; color: white; border: 1px solid #3b82f6; border-radius: 4px;">
-                                <div class="lineup-nombre" data-pos="1" style="font-size: 10px; color: #94a3b8; margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                                <label style="font-size: 11px; color: #60a5fa; display: block; margin-bottom: 4px; font-weight: bold;">P1 (saque)</label>
+                                <input type="text" autocomplete="off" class="form-input lineup-input" data-pos="1" list="roster-dorsals-list" placeholder="Nº o nombre" style="width: 100%; padding: 6px; font-weight: bold; text-align: center; background: var(--bg-input); color: var(--text-primary); border: 1px solid #3b82f6; border-radius: 4px;">
+                                <div class="lineup-nombre" data-pos="1" style="font-size: 10px; color: var(--text-secondary); margin-top: 3px; min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-lineup" class="btn btn-primary" style="width: 100%;">💾 Confirmar Titulares del Set</button>
+                    <button id="btn-save-lineup" class="btn btn-primary" style="width: 100%;">${icono('guardar')} Confirmar Titulares del Set</button>
                 </div>
             </div>
         </div>
@@ -2706,26 +2707,26 @@ function renderModals() {
         <div class="attack-modal" id="modal-cambio-jugador" style="display: none;">
             <div class="notes-modal-content" style="max-width: 450px;">
                 <div class="notes-header">
-                    <h3>🔄 Sustitución de Jugador</h3>
-                    <button id="btn-close-cambio" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('cambio', 18)} Sustitución de Jugador</h3>
+                    <button id="btn-close-cambio" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px;">
                     <div>
-                        <label class="form-label" style="display:block; margin-bottom: 4px; color: #f87171; font-weight: bold;">🔴 Jugador que SALE (en pista)</label>
+                        <label class="form-label" style="display:block; margin-bottom: 4px; color: #f87171; font-weight: bold;">${icono('sale')} Jugador que SALE (en pista)</label>
                         <select id="cambio-sale" class="form-input" style="width: 100%; padding: 8px; font-size: 14px; font-weight: bold;">
                         </select>
                     </div>
                     <div>
-                        <label class="form-label" style="display:block; margin-bottom: 4px; color: #4ade80; font-weight: bold;">🟢 Jugador que ENTRA (dorsal del banquillo o nuevo)</label>
-                        <input type="text" id="cambio-entra" class="form-input" list="banquillo-dorsals-list" autocomplete="off" placeholder="Escribe dorsal o nombre..." style="width: 100%; padding: 8px; font-size: 14px; font-weight: bold; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 6px;">
+                        <label class="form-label" style="display:block; margin-bottom: 4px; color: #4ade80; font-weight: bold;">${icono('entra')} Jugador que ENTRA (dorsal del banquillo o nuevo)</label>
+                        <input type="text" id="cambio-entra" class="form-input" list="banquillo-dorsals-list" autocomplete="off" placeholder="Escribe dorsal o nombre..." style="width: 100%; padding: 8px; font-size: 14px; font-weight: bold; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px;">
                         <datalist id="banquillo-dorsals-list"></datalist>
                     </div>
                     <div style="font-size: 12px; color: var(--text-muted); background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px; border: 1px solid var(--border);">
-                        ℹ️ Si introduces un dorsal que no existe en la plantilla, se creará de forma automática en el equipo y en el partido.
+                        ${icono('info')} Si introduces un dorsal que no existe en la plantilla, se creará de forma automática en el equipo y en el partido.
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-cambio" class="btn btn-primary" style="width: 100%;">✅ Confirmar Cambio</button>
+                    <button id="btn-save-cambio" class="btn btn-primary" style="width: 100%;">${icono('correcto')} Confirmar Cambio</button>
                 </div>
             </div>
         </div>
@@ -2734,8 +2735,8 @@ function renderModals() {
         <div class="attack-modal" id="modal-ajustes-partido" style="display: none;">
             <div class="notes-modal-content" style="max-width: 500px;">
                 <div class="notes-header">
-                    <h3>⚙️ Ajustes del Partido</h3>
-                    <button id="btn-close-ajustes" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('ajustes', 18)} Ajustes del Partido</h3>
+                    <button id="btn-close-ajustes" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px;">
                     <div>
@@ -2749,13 +2750,13 @@ function renderModals() {
                     <div>
                         <label class="form-label" style="display:block; margin-bottom: 4px;">Origen del Vídeo</label>
                         <div style="display: flex; gap: 16px; margin-top: 6px;">
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="youtube"> YouTube
                             </label>
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="local"> Archivo Local
                             </label>
-                            <label style="color: white; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <label style="color: var(--text-primary); cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <input type="radio" name="ajustes-video-tipo" value="ninguno"> Sin vídeo
                             </label>
                         </div>
@@ -2767,14 +2768,14 @@ function renderModals() {
                     <div id="ajustes-group-local" style="display: none;">
                         <label class="form-label" style="display:block; margin-bottom: 4px;">Archivo de Vídeo Local</label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="ajustes-local-path" class="form-input" readonly style="flex: 1; background: #0f172a; color: #94a3b8; cursor: not-allowed; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <input type="text" id="ajustes-local-path" class="form-input" readonly style="flex: 1; background: var(--bg-input); color: var(--text-secondary); cursor: not-allowed; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                             <button class="btn btn-secondary" id="btn-ajustes-elegir-local" type="button">Seleccionar...</button>
                         </div>
                     </div>
                     <div style="background: rgba(255,255,255,0.03); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); margin-top: 4px;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-primary); font-weight: 500; margin-bottom: 0; font-size: 13px;">
                             <input type="checkbox" id="ajustes-llevar-rotaciones" ${scoutingState.partido.llevar_rotaciones ? 'checked' : ''} style="width: 16px; height: 16px;">
-                            🔄 Llevar control de rotaciones y posiciones
+                            ${icono('recargar')} Llevar control de rotaciones y posiciones
                         </label>
                     </div>
                     <div>
@@ -2794,7 +2795,7 @@ function renderModals() {
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-save-ajustes" class="btn btn-primary" style="width: 100%;">💾 Guardar Cambios</button>
+                    <button id="btn-save-ajustes" class="btn btn-primary" style="width: 100%;">${icono('guardar')} Guardar Cambios</button>
                 </div>
             </div>
         </div>
@@ -2803,18 +2804,18 @@ function renderModals() {
         <div class="attack-modal" id="videos-modal" style="display: none;">
             <div class="notes-modal-content" style="max-width: 640px; max-height: 92vh; display:flex; flex-direction:column;">
                 <div class="notes-header">
-                    <h3>🎬 Generador de Vídeos</h3>
-                    <button id="btn-close-videos" class="btn btn-sm btn-secondary">✖</button>
+                    <h3>${icono('video', 18)} Generador de Vídeos</h3>
+                    <button id="btn-close-videos" class="btn btn-sm btn-secondary" aria-label="Cerrar">${icono('cerrar')}</button>
                 </div>
                 <div style="padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;">
                     <div>
                         <label class="form-label" style="display:block; margin-bottom: 8px;">¿Qué quieres exportar?</label>
                         <div id="vid-plantillas" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px;">
                             ${Object.entries(PLANTILLAS_VIDEO).map(([id, p]) => `
-                                <button type="button" class="vid-tpl" data-tpl="${id}" style="text-align:left; padding:10px 12px; border-radius:8px; border:2px solid #334155; background:#0f172a; color:white; cursor:pointer; display:flex; flex-direction:column; gap:3px; transition:border-color .15s, background .15s;">
-                                    <span style="font-size:18px;">${p.icono}</span>
+                                <button type="button" class="vid-tpl" data-tpl="${id}" style="text-align:left; padding:10px 12px; border-radius:8px; border:2px solid var(--border); background:var(--bg-input); color:var(--text-primary); cursor:pointer; display:flex; flex-direction:column; gap:3px; transition:border-color .15s, background .15s;">
+                                    <span style="font-size:18px;">${icono(p.icono, 18)}</span>
                                     <span style="font-weight:700; font-size:13px;">${p.titulo}</span>
-                                    <span style="font-size:11px; color:#94a3b8;">${p.desc}</span>
+                                    <span style="font-size:11px; color:var(--text-secondary);">${p.desc}</span>
                                 </button>`).join('')}
                         </div>
                     </div>
@@ -2898,17 +2899,17 @@ function renderModals() {
                     <div id="vid-preview" style="display:block; border:1px solid var(--border); border-radius:8px; padding:10px; background:rgba(15,23,42,.45);"></div>
 
                     <div id="vid-progress-container" style="display: none;">
-                        <div style="background: #1e293b; border-radius: 4px; height: 16px; overflow: hidden; border: 1px solid #334155;">
+                        <div style="background: var(--bg-hover); border-radius: 4px; height: 16px; overflow: hidden; border: 1px solid var(--border);">
                             <div id="vid-progress-bar" style="background: var(--accent-primary); width: 0%; height: 100%; transition: width 0.3s;"></div>
                         </div>
                         <div style="display:flex; align-items:center; justify-content:space-between; margin-top: 4px;">
-                            <span id="vid-progress-text" style="font-size: 11px; color: #94a3b8;">0%</span>
-                            <button id="btn-cancelar-video" class="btn btn-sm btn-secondary" style="color:#ef4444;">✖ Cancelar</button>
+                            <span id="vid-progress-text" style="font-size: 11px; color: var(--text-secondary);">0%</span>
+                            <button id="btn-cancelar-video" class="btn btn-sm btn-secondary" style="color:#ef4444;">${icono('cerrar')} Cancelar</button>
                         </div>
                     </div>
                 </div>
                 <div class="notes-footer">
-                    <button id="btn-generar-videos-run" class="btn btn-primary" style="width: 100%;">🚀 Exportar Vídeo Resumen</button>
+                    <button id="btn-generar-videos-run" class="btn btn-primary" style="width: 100%;">${icono('video')} Exportar Vídeo Resumen</button>
                 </div>
             </div>
         </div>
@@ -2925,17 +2926,17 @@ function renderVideoPlayer() {
         const ytId = getYoutubeId(partido.video_url);
         return `
             <div class="video-placeholder" id="yt-choice-container" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; text-align:center;">
-                <div style="font-size: 32px;">📺</div>
+                <div style="font-size: 32px;">${icono('television', 36)}</div>
                 <div style="font-weight: bold; color: white; font-size: 16px;">Vídeo de YouTube Detectado</div>
                 <p style="font-size: 12px; color: var(--text-muted); max-width: 320px;">
                     ¿Cómo prefieres reproducir este vídeo para la sesión de scouting?
                 </p>
                 <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; justify-content:center;">
                     <button id="btn-yt-iframe" class="btn btn-primary" style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;">
-                        🔴 Ver con Iframe (Streaming Directo)
+                        ${icono('television')} Ver con Iframe (Streaming Directo)
                     </button>
                     <button id="btn-yt-download" class="btn btn-secondary" style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;">
-                        ⬇️ Descargar y Ver Localmente (Offline)
+                        ${icono('importar')} Descargar y Ver Localmente (Offline)
                     </button>
                 </div>
                 <div id="yt-progress-bar-wrap" style="width:80%;height:4px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:12px;overflow:hidden;display:none;">
@@ -2955,7 +2956,7 @@ function renderLocalVideoHtml(srcUrl) {
     return `
         <video id="local-video" preload="metadata"><source src="${srcUrl}"></video>
         <div class="video-controls" id="video-controls">
-            <button id="btn-play-pause">▶</button>
+            <button id="btn-play-pause">${icono('reproducir')}</button>
             <div class="video-progress" id="video-progress"><div class="video-progress-bar" id="video-progress-bar"></div></div>
             <span class="video-time" id="video-time">00:00 / 00:00</span>
             <div style="display:flex; align-items:center; gap:2px; margin-left:8px; margin-right:8px;">
@@ -2963,7 +2964,7 @@ function renderLocalVideoHtml(srcUrl) {
                 <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
                 <button id="btn-speed-up" style="background:transparent; border:none; color:white; cursor:pointer;" title="Aumentar Velocidad">+</button>
             </div>
-            <button id="btn-fullscreen" title="Pantalla completa (doble clic en el vídeo). En pantalla completa , y . retroceden / avanzan un fotograma">⛶</button>
+            <button id="btn-fullscreen" title="Pantalla completa (doble clic en el vídeo). En pantalla completa , y . retroceden / avanzan un fotograma">${icono('ampliar')}</button>
         </div>
     `;
 }
@@ -3101,8 +3102,8 @@ function setupVideoPlayer(container) {
         timeDisplay.textContent = `${formatTimestamp(video.currentTime)} / ${formatTimestamp(video.duration)}`;
         guardarPosicionActual(false);
     });
-    video.addEventListener('play', () => playPause.textContent = '⏸');
-    video.addEventListener('pause', () => { playPause.textContent = '▶'; guardarPosicionActual(true); });
+    video.addEventListener('play', () => playPause.innerHTML = icono('pausa'));
+    video.addEventListener('pause', () => { playPause.innerHTML = icono('reproducir'); guardarPosicionActual(true); });
     video.addEventListener('seeked', () => guardarPosicionActual(true));
     playPause.addEventListener('click', () => video.paused ? video.play() : video.pause());
     document.getElementById('btn-fullscreen')?.addEventListener('click', togglePantallaCompleta);
@@ -3172,7 +3173,7 @@ async function setupYoutubeDownload(container) {
         if (statusMsg) statusMsg.textContent = 'Analizando silbatos localmente…';
         if (whistleProgressWrap) whistleProgressWrap.style.display = 'block';
         if (!window.api.analyzeWhistles || !window.api.onWhistleProgress) {
-            if (statusMsg) statusMsg.textContent = '⚠️ Reinicia VolleyStats para activar el análisis local de silbatos.';
+            if (statusMsg) statusMsg.innerHTML = `${icono('aviso')} Reinicia VolleyStats para activar el análisis local de silbatos.`;
             showToast('Reinicia la aplicación para activar el análisis de silbatos', 'warning');
         } else {
         window.api.onWhistleProgress?.((progress) => {
@@ -3180,7 +3181,7 @@ async function setupYoutubeDownload(container) {
         });
         try {
             const whistles = await window.api.analyzeWhistles(localUrl);
-            if (statusMsg) statusMsg.textContent = `✅ Análisis terminado: ${whistles.length} silbatos cargados`;
+            if (statusMsg) statusMsg.innerHTML = `${icono('correcto')} Análisis terminado: ${whistles.length} silbatos cargados`;
             if (whistleProgressBar) whistleProgressBar.style.width = '100%';
             showToast(`Análisis terminado: ${whistles.length} silbatos cargados`, 'success');
         } catch (error) {
@@ -3327,7 +3328,7 @@ function setupActionPanelEvents(container) {
 
     document.getElementById('btn-cambio-jugador')?.addEventListener('click', () => {
         if (isRotationPending()) {
-            showToast('⚠️ Primero debes configurar la rotación y titulares del set', 'warning');
+            showToast('Primero debes configurar la rotación y titulares del set', 'warning');
             return;
         }
         openCambioModal();
@@ -3452,7 +3453,7 @@ function setupActionPanelEvents(container) {
 // Cierra el set actual (acción fin_set) y prepara el siguiente. Con confirmado no vuelve a preguntar.
 async function finalizarSet({ confirmado = false } = {}) {
     if (isRotationPending()) {
-        showToast('⚠️ El set actual no ha sido iniciado (falta configurar rotación)', 'warning');
+        showToast('El set actual no ha sido iniciado (falta configurar rotación)', 'warning');
         return;
     }
     if (scoutingState.marcadorLocal === scoutingState.marcadorRival) {
@@ -3526,7 +3527,7 @@ function preguntarFinDeSet(ganador, l, r) {
     overlay.id = 'aviso-fin-set';
     overlay.className = 'aviso-fin-set';
     overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta">
-        <div style="font-size:34px;">🏁</div>
+        <div style="font-size:34px;">${icono('bandera', 36)}</div>
         <h3>Fin del Set ${scoutingState.setActual}</h3>
         <p>Gana <strong>${escapeHtml(nombreEquipo(ganador))}</strong> ${l}-${r}</p>
         <div class="aviso-fin-set-botones">
@@ -3570,7 +3571,7 @@ function limpiarShortcuts() {
 
 async function updateScore(team, delta) {
     if (isRotationPending()) {
-        showToast(`⚠️ No puedes modificar el marcador en el Set ${scoutingState.setActual} hasta configurar la rotación inicial`, 'warning');
+        showToast(`No puedes modificar el marcador en el Set ${scoutingState.setActual} hasta configurar la rotación inicial`, 'warning');
         return;
     }
     const curLocal = parseInt(scoutingState.marcadorLocal || 0, 10);
@@ -3669,7 +3670,7 @@ function updateUI() {
 
     if (setLabelEl) {
         if (pending) {
-            setLabelEl.textContent = `⏳ SET ${scoutingState.setActual} (NO INICIADO)`;
+            setLabelEl.innerHTML = `${icono('espera')} SET ${scoutingState.setActual} (NO INICIADO)`;
             setLabelEl.style.color = '#facc15';
             setLabelEl.style.borderColor = '#facc15';
             setLabelEl.style.background = 'rgba(234, 179, 8, 0.15)';
@@ -3749,13 +3750,13 @@ function confirmarInicioDePunto() {
     if (tipo === esperada) return true;
 
     return confirm(sacamos
-        ? '⚠️ Sacamos nosotros, pero la primera acción del punto no es un saque.\n¿Guardarla igualmente?\n(Si en realidad saca el rival, cancela y cambia el saque con el 🏐 del marcador.)'
-        : '⚠️ Saca el rival, pero la primera acción del punto no es una recepción.\n¿Guardarla igualmente?\n(Si en realidad sacamos nosotros, cancela y cambia el saque con el 🏐 del marcador.)');
+        ? 'Sacamos nosotros, pero la primera acción del punto no es un saque.\n¿Guardarla igualmente?\n(Si en realidad saca el rival, cancela y cambia el saque con el balón del marcador.)'
+        : 'Saca el rival, pero la primera acción del punto no es una recepción.\n¿Guardarla igualmente?\n(Si en realidad sacamos nosotros, cancela y cambia el saque con el balón del marcador.)');
 }
 
 async function guardarAccion(resultado) {
     if (isRotationPending()) {
-        showToast(`⚠️ No puedes registrar stats en el Set ${scoutingState.setActual} hasta que configures la rotación inicial`, 'warning');
+        showToast(`No puedes registrar stats en el Set ${scoutingState.setActual} hasta que configures la rotación inicial`, 'warning');
         return;
     }
     if (!scoutingState.tipoAccion) {
@@ -3877,7 +3878,7 @@ function preguntarRolNuevoJugador({ dorsalEntra, dorsalSale, rolSaliente, motivo
         const overlay = document.createElement('div');
         overlay.className = 'aviso-fin-set';
         overlay.innerHTML = `<div class="card aviso-fin-set-tarjeta" style="min-width:340px;">
-            <h3>🔄 Rol de #${escapeHtml(String(dorsalEntra))}</h3>
+            <h3>${icono('recargar', 18)} Rol de #${escapeHtml(String(dorsalEntra))}</h3>
             <p style="margin:0 0 14px;">${escapeHtml(motivo)}</p>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                 ${roles.map((r, i) => `
@@ -3993,7 +3994,7 @@ function renderTimelinePista() {
 
 function renderFinSetTimeline(f) {
     return `<div class="timeline-fin-set" data-id="${f.id}">
-        <span>🏁 Fin del Set ${f.set_numero} · gana <strong>${escapeHtml(nombreEquipo(f.resultado === 'rival' ? 'rival' : 'local'))}</strong> (${f.marcador_local}-${f.marcador_rival})</span>
+        <span>${icono('bandera')} Fin del Set ${f.set_numero} · gana <strong>${escapeHtml(nombreEquipo(f.resultado === 'rival' ? 'rival' : 'local'))}</strong> (${f.marcador_local}-${f.marcador_rival})</span>
         <button class="btn-delete-action" data-action-id="${f.id}" title="Eliminar el fin de set">×</button>
     </div>`;
 }
@@ -4008,10 +4009,10 @@ function renderRallyTimeline(rally) {
         <span>Set ${rally.set} · ${marcador.local} - ${marcador.rival} <span class="rally-estado ${rally.ganador || ''}">${estado}</span></span>
         <div class="rally-header-actions">
             <button class="btn-fav-rally ${isFav ? 'is-fav' : ''}" data-rally-ids="${ids}" title="${isFav ? 'Quitar punto de favoritos' : 'Marcar punto como favorito'}">
-                <span class="fav-star">${isFav ? '★' : '☆'}</span>
+                <span class="fav-star">${isFav ? icono('estrellaLlena') : icono('estrella')}</span>
             </button>
-            <button class="btn-save-rally" data-rally-ids="${ids}" data-score="${marcador.local}-${marcador.rival}" title="Guardar vídeo de este punto">💾</button>
-            <button class="btn-delete-rally" data-rally-ids="${ids}" title="Eliminar Punto (y todas sus acciones)">🗑️</button>
+            <button class="btn-save-rally" data-rally-ids="${ids}" data-score="${marcador.local}-${marcador.rival}" title="Guardar vídeo de este punto">${icono('guardar')}</button>
+            <button class="btn-delete-rally" data-rally-ids="${ids}" title="Eliminar Punto (y todas sus acciones)">${icono('eliminar')}</button>
         </div>
     </div>`;
 
@@ -4024,22 +4025,22 @@ function renderRallyTimeline(rally) {
         let resBadge = `<span style="font-weight:bold; margin-left: 2px;">[${icon}]</span>`;
         if (a.tipo_accion === 'rival') who = 'RIVAL';
         else if (a.tipo_accion === 'error_general') who = 'EQUIPO';
-        else if (a.tipo_accion === 'tiempo_muerto') { who = '⏱️'; resBadge = ''; }
-        else if (a.tipo_accion === 'cambio') { who = '🔄 CAMBIO'; resBadge = ''; }
+        else if (a.tipo_accion === 'tiempo_muerto') { who = icono('cronometro'); resBadge = ''; }
+        else if (a.tipo_accion === 'cambio') { who = `${icono('cambio')} CAMBIO`; resBadge = ''; }
         return `
             <div class="timeline-item ${resClass} ${deRival ? 'accion-rival' : ''}" data-id="${a.id}" data-timestamp="${a.video_timestamp}" style="display:flex; align-items:center; gap:8px; padding:8px 12px; cursor:pointer;" title="Haz clic para saltar al minuto ${formatTimestamp(a.video_timestamp)} en el vídeo">
                 <span class="timestamp" data-timestamp="${a.video_timestamp}" style="cursor:pointer; text-decoration:underline; font-weight:bold;">${formatTimestamp(a.video_timestamp)}</span>
                 <strong class="${deRival ? 'texto-rival' : ''}" style="${deRival ? '' : 'color:var(--accent);'} font-weight:bold;">${who}</strong>
                 <span>${abbr}</span>
-                ${a.subtipo ? `<span style="color:var(--text-secondary);">· ${escapeHtml(a.subtipo)}</span>` : ''}
+                ${a.subtipo ? `<span style="color:var(--text-secondary);">· ${escapeHtml(subtipoVisible(a.subtipo))}</span>` : ''}
                 ${a.tipo_accion === 'ataque' && /zaguero/i.test(a.subtipo || '') ? '<span style="color:#facc15; font-weight:800;">ZAG</span>' : ''}
                 ${etiquetaZona(a) ? `<code style="color:#38bdf8; font-size:11px;">${escapeHtml(etiquetaZona(a))}</code>` : ''}
                 ${resBadge}
                 ${a.codigo ? `<code class="timeline-codigo">${escapeHtml(a.codigo)}</code>` : ''}
                 <div style="margin-left: auto; display: flex; gap: 4px;">
-                    ${esModoAvanzado() && a.tipo_accion === 'ataque' && a.equipo !== 'rival' ? `<button class="btn-ia-ver-accion" data-action-id="${a.id}" title="Marcar / revisar dirección de ataque sobre el vídeo" style="background:none; border:1px solid var(--border-color, #334155); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">🎯</button>` : ''}
-                    <button class="btn-minus-second" data-action-id="${a.id}" title="Restar 1 segundo al tiempo de la acción" style="background:none; border:1px solid var(--border-color, #334155); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">-1s</button>
-                    <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción" style="background:none; border:none; cursor:pointer;">✏️</button>
+                    ${esModoAvanzado() && a.tipo_accion === 'ataque' && a.equipo !== 'rival' ? `<button class="btn-ia-ver-accion" data-action-id="${a.id}" title="Marcar / revisar dirección de ataque sobre el vídeo" style="background:none; border:1px solid var(--border-color, var(--border)); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">${icono('objetivo')}</button>` : ''}
+                    <button class="btn-minus-second" data-action-id="${a.id}" title="Restar 1 segundo al tiempo de la acción" style="background:none; border:1px solid var(--border-color, var(--border)); border-radius:4px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary); padding:0 5px;">-1s</button>
+                    <button class="btn-edit-action" data-action-id="${a.id}" title="Editar Acción" style="background:none; border:none; cursor:pointer;">${icono('editar')}</button>
                     <button class="btn-delete-action" data-action-id="${a.id}" title="Eliminar Acción" style="background:none; border:none; cursor:pointer; font-size:1.1rem; color:var(--text-secondary);">×</button>
                 </div>
             </div>
@@ -4106,7 +4107,7 @@ function abrirEdicionAccion(id) {
     const soloTiempo = SOLO_TIEMPO.includes(accion.tipo_accion);
     mostrarCampo('edit-grupo-equipo', esDosEquipos() && !soloTiempo);
     mostrarCampo('edit-grupo-tipo', !soloTiempo);
-    document.getElementById('edit-titulo').textContent = soloTiempo ? `✏️ ${accion.tipo_accion === 'fin_set' ? 'Fin de set' : TIPOS_ACCION_PISTA[accion.tipo_accion]?.label}` : '✏️ Editar acción';
+    document.getElementById('edit-titulo').innerHTML = soloTiempo ? `${icono('editar')} ${accion.tipo_accion === 'fin_set' ? 'Fin de set' : TIPOS_ACCION_PISTA[accion.tipo_accion]?.label}` : `${icono('editar')} Editar acción`;
     document.getElementById('edit-equipo').value = accion.equipo === 'rival' ? 'rival' : 'local';
     const tipo = TIPOS_EDITABLES.includes(accion.tipo_accion) ? accion.tipo_accion : 'ataque';
     document.getElementById('edit-tipo').value = tipo;
@@ -4201,7 +4202,7 @@ function refreshTimelineAndStats() {
             const nuevoValor = acciones.every(a => a.es_favorito) ? 0 : 1;
             acciones.forEach(a => { a.es_favorito = nuevoValor; });
             await window.apiPista.updateFavoritoBatch(ids, nuevoValor);
-            showToast(nuevoValor ? 'Punto añadido a favoritos ★' : 'Punto quitado de favoritos', nuevoValor ? 'success' : 'info');
+            showToast(nuevoValor ? 'Punto añadido a favoritos' : 'Punto quitado de favoritos', nuevoValor ? 'success' : 'info');
             refreshTimelineAndStats();
         });
     });
@@ -4290,7 +4291,7 @@ function setupKeyboardShortcuts(container) {
         const enCampo = getDorsalesEnCampo();
         const liberosDorsales = getLiberosRoster().map(j => j.dorsal);
         if (enCampo.length > 0 && !enCampo.includes(dorsal) && !liberosDorsales.includes(dorsal)) {
-            showToast(`⚠️ El dorsal #${dorsal} no está en el campo ni es Líbero`, 'warning');
+            showToast(`El dorsal #${dorsal} no está en el campo ni es Líbero`, 'warning');
         } else {
             const player = await createOrGetPlayerByDorsal(dorsal);
             if (player) scoutingState.dorsalSeleccionado = dorsal;
@@ -4367,7 +4368,7 @@ function setupKeyboardShortcuts(container) {
             if (shortcut?.action === 'undo') {
                 document.getElementById('btn-undo').click();
             } else if (/[0-9]/.test(key) || shortcut) {
-                showToast(`⚠️ No puedes registrar stats en el Set ${scoutingState.setActual} hasta que configures la rotación inicial`, 'warning');
+                showToast(`No puedes registrar stats en el Set ${scoutingState.setActual} hasta que configures la rotación inicial`, 'warning');
             }
             return;
         }
@@ -4391,7 +4392,7 @@ function setupKeyboardShortcuts(container) {
                 scoutingState.dorsalSeleccionado = dorsal;
                 updateUI();
             } else {
-                showToast(`⚠️ No se encuentra al jugador de la tecla ${n} (¿hay un único colocador en pista?)`, 'warning');
+                showToast(`No se encuentra al jugador de la tecla ${n} (¿hay un único colocador en pista?)`, 'warning');
             }
             return;
         }
@@ -4793,7 +4794,7 @@ function setupModalsEvents() {
             guardarRolesPista();
             scoutingState.lineupPendiente = null;
             scoutingState.rotacionActual = rotAuto;
-            showToast(`✅ Titulares guardados. Rotación R${rotAuto} asignada automáticamente (Colocador #${dorsalCol} en P${posColocador})`, 'success');
+            showToast(`Titulares guardados. Rotación R${rotAuto} asignada automáticamente (Colocador #${dorsalCol} en P${posColocador})`, 'success');
             if (isRivalRotationPending()) openLineupRivalModal();
         } else {
             await guardarLineupBase(newLineup);
@@ -4802,10 +4803,10 @@ function setupModalsEvents() {
             const subEl = document.getElementById('rotacion-modal-subtitle');
             if (subEl) {
                 if (colocadores.length === 0) {
-                    subEl.textContent = "⚠️ No se ha detectado ningún Colocador entre los titulares. Selecciona en qué rotación inicial (1 a 6) se encuentra tu equipo:";
+                    subEl.innerHTML = `${icono('aviso')} No se ha detectado ningún Colocador entre los titulares. Selecciona en qué rotación inicial (1 a 6) se encuentra tu equipo:`;
                 } else {
                     const detalle = colocadores.map(([p, d]) => `#${d} en P${p}`).join(', ');
-                    subEl.textContent = `ℹ️ Hay ${colocadores.length} colocadores en pista (${detalle}). Selecciona en qué posición está el colocador principal (rotación inicial 1 a 6):`;
+                    subEl.innerHTML = `${icono('info')} Hay ${colocadores.length} colocadores en pista (${detalle}). Selecciona en qué posición está el colocador principal (rotación inicial 1 a 6):`;
                 }
             }
             abrirModalFlotante(document.getElementById('rotacion-modal'));
@@ -4909,7 +4910,7 @@ function setupModalsEvents() {
             dorsal: dorsalEntra,
             rotacion: getRotacionEfectiva(),
             tipo_accion: 'cambio',
-            subtipo: `🔄 Entra #${dorsalEntra}, Sale #${dorsalSale}`,
+            subtipo: `Entra #${dorsalEntra}, Sale #${dorsalSale}`,
             resultado: '+',
             set_numero: scoutingState.setActual,
             marcador_local: scoutingState.marcadorLocal.toString(),
@@ -4918,7 +4919,7 @@ function setupModalsEvents() {
             equipo_al_saque: scoutingState.equipoAlSaque
         });
 
-        showToast(`🔄 Cambio registrado: Entra #${dorsalEntra} por #${dorsalSale}`, 'success');
+        showToast(`Cambio registrado: Entra #${dorsalEntra} por #${dorsalSale}`, 'success');
         scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
         updateUI();
         refreshTimelineAndStats();
@@ -4995,8 +4996,8 @@ function setupModalsEvents() {
         const cfg = cfgPlantilla();
         document.querySelectorAll('#vid-plantillas .vid-tpl').forEach(b => {
             const activa = b.dataset.tpl === plantillaVideo;
-            b.style.borderColor = activa ? 'var(--accent-primary, #3b82f6)' : '#334155';
-            b.style.background = activa ? 'rgba(59,130,246,.15)' : '#0f172a';
+            b.style.borderColor = activa ? 'var(--accent-primary, #3b82f6)' : 'var(--border)';
+            b.style.background = activa ? 'rgba(59,130,246,.15)' : 'var(--bg-input)';
         });
         const mostrar = (elId, visible, display = 'block') => {
             const el = document.getElementById(elId);
@@ -5087,7 +5088,7 @@ function setupModalsEvents() {
         filters.titulo = `${scoutingState.partido.equipo_nombre || ''} vs ${scoutingState.partido.rival_nombre || ''}`.trim();
 
         btnRun.disabled = true;
-        btnRun.textContent = '⏳ Generando vídeo...';
+        btnRun.innerHTML = `${icono('espera')} Generando vídeo...`;
 
         const progContainer = document.getElementById('vid-progress-container');
         const progBar = document.getElementById('vid-progress-bar');
@@ -5114,7 +5115,7 @@ function setupModalsEvents() {
         } finally {
             btnCancelar?.removeEventListener('click', onCancelar);
             btnRun.disabled = false;
-            btnRun.textContent = '🚀 Exportar Vídeo Resumen';
+            btnRun.innerHTML = `${icono('video')} Exportar Vídeo Resumen`;
             if (progContainer) progContainer.style.display = 'none';
         }
     });

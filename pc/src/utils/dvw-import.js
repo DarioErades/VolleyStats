@@ -384,7 +384,7 @@ export function parsearDVW(entrada) {
         rotacion: rotLocal,
         rotacion_rival: rotRival,
         tipo_accion: 'cambio',
-        subtipo: `🔄 Entra #${entra}, Sale #${sale}`,
+        subtipo: `Entra #${entra}, Sale #${sale}`,
         resultado: '+',
         set_numero: setActual,
         marcador_local: String(scoreL),

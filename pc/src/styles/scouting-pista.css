@@ -10,21 +10,19 @@
 }
 
 .pista-select {
-    color-scheme: dark;
-    background-color: #1e293b;
+    background-color: var(--bg-input);
     appearance: none;
     -webkit-appearance: none;
-    border: 1px solid #475569;
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: linear-gradient(135deg, #1e293b, #0f172a);
-    color: #f8fafc;
+    color: var(--text-primary);
     min-height: 40px;
     padding: 8px 34px 8px 12px;
     font-weight: 600;
     cursor: pointer;
-    background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%), linear-gradient(135deg, #1e293b, #0f172a);
-    background-position: calc(100% - 17px) 17px, calc(100% - 12px) 17px, 0 0;
-    background-size: 5px 5px, 5px 5px, 100% 100%;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 17px, calc(100% - 12px) 17px;
+    background-size: 5px 5px, 5px 5px;
     background-repeat: no-repeat;
 }
 
@@ -545,8 +543,8 @@
 /* Las listas desplegables toman su fondo de la opción: sin esto salen blancas con texto claro */
 .pista-select option,
 .pista-select optgroup {
-    background-color: #1e293b;
-    color: #f8fafc;
+    background-color: var(--bg-card);
+    color: var(--text-primary);
 }
 
 /* vídeo en pantalla completa: ocupa toda la pantalla y los controles siguen dentro */
@@ -871,7 +869,7 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .campo-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
 .campo-titulo { font-size: 13px; color: var(--text-secondary); }
 .campo-rot { padding: 1px 8px; border-radius: 10px; font-weight: 800; font-size: 12px; }
-.campo-rot.local { background: var(--accent-primary); color: #000; }
+.campo-rot.local { background: var(--accent-primary); color: var(--sobre-acento); }
 .campo-rot.rival { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 .campo-botones { display: flex; gap: 4px; flex-wrap: wrap; }
 .campo-botones .btn { padding: 3px 8px; font-size: 11px; }
@@ -972,7 +970,7 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .ia-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg-secondary); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
 .ia-tab { border: none; background: transparent; color: var(--text-secondary); padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer; transition: background .15s, color .15s; white-space: nowrap; }
 .ia-tab:hover { background: var(--bg-hover); color: var(--text-primary); }
-.ia-tab.active { background: var(--accent-primary); color: #000; }
+.ia-tab.active { background: var(--accent-primary); color: var(--sobre-acento); }
 .ia-tab-cuerpo { display: flex; flex-direction: column; gap: 10px; }
 .ia-seccion { display: flex; flex-direction: column; gap: 7px; padding: 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border); }
 .ia-subtitulo { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .3px; }
@@ -1002,7 +1000,7 @@ body.modo-toma-sin-barras .layout-splitter:hover { background: none; }
 .ia-grid-ajustes .ia-num-mini { width: 100% !important; box-sizing: border-box; }
 .ia-filtros { display: flex; gap: 4px; }
 .ia-filtro-btn { flex: 1; padding: 4px 6px; font-size: 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: var(--text-secondary); cursor: pointer; }
-.ia-filtro-btn.active { background: var(--accent-primary); color: #000; border-color: var(--accent-primary); font-weight: 700; }
+.ia-filtro-btn.active { background: var(--accent-primary); color: var(--sobre-acento); border-color: var(--accent-primary); font-weight: 700; }
 .ia-cola { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
 .ia-card-ataque { border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; background: var(--bg-secondary); display: flex; flex-direction: column; gap: 4px; }
 .ia-card-ataque.seleccionada { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }

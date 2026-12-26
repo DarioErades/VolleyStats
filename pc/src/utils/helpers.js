@@ -1,3 +1,4 @@
+import { icono } from './iconos.js';
 // funciones de utilidad general
 
 export function showToast(message, type = 'info') {
@@ -5,9 +6,9 @@ export function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
 
-    const icons = { success: '✓', error: '✗', info: 'ℹ', warning: '!' };
+    const icons = { success: icono('ok'), error: icono('cerrar'), info: icono('info'), warning: '!' };
     const icon = document.createElement('span');
-    icon.textContent = icons[type] || 'ℹ';
+    icon.innerHTML = icons[type] || icono('info');
     toast.append(icon, document.createTextNode(` ${message}`));
 
     container.appendChild(toast);
