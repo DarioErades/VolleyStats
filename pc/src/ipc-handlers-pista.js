@@ -322,7 +322,7 @@ ipcMain.handle('pista:acciones:getByPartido', (_event, partidoId) => {
 });
 
 // Inserta una acción calculando su número de punto y quién sacaba al empezarlo (si no vienen dados).
-function insertarAccionPista(db, data) {
+export function insertarAccionPista(db, data) {
   const stmt = db.prepare(`
     INSERT INTO acciones_pista (partido_id, dorsal, rotacion, tipo_accion, subtipo, resultado, set_numero, marcador_local, marcador_rival, marcador_pre_local, marcador_pre_rival, equipo_al_saque, punto_num, saque_inicio, scouting_version, video_timestamp, zona_origen, zona_destino, subzona_destino, cono_destino, es_favorito, equipo, codigo, rotacion_rival, tiempo_vuelo, velocidad_colocacion, trayectoria_colocacion)
     VALUES (@partido_id, @dorsal, @rotacion, @tipo_accion, @subtipo, @resultado, @set_numero, @marcador_local, @marcador_rival, @marcador_pre_local, @marcador_pre_rival, @equipo_al_saque, @punto_num, @saque_inicio, @scouting_version, @video_timestamp, @zona_origen, @zona_destino, @subzona_destino, @cono_destino, @es_favorito, @equipo, @codigo, @rotacion_rival, @tiempo_vuelo, @velocidad_colocacion, @trayectoria_colocacion)

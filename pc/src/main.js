@@ -7,6 +7,7 @@ import { initDatabase, initDatabasePista, flushAllDatabases } from './database.j
 import './ipc-handlers.js';
 import './ipc-handlers-pista.js';
 import './ipc-handlers-ia-playa.js';
+import './ipc-handlers-estadisticas-video.js';
 import { iniciarNube, sincronizarAlSalir } from './nube.js';
 // pa manejar shortcuts en Windows al instalar/desinstalar
 if (started) {
