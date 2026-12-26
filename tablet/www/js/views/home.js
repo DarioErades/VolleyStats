@@ -1,6 +1,6 @@
 import { register, go } from '../nav.js';
 import { listMatches, deleteMatch, saveMatch, saveTeam, setUltimoEquipo } from '../store.js';
-import { icon, esc, fmtDate, confirmDlg, toast, saveFile } from '../ui.js';
+import { icon, esc, fmtDate, confirmDlg, menuGrupos, toast, saveFile } from '../ui.js';
 import { matchResult } from '../engine.js';
 import { exportPayload, setScores } from '../stats.js';
 import { openReport } from './report.js';
@@ -18,7 +18,7 @@ function card(m) {
       <span class="pill">${m.modo === 'simple' ? 'Simple' : 'Complejo'}</span>
       <span class="muted" style="font-size:12.5px">${fmtDate(m.date)} · Bo${m.bestOf}</span>
       <span class="spacer"></span>
-      <button class="icon-btn sm" data-act="del" aria-label="Borrar">${icon('trash', 18)}</button>
+      <button class="icon-btn sm" data-act="mas" aria-label="Más opciones">${icon('dots', 18)}</button>
     </div>
     <div class="vs">${esc(m.team)} <span class="muted" style="font-weight:600">vs</span> ${esc(m.rival)}</div>
     <div class="row">
@@ -29,8 +29,7 @@ function card(m) {
       ${done
         ? `<button class="btn primary" data-act="report" style="flex:1">${icon('chart', 20)} Informe</button>`
         : `<button class="btn primary" data-act="resume" style="flex:1">${icon('play', 20)} Continuar</button>
-           <button class="btn" data-act="report" aria-label="Informe">${icon('chart', 20)}</button>`}
-      <button class="btn" data-act="export" aria-label="Exportar">${icon('download', 20)}</button>
+           <button class="btn" data-act="report">${icon('chart', 20)} Informe</button>`}
     </div>
   </article>`;
 }
@@ -42,10 +41,12 @@ function mount(root) {
       <div class="logo">${icon('ball', 28)}</div>
       <div><h1>VolleyStats <span class="muted" style="font-weight:600">Tablet</span></h1><p>Estadísticas de partido en tiempo real</p></div>
       <span class="spacer"></span>
-      <label class="btn" style="cursor:pointer">${icon('upload', 20)} Importar<input type="file" id="imp" accept=".json,application/json" hidden></label>
+      <nav class="hero-nav">
+        <button class="btn" data-act="equipos">${icon('users', 20)} Equipos</button>
+        <label class="btn" style="cursor:pointer">${icon('upload', 20)} Importar<input type="file" id="imp" accept=".json,application/json" hidden></label>
+        <button class="btn" data-act="ajustes">${icon('settings', 20)} Ajustes</button>
+      </nav>
       <button class="btn primary big" data-act="new">${icon('plus', 22)} Nuevo partido</button>
-      <button class="icon-btn" data-act="equipos" aria-label="Equipos">${icon('users', 20)}</button>
-      <button class="icon-btn" data-act="ajustes" aria-label="Ajustes">${icon('settings', 20)}</button>
     </div>
     <div class="screen-body">
       ${matches.length
@@ -58,6 +59,7 @@ function mount(root) {
     const t = e.target.closest('[data-act]');
     if (!t) return;
     const id = t.closest('[data-id]')?.dataset.id;
+    let act = t.dataset.act;
     const m = matches.find((x) => x.id === id);
     if (t.dataset.act === 'new') return go('setup');
     if (t.dataset.act === 'ajustes') return go('ajustes');
@@ -65,11 +67,21 @@ function mount(root) {
     if (!m) return;
     if (t.dataset.act === 'resume') return go(m.status === 'lineup' ? 'lineup' : 'live', m.id);
     if (t.dataset.act === 'report') return openReport(m);
-    if (t.dataset.act === 'export') {
+    if (act === 'mas') {
+      act = await menuGrupos(`${esc(m.team)} vs ${esc(m.rival)}`, [
+        { opciones: [
+          { id: 'report', icono: 'chart', texto: 'Ver informe' },
+          { id: 'export', icono: 'download', texto: 'Exportar partido', detalle: 'Archivo para la app del PC' }
+        ] },
+        { opciones: [{ id: 'del', icono: 'trash', texto: 'Borrar partido', clase: 'peligro' }] }
+      ]);
+      if (act === 'report') return openReport(m);
+    }
+    if (act === 'export') {
       const name = `partido_${m.team}_vs_${m.rival}_${m.date}.json`.replace(/[^\w.-]+/g, '_');
       try { await saveFile(name, JSON.stringify(exportPayload(m), null, 2)); toast('Partido exportado', 'good'); } catch (err) { toast('No se pudo exportar', 'bad'); }
     }
-    if (t.dataset.act === 'del' && await confirmDlg({ title: 'Borrar partido', msg: `Se borrará ${esc(m.team)} vs ${esc(m.rival)} y todas sus estadísticas.`, ok: 'Borrar', danger: true })) {
+    if (act === 'del' && await confirmDlg({ title: 'Borrar partido', msg: `Se borrará ${esc(m.team)} vs ${esc(m.rival)} y todas sus estadísticas.`, ok: 'Borrar', danger: true })) {
       deleteMatch(m.id);
       mount(root);
     }
