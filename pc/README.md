@@ -15,6 +15,11 @@ Aplicación de escritorio multiplataforma para scouting, análisis táctico, ví
 - Atajos de teclado configurables, avance/retroceso rápido, cámara lenta, aceleración momentánea y detección de silbatos.
 - Generador de vídeos y *highlights* con `ffmpeg`: filtrado por jugador, complejo, acción o resultado, portada opcional, tarjeta de jugadas y **marcador gráfico personalizable** superpuesto.
 
+### Estadísticas automáticas desde un vídeo (IA)
+- **Vídeo con IA** (pista y playa): a partir de un vídeo local o de YouTube, Gemini apunta los puntos y la app reconstruye sets, marcador y estadísticas de los dos equipos.
+- Cruza cada punto con quién saca el siguiente, el marcador en pantalla y las reglas del set, y marca los dudosos para revisarlos a mano.
+- El resultado se guarda como un partido más, con su informe y sus clips. Necesita una clave de la API de Gemini y envía a Google los trozos de vídeo que se analizan.
+
 ### Informes, estadísticas y sincronización
 - Gráficas interactivas con **Chart.js**: rendimiento por rotación, distribución del colocador, side-out / break-point, evolución del marcador y tiempos muertos, voto por jugador y tiempo de juego.
 - Exportación a **PDF** con selección de secciones.
@@ -66,6 +71,7 @@ pc/
 │   ├── database.js             # Esquemas y migraciones SQLite (playa y pista)
 │   ├── ipc-handlers.js         # Manejadores IPC de vóley playa y vídeo
 │   ├── ipc-handlers-pista.js   # Manejadores IPC de voleibol pista y vídeo
+│   ├── ipc-handlers-estadisticas-video.js # Estadísticas automáticas desde un vídeo
 │   ├── nube.js                 # Cliente de sincronización con VolleyStats Nube
 │   ├── pages/                  # Vistas de playa y subcarpeta pista/
 │   ├── styles/                 # Hojas de estilo y temas claro/oscuro
