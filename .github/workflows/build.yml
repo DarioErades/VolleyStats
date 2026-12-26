@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Instalar dependencias de PC
+        run: npm ci --prefix pc
+
       - name: Lint, módulos compartidos y tests
         run: |
           npm run lint
