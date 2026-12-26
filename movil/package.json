@@ -1,6 +1,6 @@
 {
   "name": "volleystats-movil",
-  "version": "2.2.0",
+  "version": "2.5.0",
   "private": true,
   "description": "VolleyStats playa para móvil y tablet: web instalable, solo táctil",
   "type": "module",
