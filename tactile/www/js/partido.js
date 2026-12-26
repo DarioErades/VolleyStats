@@ -1,0 +1,133 @@
+import { rival } from './geometria.js';
+import { esDelantero, formacion, ordenDe, puestoDesdeColocador } from './formaciones.js';
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export const ROLES_JUGADOR = ['Colocador', 'Receptor', 'Central', 'Opuesto', 'Líbero'];
+
+export function crearPartido({ local, visitante, fecha, torneo = '', fase = '', mejorDe = 5, tolerancia = 1 }) {
+  const copiar = (e) => ({
+    equipoId: e.id, nombre: e.nombre, color: e.color, entrenador: e.entrenador || '',
+    jugadores: structuredClone(e.jugadores)
+  });
+  return {
+    id: uid(), creado: Date.now(), modificado: Date.now(), fecha, torneo, fase, mejorDe,
+    tolerancia, puntosSet: 25, puntosUltimo: 15,
+    equipos: { L: copiar(local), V: copiar(visitante) },
+    formaciones: { L: {}, V: {} },
+    eventos: [], enCurso: []
+  };
+}
+
+export const jugadorDe = (partido, eq, dorsal) =>
+  partido.equipos[eq].jugadores.find((j) => j.dorsal === Number(dorsal));
+
+export const nombreCorto = (j) => (j ? (j.apellidos || j.nombre || '').split(' ')[0] : '');
+
+const rotar = (a, sentido = 1) => (sentido > 0 ? [...a.slice(1), a[0]] : [a[5], ...a.slice(0, 5)]);
+
+export const posicionColocador = (campo) => Math.max(0, campo.jugadores.indexOf(campo.colocador)) + 1;
+
+function campoNuevo(partido, eq, { jugadores, libero, colocador }) {
+  const deRol = jugadores.find((d) => jugadorDe(partido, eq, d)?.rol === 'Colocador');
+  return { jugadores: [...jugadores], libero: libero || null, colocador: colocador || deRol || jugadores[0] };
+}
+
+function aplicarCambio(partido, campo, { eq, sale, entra }) {
+  const i = campo.jugadores.indexOf(sale);
+  if (i < 0) return;
+  campo.jugadores[i] = entra;
+  const esColocador = (d) => jugadorDe(partido, eq, d)?.rol === 'Colocador';
+  if (sale === campo.colocador) campo.colocador = campo.jugadores.find(esColocador) || entra;
+  else if (esColocador(entra) && !esColocador(campo.colocador)) campo.colocador = entra;
+}
+
+const setsParaGanar = (partido) => Math.ceil(partido.mejorDe / 2);
+
+// Todo el estado sale de repasar los eventos: deshacer o corregir un punto antiguo recoloca marcador y rotaciones
+export function calcularEstado(partido, hasta = partido.eventos.length) {
+  const e = {
+    set: 0, puntos: { L: 0, V: 0 }, sets: { L: 0, V: 0 }, parciales: [], saca: null, campo: null,
+    tiempos: { L: 0, V: 0 }, cambios: { L: 0, V: 0 }, setTerminado: true, terminado: false, sacoPrimero: null
+  };
+  for (const ev of partido.eventos.slice(0, hasta)) {
+    if (ev.t === 'set') {
+      // una corrección antigua puede dejar un set sin llegar a la meta: se lo queda quien iba por delante
+      if (e.set && !e.setTerminado) {
+        e.sets[e.puntos.L > e.puntos.V ? 'L' : 'V']++;
+        e.parciales.push({ ...e.puntos });
+      }
+      Object.assign(e, {
+        set: e.set + 1, puntos: { L: 0, V: 0 }, saca: ev.saca, sacoPrimero: ev.saca, setTerminado: false,
+        tiempos: { L: 0, V: 0 }, cambios: { L: 0, V: 0 },
+        campo: { L: campoNuevo(partido, 'L', ev.L), V: campoNuevo(partido, 'V', ev.V) }
+      });
+    } else if (e.setTerminado) {
+      continue;
+    } else if (ev.t === 'punto') {
+      e.puntos[ev.gana]++;
+      if (e.saca !== ev.gana) {
+        e.saca = ev.gana;
+        e.campo[ev.gana].jugadores = rotar(e.campo[ev.gana].jugadores);
+      }
+      const meta = e.set === partido.mejorDe ? partido.puntosUltimo : partido.puntosSet;
+      const otro = rival(ev.gana);
+      if (e.puntos[ev.gana] >= meta && e.puntos[ev.gana] - e.puntos[otro] >= 2) {
+        e.sets[ev.gana]++;
+        e.parciales.push({ ...e.puntos });
+        e.setTerminado = true;
+        e.terminado = e.sets[ev.gana] >= setsParaGanar(partido);
+      }
+    } else if (ev.t === 'cambio') {
+      aplicarCambio(partido, e.campo[ev.eq], ev);
+      e.cambios[ev.eq]++;
+    } else if (ev.t === 'tiempo') {
+      e.tiempos[ev.eq]++;
+    } else if (ev.t === 'libero') {
+      e.campo[ev.eq].libero = ev.dorsal;
+    } else if (ev.t === 'rotar') {
+      e.campo[ev.eq].jugadores = rotar(e.campo[ev.eq].jugadores, ev.sentido);
+    } else if (ev.t === 'saque') {
+      e.saca = ev.eq;
+    }
+  }
+  return e;
+}
+
+const esCentral = (partido, eq, dorsal, puesto, orden) => {
+  const rol = jugadorDe(partido, eq, dorsal)?.rol;
+  if (rol) return rol === 'Central';
+  return orden === 'B' ? puesto === 1 || puesto === 4 : puesto === 2 || puesto === 5;
+};
+
+export function ordenEquipo(partido, eq, campo) {
+  const siguiente = campo.jugadores[posicionColocador(campo) % 6];
+  return ordenDe(jugadorDe(partido, eq, siguiente)?.rol);
+}
+
+// Los seis que pisan la pista: el líbero entra solo por el central zaguero, menos cuando ese central saca
+export function enPista(partido, eq, campo, sirve) {
+  const orden = ordenEquipo(partido, eq, campo);
+  const posCol = posicionColocador(campo);
+  return campo.jugadores.map((dorsal, i) => {
+    const pos = i + 1;
+    const central = esCentral(partido, eq, dorsal, puestoDesdeColocador(pos, posCol), orden);
+    const entraLibero = campo.libero && central && !esDelantero(pos) && !(sirve && pos === 1);
+    return { pos, dorsal: entraLibero ? campo.libero : dorsal, titular: dorsal, libero: Boolean(entraLibero) };
+  });
+}
+
+export function colocar(partido, eq, campo, { fase, sirve = false, primerAtaque = false }) {
+  const posColocador = posicionColocador(campo);
+  const orden = ordenEquipo(partido, eq, campo);
+  const base = formacion({ fase, posColocador, orden, primerAtaque, sirve });
+  const propia = partido.formaciones?.[eq]?.[`${fase}-${posColocador}`];
+  return propia && !sirve ? { ...base, ...propia } : base;
+}
+
+export const tocaCambiarDeCampo = (estado, partido) =>
+  estado.set === partido.mejorDe && Math.max(estado.puntos.L, estado.puntos.V) >= Math.ceil(partido.puntosUltimo / 2);
+
+// L empieza a la izquierda; se cambia de campo en cada set y a mitad del último
+export const ladoGirado = (estado, partido) =>
+  ((estado.set + 1) % 2 === 1) !== tocaCambiarDeCampo(estado, partido);
