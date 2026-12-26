@@ -66,6 +66,7 @@ export default function ajustes(app, { id }, ir) {
     pista: () => [
       grupo('Pista',
         opcion('rejilla', 'Zonas dibujadas', [['letras', 'Zonas y A B C D'], ['numeros', 'Solo zonas'], ['nada', 'Ninguna']], 'En recepción y defensa siempre salen los símbolos.'),
+        interruptor('soloUltimos', 'Ver solo las dos últimas líneas', 'La última acción normal y la anterior muy clara. Si lo quitas se ven todas las de la jugada.'),
         interruptor('nombres', 'Nombre debajo de cada jugador')),
       grupo('Códigos', interruptor('ocultarHuecos', 'Ocultar los ~~ de los códigos', 'Solo en pantalla. El .dvw los lleva siempre porque Data Volley los necesita.'))
     ],

@@ -12,7 +12,7 @@ Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se se
 2. **Recepción**: hasta donde va el balón. El símbolo sale de la zona en la que cae: `#`, `+`, `!`, `-`, o `/` si se pasa de campo. El equipo se coloca solo en posición de ataque.
 3. **Central**: un toque sin arrastrar, antes del ataque, dice a qué entra: `K1` corta delante, `K2` corta atrás o `K7` alma. Sin tocar nada queda `KE`, no entra. Se puede cambiar a doble clic o quitar.
 4. **Colocación**: hasta quien ataca.
-5. **Ataque**: hasta donde cae el balón. Si acaba en la red, el siguiente trazo es el rebote del bloqueo.
+5. **Ataque**: hasta donde cae el balón. Si acaba en la red es un ataque al bloqueo: al finalizar el punto se apunta bloqueo `#` y ataque `/`. Si se sigue jugando es un rejuego y el balón vuelve a donde se atacó, para que defienda el mismo equipo (bloqueo `!` y ataque `!`). El rebote también se puede dibujar empezando el trazo en la red.
 6. **Defensa**, y vuelta a empezar.
 
 **Finalizar punto** propone el ganador según dónde cayó el último balón y enseña todas las acciones con sus símbolos para corregirlas. Marcador, saque y rotaciones se calculan solos, y corregir un punto antiguo desde el historial los recoloca.
@@ -34,8 +34,10 @@ La recepción y la defensa se valoran por la zona y subzona donde cae el balón:
 |  `#` `+`  |  `-`  |     | `#` `+` `!` | `-` |
 |    `!`    |  `!`  |     | `-` `/` |  `+`   |
 |    `-`    |  `+`  |     |   `=`   |  `#`   |
-|    `/`    |  `/`  |     | bloqueo `#` | `/` |
+|    `/`    |  `/`  |     | bloqueo `#` / `=` | `/` / `#` |
 |    `=`    |  `#`  |     | cobertura tras bloqueo | `!` |
+
+Tras una recepción o defensa `-` el ataque se apunta como bola alta. El tipo de saque se puede elegir antes de sacar.
 
 Todo se cambia en **Ajustes → Valoraciones**, y vale también para los partidos sin terminar.
 

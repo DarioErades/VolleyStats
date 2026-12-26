@@ -4,8 +4,8 @@ import { codigosJugada, sinHuecos } from '../dvw.js';
 import { crearCortador } from '../trazo.js';
 import { aEquipo, dentro, distancia, ladoDe, RED, rival, subzona, zona } from '../geometria.js';
 import {
-  CENTRAL, cercano, combinacion, completar, esperaBloqueo, esperaCentral, FUNDAMENTOS, GOLPES, interpretar, llamadaEn, posesion, proponerGanador,
-  sitiosCentral, situar, TEMPOS, valorar
+  CENTRAL, cercano, combinacion, completar, corregirValor, esperaBloqueo, esperaCentral, FUNDAMENTOS, GOLPES, interpretar, llamadaEn, posesion, proponerGanador, quitarUltimo,
+  sitiosCentral, situar, TEMPOS, ultimoSaque, valorar
 } from '../jugada.js';
 import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
@@ -72,7 +72,7 @@ export default function pista(app, { id }, ir) {
     if (estado.terminado) return 'Partido terminado';
     if (estado.setTerminado) return 'Set terminado';
     if (!toques.length) return `Saca ${partido.equipos[estado.saca].nombre}: arrastra desde el fondo hasta quien recibe`;
-    if (esperaBloqueo(toques)) return 'Balón en la red: arrastra el rebote del bloqueo o finaliza el punto';
+    if (esperaBloqueo(toques)) return `Al bloqueo: finaliza si es punto. Si hay rejuego, arrastra la defensa de ${partido.equipos[toques.at(-1).eq].nombre}`;
     const { eq, contactos, ultimo } = posesion(toques);
     const equipo = partido.equipos[eq].nombre;
     if (contactos === 0) return ultimo.f === 'S' ? `Recepción de ${equipo}: arrastra hasta donde va el balón` : `Defensa de ${equipo}: arrastra desde quien la toca`;
@@ -102,15 +102,22 @@ export default function pista(app, { id }, ir) {
 
   function pintarRejilla() {
     const p = posesion(toques);
-    const toca = p && p.contactos === 0 && !esperaBloqueo(toques);
+    const toca = p && p.contactos === 0;
     $('#rejilla').innerHTML = rejilla(girado(), ajustes.rejilla, partido.criterio, toca ? { eq: p.eq, f: p.ultimo.f === 'S' ? 'R' : 'D' } : null);
   }
+
+  let saqueElegido = null;
+  const sacador = () => situar(partido, estado, [])[estado.saca].find((j) => j.pos === 1).dorsal;
 
   function ajustesRapidos(v) {
     const i = toques.length - 1;
     const t = toques[i];
-    if (!t) return '';
     const botones = (accion, opciones, actual) => Object.entries(opciones).map(([k, texto]) => `<button data-a="${accion}" data-v="${k}" class="${k === actual ? 'si' : ''}">${texto}</button>`).join('');
+    if (!t) {
+      const j = sacador();
+      const { color } = partido.equipos[estado.saca];
+      return `<b class="dorsal" style="background:${color};color:${tinta(color)}">${j}</b><span>Saque</span><div class="segmentos">${botones('tipoSaque', SAQUES_CORTOS, saqueElegido || ultimoSaque(partido, estado.saca, j))}</div>`;
+    }
     const { color } = partido.equipos[t.eq];
     let extra = `<div class="valores">${botonesValor(t, v[i], i)}</div>`;
     if (t.f === 'S') extra = `<div class="segmentos">${botones('tempo', SAQUES_CORTOS, t.tempo)}</div>`;
@@ -148,7 +155,7 @@ export default function pista(app, { id }, ir) {
   }
 
   function pintarPista() {
-    $('#trazos').innerHTML = trazos(toques, girado());
+    $('#trazos').innerHTML = trazos(toques, girado(), ajustes.soloUltimos);
     $('.guia').textContent = guia();
     pintarRejilla();
     pintarFichas();
@@ -183,8 +190,11 @@ export default function pista(app, { id }, ir) {
     x: e.clientX * medida.inversa.a + medida.inversa.e, y: e.clientY * medida.inversa.d + medida.inversa.f
   }, medida.girado);
 
-  const balon = () => toques.at(-1)?.fin;
-  const pegarAlBalon = (ini) => (balon() && !esperaBloqueo(toques) && distancia(ini, balon()) < 1.3 ? balon() : ini);
+  const balon = (ini) => {
+    const t = toques.at(-1);
+    return t && esperaBloqueo(toques) && distancia(ini, t.ini) <= distancia(ini, t.fin) ? t.ini : t?.fin;
+  };
+  const pegarAlBalon = (ini) => (toques.length && distancia(ini, balon(ini)) < 1.3 ? balon(ini) : ini);
   const leer = (ini, fin, hora) => {
     const r = interpretar(partido, estado, toques, ini, fin, hora);
     // el trazo sale del balón aunque el dedo empiece un poco al lado
@@ -222,7 +232,7 @@ export default function pista(app, { id }, ir) {
 
   function rotular(ini, fin) {
     if (distancia(ini, fin) < 0.6) { globo.hidden = aro.hidden = true; return; }
-    const { toque: t } = leer(ini, fin);
+    const { toque: t, previo } = leer(ini, fin);
     if (!t) { globo.hidden = aro.hidden = true; return; }
     const quien = destacado({ toque: t });
     let texto = `${FUNDAMENTOS[t.f]} ${t.j}`;
@@ -231,7 +241,7 @@ export default function pista(app, { id }, ir) {
     if (t.f === 'E' && quien) texto = `Para el ${quien.dorsal}`;
     if (t.f === 'A') texto = !dentro(t.fin) ? 'Ataque fuera' : Math.abs(t.fin.x - RED) < 0.8 ? 'Al bloqueo o a la red' : `${texto} a ${zona(t.fin, rival(t.eq))}${subzona(t.fin, rival(t.eq))}`;
     if ('RDF'.includes(t.f)) {
-      const v = valorar([...toques, t], null, partido.criterio).at(-1);
+      const v = valorar([...toques, ...(previo ? [previo] : []), t], null, partido.criterio).at(-1);
       texto += v === '/' ? '  se pasa  /' : `  ${zona(t.fin, t.eq)}${subzona(t.fin, t.eq)}  ${v}`;
       clase = claseValor(v);
     }
@@ -255,8 +265,9 @@ export default function pista(app, { id }, ir) {
       return false;
     }
     const t = r.toque;
+    if (t.f === 'S' && saqueElegido) t.tempo = saqueElegido;
     if (t.f === 'E' && ajustes.central) t.llamada = toques.at(-1).llamada || 'KE';
-    toques = [...toques, t];
+    toques = [...toques, ...(r.previo ? [r.previo] : []), t];
     if (ajustes.vibrar) navigator.vibrate?.(12);
     guardar();
     pintarPista();
@@ -383,6 +394,7 @@ export default function pista(app, { id }, ir) {
   }
 
   function actualizar() {
+    saqueElegido = null;
     estado = calcularEstado(partido);
     guardar();
     pintar();
@@ -486,7 +498,7 @@ export default function pista(app, { id }, ir) {
     finalizar,
     async deshacer() {
       if (toques.length) {
-        toques = toques.slice(0, -1);
+        toques = quitarUltimo(toques);
         guardar();
         pintarPista();
         return pintarJugada();
@@ -507,7 +519,8 @@ export default function pista(app, { id }, ir) {
         alCambiar(lista) { toques = lista; guardar(); pintarPista(); pintarJugada(); }
       });
     },
-    valor: ({ v }) => cambiarUltimo({ evm: v }),
+    valor({ v }) { toques = corregirValor(toques, toques.length - 1, v); cambiarUltimo({}); },
+    tipoSaque({ v }) { saqueElegido = v; pintarJugada(); },
     tempo: ({ v }) => cambiarUltimo(recombinar(v)),
     golpe: ({ v }) => cambiarUltimo({ golpe: v }),
     free: () => cambiarUltimo({ f: 'F', comb: undefined, golpe: undefined, tempo: 'H' })

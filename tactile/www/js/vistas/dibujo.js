@@ -1,6 +1,7 @@
 import { SUBZONAS, ZONAS } from '../criterio.js';
 import { dePista, girar } from '../geometria.js';
 import { nombreCorto, jugadorDe } from '../partido.js';
+import { esperaBloqueo } from '../jugada.js';
 import { claseValor, esc, tinta } from '../ui.js';
 
 // El dibujo va en centímetros
@@ -70,12 +71,15 @@ export function fichas(partido, sitio, { girado, saca, conBalon, resaltado, nomb
   }));
 }
 
-export function trazos(toques, girado) {
-  return toques.map((t, i) => {
-    if (t.auto) return '';
+export function trazos(toques, girado, soloUltimos) {
+  const visibles = toques.filter((t) => !t.auto && !t.implicito);
+  return visibles.map((t, i) => {
+    const ultimo = i === visibles.length - 1;
+    if (soloUltimos && i < visibles.length - 2) return '';
     const a = aDibujo(t.ini, girado);
     const b = aDibujo(t.fin, girado);
-    const reciente = i >= toques.length - 2;
-    return `<g class="trazo f-${t.f} ${reciente ? '' : 'viejo'}"><path d="M${a.x} ${a.y}L${b.x} ${b.y}"/><circle cx="${b.x}" cy="${b.y}" r="${i === toques.length - 1 ? 20 : 9}"/></g>`;
+    const clase = ultimo ? '' : soloUltimos ? 'tenue' : i === visibles.length - 2 ? '' : 'viejo';
+    const rejuego = ultimo && esperaBloqueo(toques);
+    return `<g class="trazo f-${t.f} ${clase}"><path d="M${a.x} ${a.y}L${b.x} ${b.y}"/><circle cx="${b.x}" cy="${b.y}" r="${ultimo && !rejuego ? 20 : 9}"/>${rejuego ? `<circle cx="${a.x}" cy="${a.y}" r="20"/>` : ''}</g>`;
   }).join('');
 }

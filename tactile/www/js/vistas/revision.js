@@ -35,6 +35,7 @@ export function revisarPunto({ partido, estado, toques, gana, titulo = 'Fin del 
     hoja.cuerpo.innerHTML = `<div class="ganadores">${boton('L')}${boton('V')}</div>
       ${lista.length ? `<ol class="toques">${lista.map((t, i) => `<li>
         <button class="toque-jugador" data-a="detalle" data-i="${i}" aria-label="Cambiar jugador y detalles">${dorsalHtml(partido, t)}<span><b>${FUNDAMENTOS[t.f]}</b><small>${[reloj(segundosDe(inicio, t.hora)), esc(nombreCorto(jugadorDe(partido, t.eq, t.j))), codigoVisible(codigoToque(lista, i, v[i]))].filter(Boolean).join(' · ')}</small></span></button>
+        ${t.f === 'A' ? `<select data-golpe="${i}" aria-label="Golpe del ataque">${Object.entries(GOLPES).map(([k, x]) => `<option value="${k}" ${k === (t.golpe || 'H') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : ''}
         <div class="valores">${botonesValor(t, v[i], i)}</div>
         <button class="boton cuadrado" data-a="detalle" data-i="${i}" aria-label="Más detalles">${icono('editar')}</button>
         <button class="boton cuadrado" data-a="quitar" data-i="${i}" aria-label="Borrar acción">${icono('borrar')}</button></li>`).join('')}</ol>`
@@ -61,27 +62,25 @@ export function revisarPunto({ partido, estado, toques, gana, titulo = 'Fin del 
         valor({ i, v }) {
           i = Number(i);
           lista = corregirValor(lista, i, v);
-          if (lista[i + 1]?.auto) lista = parejaCoherente(lista, i);
-          else if (lista[i].auto && !ganadorPorValor(lista[i], v)) lista = lista.map((t, k) => (k === i ? { ...t, auto: undefined } : t));
           const terminal = ganadorPorValor(lista[i], v);
           if (terminal && i >= lista.length - 2) ganador = terminal;
+          const dibujados = lista.filter((t) => !t.auto);
+          if (lista[i].auto) { if (!terminal) lista = lista.map((t, k) => (k === i ? { ...t, auto: undefined } : t)); }
+          else if (i === dibujados.length - 1 && ganador) lista = completar(partido, estado, dibujados, ganador);
         },
         quitar({ i }) { lista = lista.filter((_, k) => k !== Number(i)); },
         detalle({ i }) {
           editarToque({ partido, estado, toques: lista, i: Number(i), gana: ganador, alCambiar: (n) => { lista = n; pintar(hoja); } });
         }
       };
+      hoja.cuerpo.onchange = ({ target }) => {
+        lista = lista.map((t, k) => (k === Number(target.dataset.golpe) ? { ...t, golpe: target.value } : t));
+        pintar(hoja);
+      };
       alTocar(hoja.cuerpo, (a, d) => { acciones[a](d); if (a !== 'detalle') pintar(hoja); });
     },
     alCerrar() { if (!guardado) alSeguir?.(lista.filter((t) => !t.auto)); }
   });
-}
-
-// La recepción fallada o el bloqueo añadidos solos desaparecen si el toque principal ya no los justifica
-function parejaCoherente(lista, i) {
-  const v = lista[i].evm;
-  const vale = (lista[i].f === 'S' && v === '#') || (lista[i].f === 'A' && v === '/');
-  return vale ? lista : lista.slice(0, i + 1);
 }
 
 export function editarToque({ partido, estado, toques, i, gana = null, alCambiar }) {
@@ -116,7 +115,7 @@ export function editarToque({ partido, estado, toques, i, gana = null, alCambiar
       pintar(hoja);
       const acciones = {
         jugador: ({ v }) => poner({ j: Number(v), auto: undefined }),
-        valor: ({ v }) => poner({ evm: v }),
+        valor({ v }) { lista = corregirValor(lista, i, v); },
         f: ({ v }) => poner(v === 'A' ? { f: v, comb: lista[i].comb || 'V5', tempo: lista[i].comb ? lista[i].tempo : 'H', golpe: 'H' } : { f: v, comb: undefined, golpe: undefined, evm: undefined, tempo: v === 'S' ? 'M' : lista[i].tempo }),
         tempo: ({ v }) => poner({ tempo: v }),
         llamada: ({ v }) => poner({ llamada: v }),

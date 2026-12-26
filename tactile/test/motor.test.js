@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { faltasDePosicion, formacion } from '../www/js/formaciones.js';
 import { calcularEstado, enPista, posicionColocador } from '../www/js/partido.js';
-import { completar, corregirValor, llamadaEn, ganadorPorValor, interpretar, proponerGanador, situar, valorar } from '../www/js/jugada.js';
+import { completar, corregirValor, llamadaEn, quitarUltimo, ganadorPorValor, interpretar, proponerGanador, situar, valorar } from '../www/js/jugada.js';
 import { crearCortador } from '../www/js/trazo.js';
 import { MAPAS } from '../www/js/criterio.js';
 import { indiceDV, subzona, zona, zonaSaque } from '../www/js/geometria.js';
@@ -217,4 +217,35 @@ test('equipo sin nombres ni puestos: la rotación funciona solo con dorsales', (
   const { toques } = jugar(p, SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
   assert.equal(toques[3].tempo, 'Q');
   assert.match(generarDVW(p), /1;11;10;1;;;;;V11-;Jugador 11;/);
+});
+
+const AL_BLOQUEO = [SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 8, 0.3)]];
+
+test('rejuego: tras atacar al bloqueo defiende el mismo equipo desde donde atacó', () => {
+  const { toques } = jugar(partidoPrueba(), ...AL_BLOQUEO, [en('V', 1, 2.4), en('V', 5.2, 1)], [en('V', 5.2, 1), en('V', 8, 2.4)]);
+  assert.equal(toques.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB VD VE');
+  assert.equal(valorar(toques).slice(3, 6).join(''), '!!#');
+  assert.equal(toques[5].j, toques[3].j);
+  assert.equal(quitarUltimo(toques.slice(0, 6)).length, 4);
+});
+
+test('si el balón pasa el bloqueo defiende el otro campo', () => {
+  const { toques } = jugar(partidoPrueba(), ...AL_BLOQUEO, [en('L', 4, 6), en('L', 5.2, 1)]);
+  assert.equal(toques.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB LD');
+});
+
+test('ataque y bloqueo se corrigen en pareja', () => {
+  const p = partidoPrueba();
+  const { estado, toques } = jugar(p, ...AL_BLOQUEO);
+  const fin = (gana) => valorar(completar(p, estado, toques, gana), gana).slice(-2).join('');
+  assert.equal(fin('L'), '/#');
+  assert.equal(fin('V'), '#=');
+  const lista = completar(p, estado, corregirValor(toques, 3, '/'), 'L');
+  assert.equal(valorar(corregirValor(lista, 4, '='), 'V').slice(-2).join(''), '#=');
+});
+
+test('tras recepción o defensa negativa el ataque es bola alta, también el del central', () => {
+  const { toques } = jugar(partidoPrueba(), SAQUE, [RECIBE_BIEN[0], en('V', 4.5, 5)], [en('V', 4.5, 5), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
+  assert.equal(valorar(toques)[1], '-');
+  assert.equal(toques[3].tempo, 'H');
 });

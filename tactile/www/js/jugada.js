@@ -48,6 +48,8 @@ const enLaRed = (p) => Math.abs(p.x - RED) < 0.8;
 export function posesion(toques) {
   if (!toques.length) return null;
   const ultimo = toques.at(-1);
+  // Ataque al bloqueo: si se sigue jugando es un rejuego y defiende el que atacó
+  if (esperaBloqueo(toques)) return { eq: ultimo.eq, contactos: 0, ultimo };
   const eq = ladoDe(ultimo.fin);
   let contactos = 0;
   for (let i = toques.length - 1; i >= 0; i--) {
@@ -96,8 +98,9 @@ function moverAlBalon(salida, toques) {
   if (!p) return;
   const { ultimo, eq, contactos } = p;
   if (ultimo.f !== 'S') {
-    const autor = salida[ultimo.eq].find((j) => j.dorsal === ultimo.j);
-    if (autor) autor.p = { ...ultimo.ini };
+    const quien = ultimo.implicito ? toques.at(-2) : ultimo;
+    const autor = salida[quien.eq].find((j) => j.dorsal === quien.j);
+    if (autor) autor.p = { ...quien.ini };
   }
   if (contactos === 1 && ultimo.eq === eq && dentro(ultimo.fin, 3)) {
     const colocador = salida[eq].find((j) => j.colocador && j.dorsal !== ultimo.j);
@@ -110,9 +113,11 @@ export const cercano = (jugadores, punto) =>
   jugadores.reduce((mejor, j) => (!mejor || distancia(j.p, punto) < distancia(mejor.p, punto) ? j : mejor), null);
 
 function tempoAtaque(partido, toques, eq, jugador, ini) {
-  if (jugador.delantero && jugador.rol === 'Central') return 'Q';
   const primero = [...toques].reverse().find((t) => t.eq === eq && 'RDF'.includes(t.f));
-  const comodo = primero && ['#', '+'].includes(primero.evm || valorPorZona(primero.fin, eq, partido.criterio, primero.f));
+  const valor = primero && (primero.evm || valorPorZona(primero.fin, eq, partido.criterio, primero.f));
+  if (valor === '-') return 'H';
+  if (jugador.delantero && jugador.rol === 'Central') return 'Q';
+  const comodo = ['#', '+'].includes(valor);
   if (!comodo) return 'H';
   const { u, d } = aEquipo(ini, eq);
   return d > 3 && u > 2.8 && u < 6.4 ? 'M' : 'T';
@@ -137,7 +142,7 @@ export function combinacion({ ini, eq, tempo, zaguero, desdeColocador }) {
   return alta ? 'V6' : 'X6';
 }
 
-const ultimoSaque = (partido, eq, dorsal) => {
+export const ultimoSaque = (partido, eq, dorsal) => {
   for (let i = partido.eventos.length - 1; i >= 0; i--) {
     const s = partido.eventos[i].toques?.[0];
     if (s?.f === 'S' && s.eq === eq && s.j === dorsal) return s.tempo;
@@ -192,10 +197,14 @@ export function interpretar(partido, estado, toques, ini, fin, hora = Date.now()
 
   const { eq: ladoBalon, contactos, ultimo } = posesion(toques);
 
-  if (esperaBloqueo(toques) && enLaRedAmplia(ini)) {
+  if (esperaBloqueo(toques)) {
     const eq = rival(ultimo.eq);
     const j = cercano(sitio[eq].filter((x) => x.delantero), ultimo.fin).dorsal;
-    return { toque: { eq, j, f: 'B', ini: ultimo.fin, fin, tempo: ultimo.tempo, hora } };
+    const bloqueo = { eq, j, f: 'B', ini: ultimo.fin, fin, tempo: ultimo.tempo, hora };
+    // desde la red se dibuja el rebote; desde cualquier otro sitio el bloqueo se da por hecho
+    if (distancia(ini, ultimo.fin) < 1.2 && distancia(ini, ultimo.fin) < distancia(ini, ultimo.ini)) return { toque: bloqueo };
+    const previo = { ...bloqueo, fin: enLaRed(ini) ? ultimo.ini : ini, hora: ultimo.hora, implicito: true };
+    return { ...interpretar(partido, estado, [...toques, previo], ini, fin, hora), previo };
   }
 
   const eq = ladoBalon;
@@ -225,7 +234,6 @@ export function interpretar(partido, estado, toques, ini, fin, hora = Date.now()
   });
   return { toque: { ...base, f: 'A', tempo, comb, golpe: 'H' } };
 }
-const enLaRedAmplia = (p) => Math.abs(p.x - RED) < 1.7;
 
 const ATAQUE_SEGUN_BLOQUEO = { '#': '/', '+': '-', '!': '!', '-': '-', '/': '#', '=': '#' };
 
@@ -255,7 +263,7 @@ function automatico(t, sig, vSig, toques, v, i, gana, criterio) {
     return sig?.f === 'R' ? (vSig === '=' ? '#' : criterio.saque[vSig]) : '-';
   }
   if (t.f === 'A') {
-    if (final) return pierde ? (enLaRed(t.fin) && cruza(t) ? '/' : '=') : '#';
+    if (final) return pierde ? (enLaRed(t.fin) ? '/' : '=') : '#';
     if (sig?.f === 'B') {
       const defensa = toques[i + 2];
       if (defensa && defensa.eq === sig.eq && v[i + 2] === '=') return '#';
@@ -302,16 +310,27 @@ export function completar(partido, estado, toques, gana) {
     const j = cercano(sitio[otro], t.fin).dorsal;
     return [...toques, { eq: otro, j, f: 'R', ini: t.fin, fin: t.fin, tempo: t.tempo, hora: t.hora, auto: true }];
   }
-  if (t.f === 'A' && v === '/') {
+  if (t.f === 'A' && (v === '/' || (v === '#' && enLaRed(t.fin)))) {
     const j = cercano(sitio[otro].filter((x) => x.delantero), t.fin).dorsal;
     return [...toques, { eq: otro, j, f: 'B', ini: t.fin, fin: t.ini, tempo: t.tempo, hora: t.hora, auto: true }];
   }
   return toques;
 }
 
+// Ataque y bloqueo van en pareja: al corregir uno, el otro vuelve a salir solo
 export function corregirValor(toques, i, valor) {
-  return toques.map((t, k) => (k === i ? { ...t, evm: valor } : t));
+  const { f } = toques[i];
+  const pareja = f === 'B' && toques[i - 1]?.f === 'A' ? i - 1 : f === 'A' && toques[i + 1]?.f === 'B' ? i + 1 : -1;
+  return toques.map((t, k) => {
+    if (k === i) return { ...t, evm: valor };
+    return k === pareja ? { ...t, evm: undefined } : t;
+  });
 }
+
+export const quitarUltimo = (toques) => {
+  const resto = toques.slice(0, -1);
+  return resto.at(-1)?.implicito ? resto.slice(0, -1) : resto;
+};
 
 // Al cambiar a mano quién gana, se suelta la corrección del último toque si contradice al ganador
 export function soltarContradicciones(toques, gana) {

@@ -28,7 +28,7 @@ export function jugar(p, ...trazos) {
   for (const [ini, fin] of trazos) {
     const r = interpretar(p, e, toques, ini, fin, 1e12 + p.eventos.length * 20000 + toques.length * 1500);
     if (r.error) throw new Error(r.error);
-    toques = [...toques, r.toque];
+    toques = [...toques, ...(r.previo ? [r.previo] : []), r.toque];
   }
   return { estado: e, toques };
 }

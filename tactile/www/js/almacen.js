@@ -4,7 +4,7 @@ import { calcularEstado } from './partido.js';
 const ALMACENES = ['partidos', 'equipos', 'ajustes'];
 const DE_SERIE = {
   id: 'ajustes', trazo: 'soltar', pausa: 250, central: true, dobleClic: false, finAutomatico: true, vibrar: true,
-  ocultarHuecos: true, rejilla: 'letras', nombres: true, mejorDe: 5, puntosSet: 25, puntosUltimo: 15,
+  ocultarHuecos: true, rejilla: 'letras', soloUltimos: true, nombres: true, mejorDe: 5, puntosSet: 25, puntosUltimo: 15,
   criterio: CRITERIO
 };
 const datos = { partidos: new Map(), equipos: new Map(), ajustes: structuredClone(DE_SERIE) };
