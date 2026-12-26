@@ -12,6 +12,8 @@ import { agruparPuntos, crearPartida } from '../partida.js';
 import { abrirHoja, confirmar, elegir } from '../ui.js';
 import { elegirVideoDe, videoElegido } from '../videos.js';
 import { icono } from '../../../pc/src/utils/iconos.js';
+import { paraPlaya } from '../../../pc/src/utils/partido-marcador.js';
+import { retransmision } from '../retransmision.js';
 
 const CLAVE_MARCADOR = 'volleystats_marcador_playa'; // la misma que usa la app del PC
 const DE_JUGADOR = ['saque', 'recepcion', 'colocacion', 'ataque', 'bloqueo', 'defensa'];
@@ -23,6 +25,7 @@ let abierta = null; // acción que se está eligiendo: { tipo, elegido, detalle 
 let velocidad = 1;
 let bloqueoPantalla = null;
 let ultimoGuardadoVideo = 0;
+let soltarIndicador = null;
 
 export function registrarScouting() {
     router.register('scouting', async (contenido, { partidoId }) => {
@@ -39,12 +42,14 @@ export function registrarScouting() {
         raiz.addEventListener('click', alTocar);
         pintarVideo();
         pintar();
+        iniciarRetransmision();
         mantenerPantalla();
         document.addEventListener('visibilitychange', mantenerPantalla);
         window.addEventListener('pagehide', guardarPosicionAlSalir);
         window.addEventListener('beforeunload', guardarPosicionAlSalir);
         router.registerDestroy(() => {
             guardarPosicionAlSalir();
+            soltarIndicador?.();
             window.removeEventListener('pagehide', guardarPosicionAlSalir);
             window.removeEventListener('beforeunload', guardarPosicionAlSalir);
             document.removeEventListener('visibilitychange', mantenerPantalla);
@@ -53,6 +58,29 @@ export function registrarScouting() {
             teardownYoutubeTracking();
         });
     });
+}
+
+// ---- marcador de la retransmisión ----
+
+const claveRetransmision = () => `playa-${partida.partido.id}`;
+
+function iniciarRetransmision() {
+    const esta = partida;
+    soltarIndicador = retransmision.indicador(raiz.querySelector('.scout-retransmision'), claveRetransmision(), abrirRetransmision);
+    retransmision.abrir(claveRetransmision(), (invertido) => (partida === esta
+        ? paraPlaya({ acciones: esta.acciones, setActual: esta.set, marcadorLocal: esta.local, marcadorRival: esta.rival, equipoAlSaque: esta.saque }, invertido, getPrefs())
+        : null));
+}
+
+async function abrirRetransmision() {
+    const { jugador1_nombre: j1, jugador2_nombre: j2 } = partida.partido;
+    let soltar = null;
+    await abrirHoja({
+        titulo: 'Retransmisión',
+        html: '',
+        preparar: (hoja) => { soltar = retransmision.seccion(hoja.querySelector('.hoja-cuerpo'), claveRetransmision(), `${j1} / ${j2}`); }
+    });
+    soltar();
 }
 
 // Que la pantalla no se apague a mitad del partido. Se pierde al salir de la app y se vuelve a pedir.
@@ -83,6 +111,7 @@ function htmlBase() {
         <header class="scout-cabecera">
             <button class="boton-redondo" data-ir="dashboard" aria-label="Volver a los partidos">‹</button>
             <div class="scout-titulo"><strong>${nombreJ(1)} / ${nombreJ(2)}</strong><span>${escapeHtml([partido.torneo, partido.fase].filter(Boolean).join(' · '))}</span></div>
+            <div class="scout-retransmision"></div>
             <button class="boton-redondo" data-menu aria-label="Más opciones">⋯</button>
         </header>
         <button class="scout-marcador" data-marcador aria-label="Corregir marcador o saque"></button>
@@ -105,6 +134,7 @@ function htmlBase() {
 
 function pintar() {
     recordar();
+    retransmision.avisar(claveRetransmision());
     const sets = setsGanados(partida.acciones);
     raiz.querySelector('.scout-marcador').innerHTML = `
         <span class="lado">Nosotros${partida.saque === 'local' ? '<i>Saca</i>' : ''}</span>
@@ -339,12 +369,14 @@ async function abrirMenu() {
     const que = await elegir('Partido', [
         { valor: 'informe', texto: 'Ver informe' },
         { valor: 'notas', texto: 'Notas del partido' },
+        { valor: 'retransmision', texto: 'Retransmisión' },
         { valor: 'modo', texto: `Cambiar al modo ${MODOS[otro].toLowerCase()}` },
         ...(partido.video_tipo === 'local' && partido.video_url ? [{ valor: 'video', texto: 'Elegir otro archivo de vídeo' }] : []),
         { valor: 'finalizar', texto: 'Finalizar partido' }
     ]);
     if (que === 'informe') return router.navigate('informe', { partidoId: partido.id });
     if (que === 'notas') return editarNotas();
+    if (que === 'retransmision') return abrirRetransmision();
     if (que === 'video') return elegirVideoLocal();
     if (que === 'modo') {
         savePrefs({ modoEstadisticas: otro });

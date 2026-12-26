@@ -24,15 +24,26 @@ import { crearControladorIA } from '../../utils/ia-pista-ui.js';
 import { normalizarIaConfig, ladoEquipoEnAccion } from '../../utils/ia-pista-geometria.js';
 import { aplicarDesfasesAlGuardar } from '../../utils/ajustes-tiempo-pista.js';
 import { icono } from '../../utils/iconos.js';
+import { paraPista } from '../../utils/partido-marcador.js';
+import { htmlSeccionRetransmision, montarEnPagina, retransmision } from '../retransmision.js';
 
 let scoutingState = null;
 let iaController = null;
+let soltarRetransmision = null;
 let keyHandler = null;
 let speedHoldHandler = null;
 let whistleTimestamps = [];
 let mouseWhistleHandler = null;
 
 let ultimoGuardadoVideo = 0;
+
+const claveRetransmision = () => `pista-${scoutingState.partidoId}`;
+
+function iniciarRetransmisionPista() {
+    const estado = scoutingState;
+    soltarRetransmision?.();
+    soltarRetransmision = montarEnPagina(claveRetransmision(), estado.partido.equipo_nombre, (invertido) => (scoutingState === estado ? paraPista(estado, invertido) : null));
+}
 
 function guardarPosicionActual(forzar = false) {
     if (!scoutingState?.partido?.video_url) return;
@@ -353,6 +364,7 @@ export function registerScoutingPista() {
         }
         container.style.padding = '16px';
         renderScoutingUI(container);
+        iniciarRetransmisionPista();
         updateUI(); // aviso de rotación pendiente (de los dos equipos en modo complejo)
         setupVideoPlayer(container);
         abrirYoutubeDescargadoSiExiste();
@@ -367,6 +379,8 @@ export function registerScoutingPista() {
         if (acciones.length === 0 && !saqueInicialDelSet(1)) preguntarSaqueInicial();
         router.registerDestroy(() => {
             capturarEstadoVideoAlSalir();
+            soltarRetransmision?.();
+            soltarRetransmision = null;
             iaController?.destroy();
             iaController = null;
             window.removeEventListener('beforeunload', capturarEstadoVideoAlSalir);
@@ -487,6 +501,7 @@ function renderScoutingUI(container) {
                             <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">${icono('balon')}</div>
                         </div>
                     </div>
+                    <div id="indicador-retransmision"></div>
                     </div></div>
                     <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar set actual y pasar al siguiente">${icono('bandera')} Set</button>
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver informe estadístico DataVolley">${icono('grafico')} Informe</button>
@@ -2793,6 +2808,7 @@ function renderModals() {
                             ${(scoutingState.equipos || []).filter(e => Number(e.id) !== Number(scoutingState.partido.equipo_id)).map(e => `<option value="${e.id}">${escapeHtml(e.nombre)}</option>`).join('')}
                         </select>
                     </div>
+                    ${htmlSeccionRetransmision}
                 </div>
                 <div class="notes-footer">
                     <button id="btn-save-ajustes" class="btn btn-primary" style="width: 100%;">${icono('guardar')} Guardar Cambios</button>
@@ -3481,6 +3497,8 @@ async function finalizarSet({ confirmado = false } = {}) {
         equipo_al_saque: scoutingState.equipoAlSaque
     });
 
+    // el set cerrado y el marcador a cero, a la vez: la retransmisión no debe ver uno sin el otro
+    scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
     scoutingState.setActual++;
     scoutingState.marcadorLocal = 0;
     scoutingState.marcadorRival = 0;
@@ -3491,7 +3509,6 @@ async function finalizarSet({ confirmado = false } = {}) {
         resultado: `${scoutingState.marcadorLocal}-${scoutingState.marcadorRival}`
     });
 
-    scoutingState.acciones = await window.apiPista.getAccionesPista(scoutingState.partidoId);
     updateUI();
     refreshTimelineAndStats();
     const sacaNuevoSet = scoutingState.equipoAlSaque === 'local' ? (scoutingState.partido.equipo_nombre || 'Local') : (scoutingState.partido.rival_nombre || 'Rival');
@@ -3592,6 +3609,7 @@ async function updateScore(team, delta) {
 }
 
 function updateUI() {
+    retransmision.avisar(claveRetransmision());
     const pending = isRotationPending();
     const statsContainer = document.getElementById('stats-controls-container');
     const pendingBanner = document.getElementById('rotation-pending-banner');
@@ -4126,6 +4144,7 @@ function abrirEdicionAccion(id) {
 }
 
 function refreshTimelineAndStats() {
+    retransmision.avisar(claveRetransmision());
     // Timeline
     const container = document.getElementById('timeline-items');
     const timelineTitle = document.querySelector('.timeline-title');

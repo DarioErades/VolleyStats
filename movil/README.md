@@ -14,6 +14,10 @@ npm run red-local  # construye y sirve en la red de casa, puerto 5190
 
 `dist/` se publica tal cual en cualquier web con HTTPS. Por `http` en la red local se puede probar, pero sin instalación ni uso sin conexión.
 
+## Retransmisión
+
+En el menú del partido, «Retransmisión» lo vincula con un marcador de [MarcadorVoley](https://github.com/DarioErades/MarcadorVoley), que sigue solo los puntos, los sets y el saque. La dirección, el código y el vínculo (12 horas) se quedan en el dispositivo.
+
 ## Datos
 
 - Los partidos se guardan en el propio dispositivo (IndexedDB). Al borrar los datos del navegador se pierden: conviene guardar una copia desde Ajustes.

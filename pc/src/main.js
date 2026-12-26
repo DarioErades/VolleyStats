@@ -8,6 +8,7 @@ import './ipc-handlers.js';
 import './ipc-handlers-pista.js';
 import './ipc-handlers-ia-playa.js';
 import { iniciarNube, sincronizarAlSalir } from './nube.js';
+import { iniciarRetransmision } from './retransmision.js';
 // pa manejar shortcuts en Windows al instalar/desinstalar
 if (started) {
   app.quit();
@@ -184,6 +185,7 @@ app.whenReady().then(async () => {
   await initDatabase();
   await initDatabasePista();
   iniciarNube();
+  iniciarRetransmision();
   createWindow();
 
   app.on('activate', () => {

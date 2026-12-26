@@ -5,8 +5,11 @@ import { computeStats, describeEvent, exportPayload, resumenTiempoMuerto, pct, e
 import { alRecibirRemoto } from '../nube.js';
 import { icon, esc, toast, openSheet, confirmDlg, saveFile } from '../ui.js';
 import { openReport } from './report.js';
+import { retransmision } from '../retransmision.js';
+import { hojaRetransmision, indicadorRetransmision } from './retransmision.js';
 
 let root, m;
+let soltarIndicador = null;
 let open = null;        // { pid, skill } — fila con los resultados desplegados
 let suppress = false;   // ignora el clic que sigue a una pulsación larga
 let lpTimer = null;
@@ -38,7 +41,7 @@ function draw() {
     <header class="topbar">
       <div class="left">
         <button class="icon-btn" data-act="home" aria-label="Inicio">${icon('home')}</button>
-        <div class="live-match-id"><div class="live-team">${esc(m.team)}</div><div class="muted live-rival">vs ${esc(m.rival)}</div></div>
+        <div class="live-match-id"><div class="live-team">${esc(m.team)}</div><div class="muted live-rival">vs ${esc(m.rival)}</div><div class="retra-hueco"></div></div>
       </div>
       <div class="board">
         <div class="team-side local ${L.serving === 'local' ? 'serving' : ''}">
@@ -100,6 +103,8 @@ function draw() {
       </aside>
     </main>
   </div>`;
+  soltarIndicador?.();
+  soltarIndicador = indicadorRetransmision(root.querySelector('.retra-hueco'), m);
   const elRows = root.querySelector('.rows');
   const elSide = root.querySelector('.side');
   if (elRows && scrollRows) elRows.scrollTop = scrollRows;
@@ -547,6 +552,7 @@ function menuSheet() {
     html: `<div class="menu-list">
       <button class="btn" data-m="modo">${icon('flag', 22)} Modo de registro: ${m.modo === 'simple' ? 'Simple → cambiar a Complejo' : 'Complejo → cambiar a Simple'}</button>
       <button class="btn" data-m="serve">${icon('ball', 22)} Cambiar quién saca</button>
+      <button class="btn" data-m="retransmision">${icon('tv', 22)} Retransmisión</button>
       <button class="btn" data-m="endset">${icon('flag', 22)} Terminar el set ahora</button>
       <button class="btn" data-m="export">${icon('download', 22)} Exportar partido</button>
       <button class="btn" data-m="home">${icon('home', 22)} Salir al inicio</button>
@@ -564,6 +570,7 @@ function menuSheet() {
           toast(`Modo de registro: ${nuevo === 'simple' ? 'Simple' : 'Complejo'}`, 'good');
         }
         if (a === 'serve') { E.toggleServe(m); saveMatch(m); draw(); }
+        if (a === 'retransmision') hojaRetransmision(m);
         if (a === 'home') go('home');
         if (a === 'endset' && await confirmDlg({ title: `Terminar el set ${m.live.set}`, msg: `Marcador ${m.live.score.l} – ${m.live.score.r}.`, ok: 'Terminar set' })) closeSet();
         if (a === 'export') {
@@ -641,6 +648,7 @@ register('live', (r, nav) => {
   open = null;
   E.asegurarConfigLibero(m);
   draw();
+  retransmision.abrir(m.id);
   root.onclick = onClick;
   root.onpointerdown = onDown;
   root.onpointerup = onUp;
@@ -652,5 +660,5 @@ register('live', (r, nav) => {
       if (nuevo) { m = nuevo; draw(); }
     }
   });
-  return () => { quitarRemoto(); };
+  return () => { quitarRemoto(); soltarIndicador?.(); soltarIndicador = null; };
 });

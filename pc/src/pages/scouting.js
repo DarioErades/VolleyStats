@@ -13,8 +13,11 @@ import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultado
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
 import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../utils/video-posicion.js';
 import { icono } from '../utils/iconos.js';
+import { paraPlaya } from '../utils/partido-marcador.js';
+import { htmlSeccionRetransmision, montarEnPagina, retransmision } from './retransmision.js';
 
 let scoutingState = null;
+let soltarRetransmision = null;
 let keyHandler = null;
 let processSubtypeKey = null;
 let speedHoldHandler = null;
@@ -79,6 +82,15 @@ function restaurarEstadoVideoAlEntrar() {
     }
 }
 
+const claveRetransmision = () => `playa-${scoutingState.partidoId}`;
+
+function iniciarRetransmisionPlaya() {
+    const estado = scoutingState;
+    const { jugador1_nombre: j1, jugador2_nombre: j2 } = estado.partido;
+    soltarRetransmision?.();
+    soltarRetransmision = montarEnPagina(claveRetransmision(), `${j1} / ${j2}`, (invertido) => (scoutingState === estado ? paraPlaya(estado, invertido, getPrefs()) : null));
+}
+
 export function registerScouting() {
     router.register('scouting', async (container, params) => {
         const partido = await window.api.getPartido(params.partidoId);
@@ -118,6 +130,7 @@ export function registerScouting() {
 
         container.style.padding = '16px';
         renderScoutingUI(container);
+        iniciarRetransmisionPlaya();
         setupVideoPlayer(container);
         abrirYoutubeDescargadoSiExiste();
         restaurarEstadoVideoAlEntrar();
@@ -393,6 +406,7 @@ function renderScoutingUI(container) {
                         <span class="score" id="score-rival" title="Click Izq: +1 | Click Der: -1">${scoutingState.marcadorRival}</span>
                         <div class="server-indicator rival ${scoutingState.equipoAlSaque === 'rival' ? 'active' : ''}" id="server-rival">${icono('balon')}</div>
                     </div>
+                    <div id="indicador-retransmision"></div>
                 </div>
                 <div class="scouting-botones">
                     <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar el set actual y pasar al siguiente">${icono('bandera')} Set</button>
@@ -663,6 +677,7 @@ function renderScoutingUI(container) {
                             <button class="btn btn-secondary" id="btn-ajustes-elegir-local">Seleccionar...</button>
                         </div>
                     </div>
+                    ${htmlSeccionRetransmision}
                 </div>
                 <div class="notes-footer" style="display: flex; gap: 12px; justify-content: flex-end;">
                     <button class="btn btn-secondary" id="btn-ajustes-cancelar">Cancelar</button>
@@ -1238,6 +1253,8 @@ function setupActionPanelEvents(container) {
 
     router.registerDestroy(() => {
         capturarEstadoVideoAlSalir();
+        soltarRetransmision?.();
+        soltarRetransmision = null;
         window.removeEventListener('beforeunload', capturarEstadoVideoAlSalir);
         limpiarShortcuts();
         if (mouseWhistleHandler) document.removeEventListener('mousedown', mouseWhistleHandler);
@@ -1602,6 +1619,7 @@ function updateScore(team, delta) {
 
 function setServer(team) {
     scoutingState.equipoAlSaque = team;
+    retransmision.avisar(claveRetransmision());
     document.getElementById('server-local').classList.toggle('active', team === 'local');
     document.getElementById('server-rival').classList.toggle('active', team === 'rival');
 }
@@ -1612,6 +1630,7 @@ function textoSet() {
 }
 
 function updateScoreUI() {
+    retransmision.avisar(claveRetransmision());
     document.getElementById('score-local').textContent = scoutingState.marcadorLocal;
     document.getElementById('score-rival').textContent = scoutingState.marcadorRival;
     document.getElementById('set-label').textContent = textoSet();
@@ -1822,6 +1841,7 @@ async function registrarAccion(forceResult = null) {
 }
 
 function refreshTimelineAndStats() {
+    retransmision.avisar(claveRetransmision());
     const timelineItems = document.getElementById('timeline-items');
     const timelineTitle = document.querySelector('.timeline-title');
     timelineTitle.textContent = `Historial de Acciones (${scoutingState.acciones.filter(a => !esFinSet(a)).length})`;

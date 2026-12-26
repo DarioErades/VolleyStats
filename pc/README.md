@@ -21,6 +21,10 @@ Aplicación de escritorio multiplataforma para scouting, análisis táctico, ví
 - Explorador de partidos con carpetas y arrastrar/soltar.
 - Sincronización bidireccional con [**VolleyStats Nube**](../servidor-nube/README.md) e importación/exportación JSON compatible con [**VolleyStats Tablet**](../tablet/README.md).
 
+### Retransmisión
+- En **Ajustes** del partido, en pista y en playa, se vincula con un marcador de [MarcadorVoley](https://github.com/DarioErades/MarcadorVoley) y la emisión sigue sola el resultado. En playa los tiempos muertos se siguen poniendo a mano en el marcador.
+- El vínculo dura 12 horas y es solo de este ordenador. El código se guarda cifrado y las peticiones salen del proceso principal.
+
 ---
 
 ## Stack técnico
@@ -67,6 +71,7 @@ pc/
 │   ├── ipc-handlers.js         # Manejadores IPC de vóley playa y vídeo
 │   ├── ipc-handlers-pista.js   # Manejadores IPC de voleibol pista y vídeo
 │   ├── nube.js                 # Cliente de sincronización con VolleyStats Nube
+│   ├── retransmision.js        # Peticiones al marcador de la emisión y código cifrado
 │   ├── pages/                  # Vistas de playa y subcarpeta pista/
 │   ├── styles/                 # Hojas de estilo y temas claro/oscuro
 │   ├── utils/                  # Motores de cálculo, códigos, marcador, PDF y vídeo

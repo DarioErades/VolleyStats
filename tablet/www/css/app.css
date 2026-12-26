@@ -883,3 +883,43 @@ button.pt:active { transform: scale(0.9); }
 
 span > .ico { vertical-align: -0.15em; }
 .pt.timeout .ico { display: block; margin: auto; }
+
+/* ---------- Retransmisión (marcador de la emisión) ---------- */
+.retra { display: flex; flex-direction: column; gap: 14px; }
+.retra p { margin: 0; }
+.retra-nota { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.retra-form { display: flex; flex-direction: column; gap: 14px; }
+.retra-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.retra-form input { width: 100%; }
+.retra-form input[name="codigo"] { text-transform: uppercase; letter-spacing: .08em; }
+.retra-form input[name="codigo"]::placeholder { text-transform: none; letter-spacing: normal; }
+.retra-lista { display: flex; flex-direction: column; gap: 8px; }
+.retra-opcion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 10px 14px;
+  text-align: left; border-radius: 11px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--text); cursor: pointer;
+}
+.retra-opcion:hover { border-color: var(--accent); }
+.retra-opcion[aria-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.retra-opcion span, .retra-envio span { min-width: 0; overflow-wrap: anywhere; }
+.retra-opcion small, .retra-envio small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.retra-emision { display: inline-flex; align-items: center; gap: 5px; flex: none; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--good-ink); }
+.retra-aviso { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.45; background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.retra-aviso.mal { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.retra svg { flex: none; }
+.retra-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.retra-datos dt { font-size: 12.5px; color: var(--muted); }
+.retra-datos dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.retra-envio { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-radius: 11px; border: 1px solid var(--line-strong); }
+.retra-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.retra-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-strong); font-size: 13px; color: var(--muted); }
+.retra-indicador {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.retra-indicador svg { width: 16px; height: 16px; }
+.retra-indicador span { min-width: 62px; text-align: left; }
+.retra-indicador[data-envio="conectado"] svg, .retra-envio[data-envio="conectado"] svg { color: var(--good-ink); }
+.retra-indicador[data-envio="enviando"] svg, .retra-envio[data-envio="enviando"] svg { color: var(--accent); }
+.retra-indicador[data-envio="sin conexión"], .retra-envio[data-envio="sin conexión"] { border-color: var(--warn); border-style: dashed; }
+.retra-indicador[data-envio="error"], .retra-envio[data-envio="error"] { border-color: var(--bad); border-width: 2px; }
+.live .retra-hueco:not(:empty) { margin-top: 5px; }

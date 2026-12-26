@@ -72,7 +72,8 @@ function volcarIdb() {
       ultimoEquipoId: db.ultimoEquipoId || '',
       vistaLive: db.vistaLive || 'filas',
       nube: db.nube || {},
-      borrados: db.borrados || []
+      borrados: db.borrados || [],
+      retransmision: db.retransmision || {}
     });
     stMatches.clear();
     db.matches.forEach((m) => stMatches.put(limpiarPartidoDisco(m)));
@@ -132,7 +133,7 @@ function escribir() {
 // Avisos de cambios (la sincronización con la nube se programa al cambiar algo).
 const oyentes = new Set();
 export const alCambiar = (f) => { oyentes.add(f); return () => oyentes.delete(f); };
-const cambiado = () => oyentes.forEach((f) => { try { f(); } catch { /* nada */ } });
+const cambiado = (partidoId) => oyentes.forEach((f) => { try { f(partidoId); } catch { /* nada */ } });
 const marcarBorrado = (tipo, id) => {
   db.borrados = (db.borrados || []).filter((b) => !(b.tipo === tipo && b.id === id));
   db.borrados.push({ tipo, id, t: Date.now() });
@@ -146,14 +147,14 @@ export function saveMatch(m) {
   const i = db.matches.findIndex((x) => x.id === m.id);
   if (i < 0) db.matches.push(m); else db.matches[i] = m;
   escribir();
-  cambiado();
+  cambiado(m.id);
 }
 
 export function deleteMatch(id) {
   db.matches = db.matches.filter((m) => m.id !== id);
   marcarBorrado('partido', id);
   escribir();
-  cambiado();
+  cambiado(id);
 }
 
 export const listTeams = () => [...db.teams].sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -182,6 +183,14 @@ export function setNube(cambios) {
   db.nube = { ...(db.nube || {}), ...cambios };
   escribir();
 }
+
+// Marcador de la retransmisión: solo de este dispositivo, no va en los partidos ni se sube a la nube.
+export const getRetransmision = () => db.retransmision || {};
+export function setRetransmision(cambios) {
+  db.retransmision = { ...getRetransmision(), ...cambios };
+  escribir();
+}
+
 export const allMatches = () => db.matches;
 export const allTeams = () => db.teams;
 export const getBorrados = () => db.borrados || [];
