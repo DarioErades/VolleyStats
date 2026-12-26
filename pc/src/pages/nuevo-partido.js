@@ -3,6 +3,7 @@
 import { router } from '../router.js';
 import { showToast, formatDateInput, escapeHtml } from '../utils/helpers.js';
 import { FASES_TORNEO } from '../utils/constants.js';
+import { icono } from '../utils/iconos.js';
 
 export function registerNuevoPartido() {
     router.register('nuevo-partido', async (container) => {
@@ -71,12 +72,12 @@ export function registerNuevoPartido() {
                                     </div>
                                 </div>
                             </div>
-                            <p class="text-muted" style="font-size:12px; margin-top:-8px;">💡 Sugerencias de tu base de datos de jugadores. Puedes gestionarlos en la sección <strong>Jugadores</strong>.</p>
+                            <p class="text-muted" style="font-size:12px; margin-top:-8px;">${icono('idea')} Sugerencias de tu base de datos de jugadores. Puedes gestionarlos en la sección <strong>Jugadores</strong>.</p>
 
                             <hr style="border: none; border-top: 1px solid var(--border); margin: 24px 0;">
 
                             <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text-primary);">
-                                🎬 Vídeo del Partido
+                                ${icono('video')} Vídeo del Partido
                             </h3>
 
                             <div class="form-group">
@@ -102,7 +103,7 @@ export function registerNuevoPartido() {
                             <div class="form-group" id="local-input-group" style="display: none;">
                                 <label class="form-label">Archivo de Vídeo</label>
                                 <div class="flex gap-12 items-center">
-                                    <button type="button" class="btn btn-secondary" id="btn-seleccionar-video">📁 Seleccionar Archivo</button>
+                                    <button type="button" class="btn btn-secondary" id="btn-seleccionar-video">${icono('carpeta')} Seleccionar Archivo</button>
                                     <span id="video-file-name" class="text-muted" style="font-size: 13px;">Ningún archivo seleccionado</span>
                                 </div>
                                 <label class="setting-hint" style="display:block; margin-top:10px; cursor:pointer;"><input type="checkbox" id="input-detect-whistles"> Analizar localmente los silbatos para navegar con los botones laterales del ratón</label>
@@ -115,10 +116,10 @@ export function registerNuevoPartido() {
 
                             <div class="flex gap-12" style="margin-top: 24px;">
                                 <button type="submit" class="btn btn-primary btn-lg">
-                                    🏐 Crear y Empezar Scouting
+                                    ${icono('balon')} Crear y Empezar Scouting
                                 </button>
                                 <button type="button" class="btn btn-secondary btn-lg" id="btn-solo-crear">
-                                    💾 Solo Guardar
+                                    ${icono('guardar')} Solo Guardar
                                 </button>
                             </div>
                         </form>

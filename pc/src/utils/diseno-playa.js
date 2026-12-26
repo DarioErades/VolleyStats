@@ -4,10 +4,10 @@
 import { ANCHO_MIN, ANCHO_MAX } from './diseno-pista.js';
 
 export const PANELES_PLAYA = {
-    registro: { titulo: 'Registro', icono: '✍️', alto: 'auto' },
-    video: { titulo: 'Vídeo', icono: '🎬', alto: 'llenar' },
-    historial: { titulo: 'Historial de Acciones', icono: '📜', alto: 'llenar' },
-    estadisticas: { titulo: 'Estadísticas en vivo', icono: '📊', alto: 'auto' }
+    registro: { titulo: 'Registro', icono: 'registro', alto: 'auto' },
+    video: { titulo: 'Vídeo', icono: 'video', alto: 'llenar' },
+    historial: { titulo: 'Historial de Acciones', icono: 'pergamino', alto: 'llenar' },
+    estadisticas: { titulo: 'Estadísticas en vivo', icono: 'grafico', alto: 'auto' }
 };
 
 const panel = (id) => ({ id, alto: PANELES_PLAYA[id].alto, min: false });

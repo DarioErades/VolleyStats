@@ -1,6 +1,7 @@
 // Paneles del scouting de playa: se mueven arrastrando la cabecera, cambian de alto por el borde
 // inferior y de ancho por la barra entre columnas. El diseño se guarda solo en las preferencias.
 import { getPrefs, savePrefs } from '../utils/theme.js';
+import { icono } from '../utils/iconos.js';
 import { buscarModulo, moverModulo, cambiarModulo, cambiarAncho, ANCHO_MIN } from '../utils/diseno-pista.js';
 import { PANELES_PLAYA, disenoPlayaPorDefecto, normalizarDisenoPlaya } from '../utils/diseno-playa.js';
 
@@ -8,11 +9,11 @@ const ALTO_MIN = 80;
 const ANCHO_MIN_DER = 320;
 
 export function htmlPanel(id, contenido, { botones = '', fuera = '' } = {}) {
-    const { icono, titulo } = PANELES_PLAYA[id];
+    const { icono: dibujo, titulo } = PANELES_PLAYA[id];
     return `
         <section class="modulo" data-modulo="${id}">
             <header class="modulo-cabecera" draggable="true" title="Arrastra para mover el panel">
-                <span class="modulo-titulo">${icono} <span ${id === 'historial' ? 'class="timeline-title"' : ''}>${titulo}</span></span>
+                <span class="modulo-titulo">${icono(dibujo)} <span ${id === 'historial' ? 'class="timeline-title"' : ''}>${titulo}</span></span>
                 <span class="modulo-botones">
                     ${botones}
                     <button class="modulo-btn" data-minimizar title="Minimizar / desplegar" aria-label="Minimizar o desplegar ${titulo}">▁</button>

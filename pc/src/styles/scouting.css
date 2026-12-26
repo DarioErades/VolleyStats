@@ -756,7 +756,7 @@
 .attack-modal.floating-modal .notes-modal-content,
 .attack-modal.floating-modal .attack-modal-content {
     pointer-events: auto !important;
-    background: #0f172a !important;
+    background: var(--bg-card) !important;
     border: 2px solid var(--accent-primary) !important;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.9) !important;
 }

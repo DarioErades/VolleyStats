@@ -1,6 +1,7 @@
 // Selector de secciones para exportar a PDF: cada bloque exportable lleva data-pdf-sec="id"
 // (y opcionalmente data-pdf-label); el título se toma de su primer encabezado.
 import { escapeHtml } from './helpers.js';
+import { icono } from './iconos.js';
 
 const SELECTOR_TITULO = '.report-section-title, .section-title, h2, h3';
 
@@ -27,7 +28,7 @@ export function elegirSeccionesPdf(raiz, clave) {
         ov.className = 'modal-overlay';
         ov.innerHTML = `
             <div class="modal-card">
-                <h3 class="modal-title">📄 Exportar PDF</h3>
+                <h3 class="modal-title">${icono('documento', 18)} Exportar PDF</h3>
                 <p style="color: var(--text-secondary); margin: -8px 0 14px;">Elige qué módulos incluir:</p>
                 <div style="display: grid; gap: 8px; max-height: 50vh; overflow-y: auto;">
                     ${secciones.map(s => `
