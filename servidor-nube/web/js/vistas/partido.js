@@ -7,6 +7,7 @@ import { esc, pct, fPct, fNum, fFecha, kpi, tabla, calor, vacio, barraCodigos, j
 import { grafica, lienzo, color, COLORES } from '../graficas.js';
 import { evolucionMarcador, historial, estadisticasPartido, FUNDAMENTOS } from '../calculos.js';
 import { abrirModalPdf } from '../pdf.js';
+import { icono } from '../../lib/iconos.js';
 
 const ICONO_OCULTAR = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
@@ -143,7 +144,7 @@ export function vistaPartido(cont, ctx) {
         <div class="segmentado" id="sel-set"><button data-set="0" class="${!setSel ? 'activo' : ''}">Partido</button>${sets.map((s) => `<button data-set="${s}" class="${setSel === s ? 'activo' : ''}">Set ${s}</button>`).join('')}</div>
         ${listaFiltro.length ? `<div class="filtro-jugadores ${menuJugAbierto ? 'abierto' : ''}">
           <button type="button" class="btn btn-sm ${ocultos.size ? 'btn-activo' : ''}" id="btn-jugadores" aria-haspopup="true" aria-expanded="${menuJugAbierto}">
-            Ocultar jugadores${ocultos.size ? ` (${ocultos.size})` : ''} ▾
+            Ocultar jugadores${ocultos.size ? ` (${ocultos.size})` : ''} ${icono('desplegar', 13)}
           </button>
           <div class="menu-jugadores" role="menu">
             <div class="menu-jugadores-cab">
@@ -154,7 +155,7 @@ export function vistaPartido(cont, ctx) {
               ${listaFiltro.map((j) => {
                 const oculto = ocultos.has(j.dorsal);
                 return `<button type="button" class="jug-opcion ${oculto ? 'oculto' : ''}" data-alternar-jugador="${j.dorsal}">
-                  <span class="check-box">${oculto ? '' : '✓'}</span>
+                  <span class="check-box">${oculto ? '' : icono('ok', 12)}</span>
                   ${jugadorHtml(j.dorsal, j.nombre)}
                 </button>`;
               }).join('')}
@@ -171,7 +172,7 @@ export function vistaPartido(cont, ctx) {
 
       ${ocultosOrdenados.length ? `<div class="barra-ocultos">
         <span class="muted">Estadísticas globales sin contar a:</span>
-        ${ocultosOrdenados.map((d) => `<button type="button" class="chip acc chip-btn" data-mostrar-jugador="${d}" title="Volver a incluir en las estadísticas">${esc(etiquetaJug(d))} ✕</button>`).join('')}
+        ${ocultosOrdenados.map((d) => `<button type="button" class="chip acc chip-btn" data-mostrar-jugador="${d}" title="Volver a incluir en las estadísticas">${esc(etiquetaJug(d))} ${icono('cerrar', 12)}</button>`).join('')}
         <button type="button" class="btn btn-sm" data-mostrar-todos>Mostrar todos</button>
       </div>` : ''}
 
@@ -226,19 +227,19 @@ export function vistaPartido(cont, ctx) {
       ${filasTiempo.length && lado === 'local' ? `<div class="seccion"><h2>Puntos jugados</h2>${tTiempo.html}</div>` : ''}
 
       <div class="rejilla r2 seccion">
-        <div class="tarjeta"><h3>Lo más destacado</h3>${patrones.length ? patrones.map((x) => `<div class="patron"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('') : '<p class="muted">Nada fuera de lo normal.</p>'}</div>
+        <div class="tarjeta"><h3>Lo más destacado</h3>${patrones.length ? patrones.map((x) => `<div class="patron"><span>${icono(x.icon, 18)}</span><span>${esc(x.text)}</span></div>`).join('') : '<p class="muted">Nada fuera de lo normal.</p>'}</div>
         <div class="tarjeta"><div class="tarjeta-cab"><h3>Historial de puntos</h3>
           <div style="display:flex;align-items:center;gap:8px">
-            ${hist.some((h) => h.esFavorito) ? `<button type="button" class="btn btn-sm ${soloFavoritos ? 'btn-activo' : ''}" id="btn-favoritos">★ Solo favoritos</button>` : ''}
+            ${hist.some((h) => h.esFavorito) ? `<button type="button" class="btn btn-sm ${soloFavoritos ? 'btn-activo' : ''}" id="btn-favoritos">${icono('estrellaLlena', 13)} Solo favoritos</button>` : ''}
             <span class="muted">${histFiltrado.filter((h) => h.cerrado).length} puntos</span>
           </div></div>
           <div class="historial">${histFiltrado.map((h) => {
             const enlaceVid = h.videoTimestamp && p.video_url ? urlVideoEnSegundo(p.video_url, h.videoTimestamp) : '';
             return `<div class="rally ${h.ganador === 'local' ? 'gana' : h.ganador === 'rival' ? 'pierde' : ''}">
               <span class="marc">${h.marcador ? `${h.marcador.local}–${h.marcador.rival}` : '…'}</span>
-              <span class="acc">${h.esFavorito ? '<span title="Favorito">★</span>' : ''}${h.texto.map((t) => `<span>${esc(t)}</span>`).join('')}</span>
+              <span class="acc">${h.esFavorito ? `<span title="Favorito">${icono('estrellaLlena', 13)}</span>` : ''}${h.texto.map((t) => `<span>${esc(t)}</span>`).join('')}</span>
               <span class="muted mono" style="font-size:12px;display:flex;align-items:center;gap:6px">
-                ${enlaceVid ? `<a href="${esc(enlaceVid)}" target="_blank" rel="noopener" class="chip acc" title="Abrir vídeo en este punto">▶ ${formatoTiempo(h.videoTimestamp)}</a>` : ''}
+                ${enlaceVid ? `<a href="${esc(enlaceVid)}" target="_blank" rel="noopener" class="chip acc" title="Abrir vídeo en este punto">${icono('reproducir', 11)} ${formatoTiempo(h.videoTimestamp)}</a>` : ''}
                 S${h.set}${h.rotacion ? ` · R${h.rotacion}` : ''} · ${h.saqueInicio === 'local' ? 'saca' : 'recibe'}
               </span>
             </div>`;

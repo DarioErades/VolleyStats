@@ -2,6 +2,7 @@
 // Abre un diálogo para elegir alcance (partido o set) y secciones, construye un HTML A4 apaisado
 // autocontenido y lanza el diálogo de impresión del navegador ("Guardar como PDF").
 import { rendimientoPorRotacion, resumenSet } from '../lib/rallies-pista.js';
+import { icono } from '../lib/iconos.js';
 import { esc, pct, fPct, fNum, fFecha, COLORES_CODIGO } from './util.js';
 import { evolucionMarcador, historial, estadisticasPartido, FUNDAMENTOS } from './calculos.js';
 
@@ -70,7 +71,7 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
     ov.innerHTML = `<div class="modal-caja" role="dialog" aria-modal="true" aria-label="Exportar informe en PDF">
       <div class="modal-cab">
         <h3>Exportar informe en PDF</h3>
-        <button type="button" class="btn btn-sm btn-icono" data-cerrar aria-label="Cerrar">✕</button>
+        <button type="button" class="btn btn-sm btn-icono" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button>
       </div>
       <div class="modal-cuerpo">
         ${partido.modo_scouting === 'complejo' ? `
@@ -92,7 +93,7 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
           <div class="modal-bloque">
             <div class="modal-etq">Jugadores ocultos</div>
             <button type="button" class="check-fila ${aplicarOcultos ? 'on' : ''}" data-pocultos>
-              <span class="check-box">${aplicarOcultos ? '✓' : ''}</span>
+              <span class="check-box">${aplicarOcultos ? icono('ok', 13) : ''}</span>
               <span>Excluir ${esc(dorsalesOcultos.map((d) => `#${d}`).join(', '))} de las estadísticas</span>
             </button>
           </div>` : ''}
@@ -100,7 +101,7 @@ export function abrirModalPdf({ partido, rosterRival, ladoInicial = 'local', set
           <div class="modal-etq">Qué incluir</div>
           <div class="modal-checks">
             ${SECCIONES.map((x) => `<button type="button" class="check-fila ${sel.has(x.id) ? 'on' : ''}" data-sec="${x.id}">
-              <span class="check-box">${sel.has(x.id) ? '✓' : ''}</span>
+              <span class="check-box">${sel.has(x.id) ? icono('ok', 13) : ''}</span>
               <span>${x.label}</span>
             </button>`).join('')}
           </div>
@@ -340,7 +341,7 @@ function htmlPdf({ partido: p, rosterRival, lado, setSel, sel, ocultos = new Set
   </table></div>` : '';
 
   const patronesHtml = (patrones.length || p.notas) ? `<div class="${p.notas ? 'two' : ''}">
-    ${patrones.length ? `<div class="card panel"><h3>Lo más destacado</h3>${patrones.map((x) => `<div class="patron"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
+    ${patrones.length ? `<div class="card panel"><h3>Lo más destacado</h3>${patrones.map((x) => `<div class="patron"><span>${icono(x.icon, 16)}</span><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
     ${p.notas ? `<div class="card panel"><h3>Notas</h3><p style="white-space:pre-wrap;margin:0">${esc(p.notas)}</p></div>` : ''}
   </div>` : '';
 

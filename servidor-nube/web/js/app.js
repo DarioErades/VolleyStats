@@ -1,6 +1,7 @@
 // Enrutado por hash y estructura común (cabecera, navegación, menú de usuario).
 import { api, sesion } from './api.js';
 import { estado, cargarYo, cargarClub, club, elegirClub, equipoPorDefecto, equipoPorClave, recordarEquipo, equipos } from './estado.js';
+import { icono } from '../lib/iconos.js';
 import { esc, cargando, toast, vacio } from './util.js';
 import { destruirTodas } from './graficas.js';
 import { vistaAcceso } from './vistas/acceso.js';
@@ -47,10 +48,10 @@ function cabecera(r, eq) {
     <div class="cabecera-der">
       ${lista.length > 1 && eq ? `<select id="sel-equipo" aria-label="Equipo">${lista.map((e) => `<option value="${esc(e.clave)}" ${e.clave === eq.clave ? 'selected' : ''}>${esc(e.nombre)} (${e.partidos.length})</option>`).join('')}</select>` : ''}
       <div class="menu-usuario" id="menu-usuario">
-        <button class="btn btn-sm" id="btn-menu" aria-haspopup="true">${esc(c?.nombre || 'Mi cuenta')} ▾</button>
+        <button class="btn btn-sm" id="btn-menu" aria-haspopup="true">${esc(c?.nombre || 'Mi cuenta')} ${icono('desplegar', 13)}</button>
         <div class="desplegable" role="menu">
           <div class="info">${esc(estado.yo?.usuario.nombre)}<br>${esc(estado.yo?.usuario.email)}</div>
-          ${(estado.yo?.clubs || []).map((x) => `<button data-club="${x.id}">${x.id === c?.id ? '✓ ' : ''}${esc(x.nombre)}</button>`).join('')}
+          ${(estado.yo?.clubs || []).map((x) => `<button data-club="${x.id}">${x.id === c?.id ? `${icono('ok', 13)} ` : ''}${esc(x.nombre)}</button>`).join('')}
           <a href="#/club">Club y dispositivos</a>
           <a href="#/clubs">Crear o unirse a un club</a>
           <button id="btn-recargar">Actualizar datos</button>

@@ -216,6 +216,8 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rally.gana .marc { color: var(--ok); }
 .rally.pierde .marc { color: var(--bad); }
 .historial { max-height: 540px; overflow: auto; }
+.icono { flex: none; vertical-align: -0.15em; }
+.patron .icono { color: var(--accent); }
 .patron { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .patron:last-child { border-bottom: 0; }
 
