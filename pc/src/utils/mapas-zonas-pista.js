@@ -1,6 +1,7 @@
 // Mapas de direcciones (trayectorias vectoriales) y mapas de calor por zonas (1-9) y subzonas (A-D)
 // estilo Data Volley 4 para vóley pista. Renderizado en SVG puro para verse igual en pantalla y PDF.
 import { agruparRallies } from './rallies-pista.js';
+import { icono } from './iconos.js';
 
 // Disposición oficial de las 9 zonas Data Volley vistas desde la línea de fondo hacia la red:
 // Delanteros (0-3 m): 4 - 3 - 2 | Centro (3-6 m): 7 - 8 - 9 | Fondo (6-9 m): 5 - 6 - 1
@@ -489,11 +490,11 @@ export function montarPanelMapasZonas(contenedor, acciones, jugadores = [], { co
       <div class="dv-zonas-panel">
         <div class="dv-zonas-controles" data-no-pdf style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px">
           <select data-filtro="tipo" class="form-input" style="width:auto;min-width:125px;padding:5px 8px;font-size:12px">
-            <option value="ataque" ${estado.tipo === 'ataque' ? 'selected' : ''}>💥 Ataque</option>
-            <option value="saque" ${estado.tipo === 'saque' ? 'selected' : ''}>🏐 Saque</option>
-            <option value="recepcion" ${estado.tipo === 'recepcion' ? 'selected' : ''}>🤲 Recepción</option>
-            <option value="defensa" ${estado.tipo === 'defensa' ? 'selected' : ''}>🏊 Defensa</option>
-            <option value="freeball" ${estado.tipo === 'freeball' ? 'selected' : ''}>🎯 Free Ball</option>
+            <option value="ataque" ${estado.tipo === 'ataque' ? 'selected' : ''}>Ataque</option>
+            <option value="saque" ${estado.tipo === 'saque' ? 'selected' : ''}>Saque</option>
+            <option value="recepcion" ${estado.tipo === 'recepcion' ? 'selected' : ''}>Recepción</option>
+            <option value="defensa" ${estado.tipo === 'defensa' ? 'selected' : ''}>Defensa</option>
+            <option value="freeball" ${estado.tipo === 'freeball' ? 'selected' : ''}>Free Ball</option>
           </select>
           <select data-filtro="dorsal" class="form-input" style="width:auto;min-width:130px;padding:5px 8px;font-size:12px">
             <option value="">Todos los jugadores</option>
@@ -520,8 +521,8 @@ export function montarPanelMapasZonas(contenedor, acciones, jugadores = [], { co
             <option value="error" ${estado.resultado === 'error' ? 'selected' : ''}>Errores / Bloq. (= y /)</option>
           </select>
           <div style="display:flex;gap:4px;margin-left:auto;flex-wrap:wrap">
-            <button type="button" class="btn btn-sm ${estado.agrupado ? 'btn-primary' : 'btn-secondary'}" data-toggle="agrupado" title="Agrupar trayectorias repetidas por porcentaje">${estado.agrupado ? '📊 Líneas %' : '🏹 Flechas'}</button>
-            <button type="button" class="btn btn-sm ${estado.metrica === 'eficacia' ? 'btn-primary' : 'btn-secondary'}" data-toggle="metrica" title="Cambiar color del mapa entre volumen (%) y eficacia (%)">${estado.metrica === 'eficacia' ? '🎯 Eficacia %' : '🔥 Volumen %'}</button>
+            <button type="button" class="btn btn-sm ${estado.agrupado ? 'btn-primary' : 'btn-secondary'}" data-toggle="agrupado" title="Agrupar trayectorias repetidas por porcentaje">${estado.agrupado ? `${icono('grafico')} Líneas %` : `${icono('trayectorias')} Flechas`}</button>
+            <button type="button" class="btn btn-sm ${estado.metrica === 'eficacia' ? 'btn-primary' : 'btn-secondary'}" data-toggle="metrica" title="Cambiar color del mapa entre volumen (%) y eficacia (%)">${estado.metrica === 'eficacia' ? `${icono('objetivo')} Eficacia %` : `${icono('racha')} Volumen %`}</button>
             <button type="button" class="btn btn-sm ${estado.detalleSubzonas ? 'btn-primary' : 'btn-secondary'}" data-toggle="subzonas" title="Dividir cada zona en sus 4 subzonas A, B, C y D">${estado.detalleSubzonas ? '⊞ Subzonas A-D' : '田 9 Zonas'}</button>
           </div>
         </div>

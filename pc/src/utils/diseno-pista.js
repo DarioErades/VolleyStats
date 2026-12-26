@@ -6,25 +6,25 @@
 
 // modos: en qué modo de scouting existe. obligatorio: modos en los que no se puede quitar.
 export const MODULOS_PISTA = {
-  video: { titulo: 'Vídeo', icono: '🎬', alto: 'llenar' },
+  video: { titulo: 'Vídeo', icono: 'video', alto: 'llenar' },
   // con el módulo a la vista el marcador sale de la barra superior (en el modo toma, esa barra se oculta)
-  marcador: { titulo: 'Marcador', icono: '🏆', alto: 'auto' },
-  historial: { titulo: 'Historial de acciones', icono: '📜', alto: 220 },
-  estadisticas: { titulo: 'Estadísticas en vivo', icono: '📊', alto: 200 },
+  marcador: { titulo: 'Marcador', icono: 'trofeo', alto: 'auto' },
+  historial: { titulo: 'Historial de acciones', icono: 'pergamino', alto: 220 },
+  estadisticas: { titulo: 'Estadísticas en vivo', icono: 'grafico', alto: 200 },
   // en modo complejo lleva el campo entero: el rival arriba y nuestro equipo abajo
-  campo: { titulo: 'Campo y rotaciones', icono: '🏐', alto: 'auto' },
-  registro: { titulo: 'Registro', icono: '✍️', alto: 'auto', obligatorio: ['complejo', 'avanzado'] },
-  ayuda: { titulo: 'Ayuda de códigos', icono: '❔', alto: 'auto', modos: ['complejo', 'avanzado'] },
-  mapaZonas: { titulo: 'Mapa de zonas DataVolley', icono: '🗺️', alto: 'auto' },
-  puntos: { titulo: 'Puntos del set', icono: '🔢', alto: 'auto' },
-  resumenSet: { titulo: 'Resumen del set', icono: '📋', alto: 'auto' },
-  rotaciones: { titulo: 'Rendimiento por rotación', icono: '🔄', alto: 'auto' },
-  reparto: { titulo: 'Reparto de ataque', icono: '💥', alto: 'auto' },
-  estadisticasRival: { titulo: 'Estadísticas del rival', icono: '📈', alto: 200, modos: ['complejo'] },
-  iaAtaques: { titulo: 'IA Ataques y Tiempos', icono: '🤖', alto: 'auto', modos: ['avanzado'] },
-  ultimas: { titulo: 'Últimas acciones', icono: '⏪', alto: 'auto' },
-  notas: { titulo: 'Notas del partido', icono: '📝', alto: 160 },
-  atajos: { titulo: 'Atajos de teclado', icono: '⌨️', alto: 'auto' }
+  campo: { titulo: 'Campo y rotaciones', icono: 'balon', alto: 'auto' },
+  registro: { titulo: 'Registro', icono: 'registro', alto: 'auto', obligatorio: ['complejo', 'avanzado'] },
+  ayuda: { titulo: 'Ayuda de códigos', icono: 'ayuda', alto: 'auto', modos: ['complejo', 'avanzado'] },
+  mapaZonas: { titulo: 'Mapa de zonas DataVolley', icono: 'mapa', alto: 'auto' },
+  puntos: { titulo: 'Puntos del set', icono: 'numero', alto: 'auto' },
+  resumenSet: { titulo: 'Resumen del set', icono: 'lista', alto: 'auto' },
+  rotaciones: { titulo: 'Rendimiento por rotación', icono: 'recargar', alto: 'auto' },
+  reparto: { titulo: 'Reparto de ataque', icono: 'ataque', alto: 'auto' },
+  estadisticasRival: { titulo: 'Estadísticas del rival', icono: 'tendencia', alto: 200, modos: ['complejo'] },
+  iaAtaques: { titulo: 'IA Ataques y Tiempos', icono: 'ia', alto: 'auto', modos: ['avanzado'] },
+  ultimas: { titulo: 'Últimas acciones', icono: 'historial', alto: 'auto' },
+  notas: { titulo: 'Notas del partido', icono: 'notas', alto: 160 },
+  atajos: { titulo: 'Atajos de teclado', icono: 'teclado', alto: 'auto' }
 };
 
 export const ANCHO_MIN = 260;

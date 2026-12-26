@@ -1,5 +1,6 @@
 import { escapeHtml } from './helpers.js';
 import { etiquetaVelocidadColocacion } from './ia-pista-geometria.js';
+import { icono } from './iconos.js';
 
 const COLOR_VEL = {
   rapida: '#10b981',
@@ -37,7 +38,7 @@ export function montarMapaTrayectoriasColocacion(container, acciones, roster = [
   if (!container) return;
   const conDatos = filtrarTrayectoriasColocacion(acciones, {});
   if (!conDatos.length) {
-    container.innerHTML = '<p class="report-stat-sublabel">Aún no hay trayectorias de colocación analizadas en este partido. Puedes medirlas desde la pantalla <strong>🤖 IA → 🎈 Colocación</strong>.</p>';
+    container.innerHTML = `<p class="report-stat-sublabel">Aún no hay trayectorias de colocación analizadas en este partido. Puedes medirlas desde la pantalla <strong>${icono('ia')} IA → ${icono('trayectorias')} Colocación</strong>.</p>`;
     return;
   }
 
@@ -103,9 +104,9 @@ export function montarMapaTrayectoriasColocacion(container, acciones, roster = [
       <div class="tray-col-resumen">
         <div class="tray-col-stat"><strong>${total}</strong> colocaciones</div>
         <div class="tray-col-stat">Vuelo medio: <strong>${mediaVuelo} s</strong></div>
-        <div class="tray-col-stat" style="border-color:#10b981;">🟢 Rápida: <strong>${nRap}</strong> (${pct(nRap)})</div>
-        <div class="tray-col-stat" style="border-color:#38bdf8;">🔵 Media: <strong>${nMed}</strong> (${pct(nMed)})</div>
-        <div class="tray-col-stat" style="border-color:#f59e0b;">🟠 Bola alta: <strong>${nAlt}</strong> (${pct(nAlt)})</div>
+        <div class="tray-col-stat" style="border-color:#10b981;"><i class="punto-leyenda" style="background:#10b981"></i> Rápida: <strong>${nRap}</strong> (${pct(nRap)})</div>
+        <div class="tray-col-stat" style="border-color:#38bdf8;"><i class="punto-leyenda" style="background:#38bdf8"></i> Media: <strong>${nMed}</strong> (${pct(nMed)})</div>
+        <div class="tray-col-stat" style="border-color:#f59e0b;"><i class="punto-leyenda" style="background:#f59e0b"></i> Bola alta: <strong>${nAlt}</strong> (${pct(nAlt)})</div>
       </div>
       <div class="tray-col-svg-wrap">
         <svg viewBox="0 0 1000 562" style="width:100%;height:auto;display:block;">

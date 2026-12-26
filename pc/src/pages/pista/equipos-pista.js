@@ -305,8 +305,8 @@ function renderRosterPanel() {
                         </td>
                         <td>
                             <div class="roster-acciones">
-                                <button class="boton-icono btn-save-jug" data-id="${j.id}" title="Guardar" aria-label="Guardar">✓</button>
-                                <button class="boton-icono btn-cancel-jug" data-id="${j.id}" title="Cancelar" aria-label="Cancelar">✕</button>
+                                <button class="boton-icono btn-save-jug" data-id="${j.id}" title="Guardar" aria-label="Guardar">${icono('ok')}</button>
+                                <button class="boton-icono btn-cancel-jug" data-id="${j.id}" title="Cancelar" aria-label="Cancelar">${icono('cerrar')}</button>
                             </div>
                         </td>
                     </tr>

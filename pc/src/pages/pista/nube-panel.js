@@ -1,5 +1,6 @@
 // Tarjeta de Ajustes para vincular el escritorio con VolleyStats Nube y ver el estado de la sincronización.
 import { showToast } from '../../utils/helpers.js';
+import { icono } from '../../utils/iconos.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -13,7 +14,7 @@ function cuando(t) {
 
 export function tarjetaNube() {
   return `<div class="card settings-card" style="margin-bottom:16px; padding:20px;" id="tarjeta-nube">
-    <h3 class="settings-section-title" style="margin-bottom:16px;">☁️ Nube (sincronizar con tablets, otros ordenadores y la web)</h3>
+    <h3 class="settings-section-title" style="margin-bottom:16px;">${icono('nube', 18)} Nube (sincronizar con tablets, otros ordenadores y la web)</h3>
     <div id="nube-cuerpo"><span class="setting-hint">Cargando…</span></div>
   </div>`;
 }
@@ -81,7 +82,7 @@ export async function montarNube(container) {
         </div>
         <div style="display:flex; gap:8px">
           <button class="btn btn-secondary" id="nube-web">Abrir web</button>
-          <button class="btn btn-primary" id="nube-sync" ${s.sincronizando || !s.clubId ? 'disabled' : ''}>${s.sincronizando ? 'Sincronizando…' : '🔄 Sincronizar ahora'}</button>
+          <button class="btn btn-primary" id="nube-sync" ${s.sincronizando || !s.clubId ? 'disabled' : ''}>${s.sincronizando ? 'Sincronizando…' : `${icono('recargar')} Sincronizar ahora`}</button>
         </div>
       </div>`;
     cuerpo.querySelector('#nube-desvincular').addEventListener('click', async () => {
