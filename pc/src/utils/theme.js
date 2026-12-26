@@ -21,9 +21,25 @@ export const ACCENT_PRESETS = [
     { name: 'Lima', value: '#84cc16' }
 ];
 
+// 'dark' y 'light' conservan su nombre para no perder lo que cada uno ya tenía elegido
+export const TEMAS = [
+    { id: 'dark', base: 'dark', nombre: 'Noche', desc: 'Azul oscuro, el de siempre', icono: 'luna', fondo: '#060a12', panel: '#0d1524', borde: '#24324f', texto: '#e4ecf8' },
+    { id: 'grafito', base: 'dark', nombre: 'Grafito', desc: 'Gris neutro, cansa menos', icono: 'luna', fondo: '#121314', panel: '#1c1d1f', borde: '#393b3f', texto: '#ececee' },
+    { id: 'light', base: 'light', nombre: 'Pabellón', desc: 'Claro y con contraste', icono: 'sol', fondo: '#e9eef5', panel: '#ffffff', borde: '#c3cfdf', texto: '#0d1830' },
+    { id: 'arena', base: 'light', nombre: 'Arena', desc: 'Claro cálido, para el sol', icono: 'sol', fondo: '#f1eadd', panel: '#fffcf5', borde: '#d8cab0', texto: '#2b2113' },
+    { id: 'auto', nombre: 'Automático', desc: 'Sigue al sistema', icono: 'portatil' }
+];
+
+const sistemaClaro = window.matchMedia?.('(prefers-color-scheme: light)');
+
+export function temaAplicado(id) {
+    const elegido = id === 'auto' ? (sistemaClaro?.matches ? 'light' : 'dark') : id;
+    return TEMAS.find(t => t.id === elegido) || TEMAS[0];
+}
+
 const DEFAULT_PREFS = {
     uiStyle: 'nuevo',    // 'nuevo' | 'clasico'
-    theme: 'dark',       // 'dark' | 'light'
+    theme: 'dark',       // id de TEMAS
     accentPlaya: '#f59e0b', // Ámbar por defecto para Playa
     accentPista: '#3b82f6', // Azul por defecto para Pista
     density: 'normal',   // 'normal' | 'compact'
@@ -137,6 +153,12 @@ function hexToRgb(hex) {
     };
 }
 
+function luminancia(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const [lr, lg, lb] = [r, g, b].map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
 function shade(hex, percent) {
     const { r, g, b } = hexToRgb(hex);
     const t = percent < 0 ? 0 : 255;
@@ -152,7 +174,10 @@ export function applyPrefs(prefs = getPrefs()) {
 
     // modo claro/oscuro
     root.setAttribute('data-ui', prefs.uiStyle === 'clasico' ? 'clasico' : 'nuevo');
-    root.setAttribute('data-theme', prefs.theme);
+    const tema = temaAplicado(prefs.theme);
+    root.setAttribute('data-theme', tema.base);
+    root.setAttribute('data-paleta', tema.id);
+    root.style.colorScheme = tema.base;
     root.setAttribute('data-density', prefs.density);
     root.setAttribute('data-font-scale', prefs.fontScale || 'normal');
     root.setAttribute('data-reduce-motion', prefs.reduceMotion ? 'true' : 'false');
@@ -164,6 +189,7 @@ export function applyPrefs(prefs = getPrefs()) {
     
     const { r, g, b } = hexToRgb(accent);
     root.style.setProperty('--accent-primary', accent);
+    root.style.setProperty('--sobre-acento', luminancia(accent) > 0.3 ? '#14100a' : '#ffffff');
     root.style.setProperty('--accent-primary-hover', shade(accent, -0.15));
     root.style.setProperty('--accent-primary-glow', `rgba(${r}, ${g}, ${b}, 0.3)`);
     root.style.setProperty('--text-accent', accent);
@@ -183,4 +209,5 @@ function fijarModoInicial() {
 export function initTheme() {
     fijarModoInicial();
     applyPrefs(getPrefs());
+    sistemaClaro?.addEventListener('change', () => applyPrefs());
 }

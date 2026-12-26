@@ -2,10 +2,12 @@
 
 import { router } from '../router.js';
 import { escapeHtml, formatDate, showToast } from '../utils/helpers.js';
-import { getPrefs, savePrefs, PREFS_PLAYA, ACCENT_PRESETS } from '../utils/theme.js';
+import { getPrefs, savePrefs, PREFS_PLAYA } from '../utils/theme.js';
+import { htmlSelectorTema, enlazarSelectorTema } from '../utils/selector-tema.js';
 import { renderKeybindings, bindKeybindings } from '../utils/settings-ui.js';
 import { MODOS } from '../utils/modos-playa.js';
 import { version } from '../../package.json';
+import { icono } from '../utils/iconos.js';
 
 let seccionActual = 'apariencia';
 
@@ -39,15 +41,8 @@ const numero = (prefs, pref, min, max, unidad, nombre) => `
 
 const SECCIONES = {
     apariencia: {
-        titulo: '🎨 Apariencia',
-        html: (prefs) => tarjeta('Aspecto', [
-            fila('Estilo de interfaz', 'Tema nuevo (estilo profesional de análisis) o el tema viejo de la app', opciones(prefs, 'uiStyle', [['nuevo', '✨ Nuevo'], ['clasico', '🕹️ Viejo']])),
-            fila('Tema', 'Modo claro u oscuro', opciones(prefs, 'theme', [['dark', '🌙 Oscuro'], ['light', '☀️ Claro']])),
-            fila('Color de acento', 'Color de botones y resaltados en vóley playa', `
-                <div class="accent-picker">
-                    ${ACCENT_PRESETS.map(c => `<button class="accent-swatch ${prefs.accent.toLowerCase() === c.value ? 'active' : ''}" data-accent="${c.value}" title="${c.name}" aria-label="Color ${c.name}" style="background:${c.value};"></button>`).join('')}
-                    <label class="accent-swatch accent-custom" title="Color personalizado"><input type="color" id="accent-custom-input" value="${prefs.accent}" aria-label="Color personalizado">🎨</label>
-                </div>`),
+        titulo: `${icono('paleta')} Apariencia`,
+        html: (prefs) => tarjeta('Tema', htmlSelectorTema('vóley playa')) + tarjeta('Lectura', [
             fila('Tamaño de texto', 'Mejora la lectura en pantallas pequeñas o a distancia', opciones(prefs, 'fontScale', [['compact', 'Pequeño'], ['normal', 'Normal'], ['large', 'Grande']])),
             fila('Densidad', 'Espaciado de la interfaz', opciones(prefs, 'density', [['normal', 'Normal'], ['compact', 'Compacta']])),
             fila('Reducir animaciones', 'Una interfaz más estable durante el scouting', interruptor(prefs, 'reduceMotion', 'Reducir animaciones'))
@@ -60,7 +55,7 @@ const SECCIONES = {
             </div>`)
     },
     scouting: {
-        titulo: '📋 Scouting',
+        titulo: `${icono('lista')} Scouting`,
         html: (prefs) => tarjeta('Modo de estadísticas', fila(
             'Simple o avanzado',
             'Simple: uno o dos toques por acción y un informe rápido. Avanzado: golpe, dirección y cómo queda cada balón. Los partidos ya apuntados se conservan en los dos',
@@ -73,12 +68,12 @@ const SECCIONES = {
         ].join('')) + tarjeta('Sets', [
             fila('Puntos por set', 'Primer y segundo set, siempre con dos de ventaja', numero(prefs, 'puntosSet', 1, 99, 'puntos', 'Puntos por set')),
             fila('Puntos del set decisivo', 'Tercer set', numero(prefs, 'puntosSetDecisivo', 1, 99, 'puntos', 'Puntos del set decisivo')),
-            fila('Avisar cuando el set esté ganado', 'Muestra un aviso para que lo cierres con «🏁 Set»', interruptor(prefs, 'avisarFinSet', 'Avisar cuando el set esté ganado')),
+            fila('Avisar cuando el set esté ganado', `Muestra un aviso para que lo cierres con «Set»`, interruptor(prefs, 'avisarFinSet', 'Avisar cuando el set esté ganado')),
             fila('Saque al empezar cada set', 'Se puede cambiar en el partido pulsando el balón del marcador', opciones(prefs, 'saqueInicial', [['local', 'Nosotros'], ['rival', 'Rival']]))
-        ].join('')) + tarjeta('Paneles', fila('Tamaño y posición de los paneles', 'Vuelve a la distribución original, con y sin vídeo', '<button class="btn btn-secondary" id="btn-reset-paneles">↺ Restablecer</button>'))
+        ].join('')) + tarjeta('Paneles', fila('Tamaño y posición de los paneles', 'Vuelve a la distribución original, con y sin vídeo', `<button class="btn btn-secondary" id="btn-reset-paneles">${icono('restablecer')} Restablecer</button>`))
     },
     video: {
-        titulo: '🎬 Vídeo',
+        titulo: `${icono('video')} Vídeo`,
         html: (prefs) => tarjeta('Reproducción', [
             fila('Salto de vídeo', 'Lo que avanza o retrocede con el teclado', numero(prefs, 'videoSeekSeconds', 1, 60, 'segundos', 'Salto de vídeo')),
             fila('Velocidad inicial', 'Se aplica al abrir un scouting', `<select class="form-input ajuste-select" data-pref="videoDefaultSpeed" aria-label="Velocidad inicial">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(prefs.videoDefaultSpeed) === v ? 'selected' : ''}>${v}×</option>`).join('')}</select>`)
@@ -87,18 +82,18 @@ const SECCIONES = {
             fila('Margen después', 'Cuánto sigue el corte tras la jugada', numero(prefs, 'clipDespues', 0, 10, 'segundos', 'Margen después')),
             fila('Incluir el marcador', 'Se puede cambiar en cada vídeo', interruptor(prefs, 'clipMarcador', 'Incluir el marcador')),
             fila('Mostrar las acciones de cada punto', 'Una tarjeta con la secuencia de la jugada', interruptor(prefs, 'clipAcciones', 'Mostrar las acciones de cada punto'))
-        ].join('')) + tarjeta('Vídeos de YouTube descargados', fila('Vaciar la caché', 'Libera espacio. Se comparte con pista, y se volverán a descargar cuando hagan falta', '<button class="btn btn-secondary" id="btn-clear-yt-cache">🗑️ Vaciar</button>'))
+        ].join('')) + tarjeta('Vídeos de YouTube descargados', fila('Vaciar la caché', 'Libera espacio. Se comparte con pista, y se volverán a descargar cuando hagan falta', `<button class="btn btn-secondary" id="btn-clear-yt-cache">${icono('eliminar')} Vaciar</button>`))
     },
     atajos: {
-        titulo: '⌨️ Atajos',
+        titulo: `${icono('teclado')} Atajos`,
         html: () => `<input type="search" class="form-input ajustes-buscar" id="buscar-atajo" placeholder="Buscar un atajo…" aria-label="Buscar un atajo">${renderKeybindings('playa')}`
     },
     datos: {
-        titulo: '💾 Datos',
+        titulo: `${icono('guardar')} Datos`,
         html: (prefs) => tarjeta('Copias de seguridad de playa', [
-            fila('Exportar copia de seguridad', `Guarda todos tus partidos y acciones en un archivo .db. ${prefs.ultimaCopiaPlaya ? `Última copia: ${escapeHtml(formatDate(prefs.ultimaCopiaPlaya))}` : 'Todavía no consta ninguna copia'}`, '<button class="btn btn-primary" id="btn-backup-db">📤 Exportar</button>'),
-            fila('Restaurar copia de seguridad', 'Sustituye los datos actuales por una copia anterior (la app se reiniciará)', '<button class="btn btn-secondary btn-peligro" id="btn-restore-db">📥 Restaurar</button>')
-        ].join('')) + tarjeta('Ajustes', fila('Restablecer los ajustes', 'Apariencia, scouting, vídeo y atajos de playa vuelven a su valor original. No borra partidos ni toca los atajos de pista', '<button class="btn btn-secondary" id="btn-reset-ajustes">↺ Restablecer</button>'))
+            fila('Exportar copia de seguridad', `Guarda todos tus partidos y acciones en un archivo .db. ${prefs.ultimaCopiaPlaya ? `Última copia: ${escapeHtml(formatDate(prefs.ultimaCopiaPlaya))}` : 'Todavía no consta ninguna copia'}`, `<button class="btn btn-primary" id="btn-backup-db">${icono('exportar')} Exportar</button>`),
+            fila('Restaurar copia de seguridad', 'Sustituye los datos actuales por una copia anterior (la app se reiniciará)', `<button class="btn btn-secondary btn-peligro" id="btn-restore-db">${icono('importar')} Restaurar</button>`)
+        ].join('')) + tarjeta('Ajustes', fila('Restablecer los ajustes', 'Apariencia, scouting, vídeo y atajos de playa vuelven a su valor original. No borra partidos ni toca los atajos de pista', `<button class="btn btn-secondary" id="btn-reset-ajustes">${icono('restablecer')} Restablecer</button>`))
             + tarjeta('Acerca de', fila('VolleyStats', 'Scouting de vóley playa y pista', `<span class="setting-label">v${version}</span>`))
     }
 };
@@ -119,7 +114,7 @@ function renderPage(container) {
                     <h1 class="page-title">Ajustes</h1>
                     <p class="page-subtitle">Vóley playa · los cambios se guardan solos</p>
                 </div>
-                ${partido ? '<button class="btn btn-primary" id="btn-volver-partido">← Volver al partido</button>' : ''}
+                ${partido ? `<button class="btn btn-primary" id="btn-volver-partido">${icono('volver')} Volver al partido</button>` : ''}
             </div>
             <div class="ajustes-cuerpo">
                 <nav class="ajustes-nav" aria-label="Secciones de ajustes">
@@ -140,7 +135,7 @@ function renderPage(container) {
     container.querySelector('#btn-volver-partido')?.addEventListener('click', () => router.navigate('scouting', partido));
 
     bindPrefs(container);
-    bindApariencia(container);
+    enlazarSelectorTema(container);
     bindAcciones(container);
 }
 
@@ -165,20 +160,6 @@ function bindPrefs(container) {
         input.value = valor;
         savePrefs({ [pref]: valor });
     }));
-}
-
-function bindApariencia(container) {
-    const muestras = container.querySelectorAll('.accent-swatch');
-    const marcar = (activa) => muestras.forEach(m => m.classList.toggle('active', m === activa));
-
-    container.querySelectorAll('[data-accent]').forEach(btn => btn.addEventListener('click', () => {
-        savePrefs({ accent: btn.dataset.accent });
-        marcar(btn);
-    }));
-    container.querySelector('#accent-custom-input')?.addEventListener('input', (e) => {
-        savePrefs({ accent: e.target.value });
-        marcar(null);
-    });
 }
 
 function bindAcciones(container) {
@@ -209,7 +190,7 @@ function bindAcciones(container) {
     });
 
     alPulsar('#btn-restore-db', async () => {
-        if (!confirm('⚠️ Restaurar una copia SUSTITUIRÁ todos los datos actuales y la app se reiniciará.\n\n¿Continuar?')) return;
+        if (!confirm('Restaurar una copia SUSTITUIRÁ todos los datos actuales y la app se reiniciará.\n\n¿Continuar?')) return;
         await window.api.restoreDatabase();
     });
 
