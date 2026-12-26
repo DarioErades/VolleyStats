@@ -1,0 +1,55 @@
+# Tactile Stats
+
+Aplicación para tablets Android que lleva la estadística completa de los dos equipos dibujando la jugada con el dedo. Al terminar, el partido se exporta a un archivo `.dvw` de Data Volley, que también se importa en [VolleyStats PC](../pc/README.md).
+
+Es una aplicación independiente de [VolleyStats Tablet](../tablet/README.md): se instala a su lado y no comparte datos.
+
+## Cómo se anota un punto
+
+Cada trazo es un toque de balón.
+
+1. **Saque**: desde el fondo hasta quien recibe. El receptor es el jugador más cercano al final del trazo.
+2. **Recepción**: hasta donde va el balón. El símbolo sale de la zona en la que cae: `#`, `+`, `!`, `-`, o `/` si se pasa de campo. El equipo se coloca solo en posición de ataque.
+3. **Colocación**: hasta quien ataca.
+4. **Ataque**: hasta donde cae el balón. Si acaba en la red, el siguiente trazo es el rebote del bloqueo.
+5. **Defensa**, y vuelta a empezar.
+
+**Finalizar punto** propone el ganador según dónde cayó el último balón y enseña todas las acciones con sus símbolos para corregirlas. Marcador, saque y rotaciones se calculan solos, y corregir un punto antiguo desde el historial los recoloca.
+
+## Símbolos automáticos
+
+| Recepción | Saque |     | Defensa | Ataque |
+| :-------: | :---: | :-: | :-----: | :----: |
+|  `#` `+`  |  `-`  |     | `#` `+` `!` | `-` |
+|    `!`    |  `!`  |     | `-` `/` |  `+`   |
+|    `-`    |  `+`  |     |   `=`   |  `#`   |
+|    `/`    |  `/`  |     | bloqueo `#` | `/` |
+|    `=`    |  `#`  |     | cobertura tras bloqueo | `!` |
+
+Lo que se cambia a mano manda siempre sobre lo automático.
+
+## Rotaciones
+
+`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Desde **Opciones → Colocar jugadores a mano** se guarda una colocación propia para cada rotación.
+
+## Desarrollo
+
+```bash
+npm run serve:tactile    # http://localhost:5190, en vista de tablet
+npm run test:tactile
+```
+
+Requisitos para compilar en local: Node.js 22, JDK 21 y Android Studio.
+
+```bash
+cd tactile
+npm install
+npm run android:sync
+npm run android:open
+```
+
+## APK en GitHub
+
+[`tactile.yml`](../.github/workflows/tactile.yml) compila la APK en cada PR que toca `tactile/`, en `main` y a mano; queda en los artefactos de la ejecución. Una etiqueta `tactile-v*` la publica además en Releases, sin tocar las versiones de VolleyStats.
+
+Las APK van firmadas con `android/app/pruebas.keystore`, una clave pública solo para pruebas que permite instalar una encima de otra sin perder los partidos.

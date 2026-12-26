@@ -42,6 +42,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Escritorio (PC)** | [`pc/`](pc/README.md) | Electron 43, Vite, sql.js, Chart.js, ffmpeg | Scouting completo de voleibol pista y playa sobre vídeo local o YouTube, generación de clips con marcador, informes PDF y sincronización nube. |
 | **Tablet (Android)** | [`tablet/`](tablet/README.md) | Capacitor 7, HTML/CSS/JS, Android | Scouting en vivo a pie de pista con alineaciones, rotaciones, marcador automático, informe instantáneo, sincronización nube y actualizaciones OTA. |
+| **Tactile Stats (Android)** | [`tactile/`](tactile/README.md) | Capacitor 7, HTML/CSS/JS, Android | Estadística completa de los dos equipos dibujando la jugada con el dedo, con rotaciones 5-1 y exportación a `.dvw` de Data Volley. |
 | **Nube y Web** | [`servidor-nube/`](servidor-nube/README.md) | Node 22+ (`node:sqlite`), Docker, Chart.js | API de cuentas, clubes y sincronización multi-dispositivo más portal web para consultar estadísticas de temporada, jugadores y partidos. |
 
 ---
@@ -92,6 +93,7 @@ La carpeta [`ejemplos/`](ejemplos/README.md) incluye archivos JSON listos para i
 VolleyStats/
 ├── pc/                  # App de escritorio (Electron + Vite)
 ├── tablet/              # App Android (Capacitor) y servidor OTA
+├── tactile/             # Tactile Stats: estadística táctil estilo Data Volley (Capacitor)
 ├── servidor-nube/       # Backend de sincronización y web de estadísticas
 ├── ejemplos/            # Plantilla, partido y temporada ficticios para importar
 ├── scripts/
@@ -110,6 +112,7 @@ VolleyStats/
 
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): ejecuta `npm run lint`, `npm run nube:lib` y `npm test` en cada `push` a `main` y en cada Pull Request.
 - [`.github/workflows/build.yml`](.github/workflows/build.yml): al publicar una etiqueta `v*`, compila y adjunta en GitHub Releases todos los instaladores: **Windows** (`.exe` y `.zip`), **Linux** (`.deb` y `.rpm`), **macOS** (`.zip`) y **Android Tablet** (`.apk`).
+- [`.github/workflows/tactile.yml`](.github/workflows/tactile.yml): compila la APK de Tactile Stats; las etiquetas `tactile-v*` la publican en Releases.
 
 ---
 
