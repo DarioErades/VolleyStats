@@ -69,7 +69,7 @@ function draw() {
           ${campo ? '' : `<div class="mini-court">${COURT_ORDER.map((n) => miniSlot(n, infoLib)).join('')}</div>`}
           <div class="rot-bar">
             <button class="icon-btn" data-act="rot-back" aria-label="Rotar atrás">${icon('rotL')}</button>
-            <div class="lbl">Rotación ${E.rotacionEfectiva(m)}${E.estadoColocador(m).ok ? '' : ` <span title="No se detecta un único colocador en pista: se mantiene la última rotación conocida">⚠️</span>`}<br><span style="font-weight:600">${L.serving === 'local' ? 'Sacamos nosotros' : 'Saca el rival'}</span></div>
+            <div class="lbl">Rotación ${E.rotacionEfectiva(m)}${E.estadoColocador(m).ok ? '' : ` <span title="No se detecta un único colocador en pista: se mantiene la última rotación conocida">${icon('alert', 16)}</span>`}<br><span style="font-weight:600">${L.serving === 'local' ? 'Sacamos nosotros' : 'Saca el rival'}</span></div>
             <button class="icon-btn" data-act="rot-fwd" aria-label="Rotar adelante">${icon('rotR')}</button>
           </div>
         </div>
@@ -90,7 +90,7 @@ function draw() {
             <button class="btn danger" data-act="rival-point">Punto rival<small class="muted">ace / ataque</small></button>
             <button class="btn t-good" data-act="rival-error">Error rival<small class="muted">punto para nosotros</small></button>
             <button class="btn wide t-warn" data-act="team-error">${icon('alert', 20)} Error general del equipo</button>
-            <button class="btn wide t-neutral" data-act="timeout">⏱️ Tiempo muerto <small class="muted">(${tms.local}/2 · ${tms.rival}/2)</small></button>
+            <button class="btn wide t-neutral" data-act="timeout">${icon('clock', 20)} Tiempo muerto <small class="muted">(${tms.local}/2 · ${tms.rival}/2)</small></button>
           </div>
         </div>
         <div class="card">
@@ -339,7 +339,7 @@ function abrirBriefingTM(team) {
   let iv = null;
 
   openSheet({
-    title: `⏱️ Tiempo muerto · ${esc(team === 'local' ? m.team : m.rival)} (Set ${setN})`,
+    title: `Tiempo muerto · ${esc(team === 'local' ? m.team : m.rival)} (Set ${setN})`,
     full: true,
     html: `<div class="tm-brief">
       <div class="tm-top card">
@@ -531,7 +531,7 @@ function subSheet(slotFijo = null) {
           api.close();
           saveMatch(m); draw();
           if (ambiguo) {
-            toast(`Cambio en P${out}. ⚠️ No se detecta la rotación (${n} colocadores en pista): se mantiene R${E.rotacionEfectiva(m)}.`, 'bad');
+            toast(`Cambio en P${out}. No se detecta la rotación (${n} colocadores en pista): se mantiene R${E.rotacionEfectiva(m)}.`, 'bad');
           } else {
             toast(`Cambio en P${out}`, 'good');
           }
