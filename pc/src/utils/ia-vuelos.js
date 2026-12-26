@@ -121,6 +121,17 @@ function retrasarInicio(arco, espera) {
   return puntos.length ? { ...arco, puntos, tIni: puntos[0].t } : arco;
 }
 
+function adelantarInicio(arco, antes, espera) {
+  const previos = antes.puntos.filter((p) => p.t >= arco.tIni - espera && p.t < arco.puntos[0].t);
+  return previos.length ? { ...arco, puntos: [...previos, ...arco.puntos], tIni: previos[0].t } : arco;
+}
+
+function recortarFinal(arco, espera) {
+  const limite = arco.tFin - espera;
+  const puntos = arco.puntos.filter((p) => p.t <= limite);
+  return puntos.length >= 4 ? { ...arco, puntos, tFin: limite } : arco;
+}
+
 function recortarArco(arco, duracion) {
   const puntos = arco.puntos.filter((p) => p.t <= arco.tIni + duracion);
   return { ...arco, puntos, tFin: puntos.length ? puntos[puntos.length - 1].t : arco.tIni, toqueFin: false };
@@ -165,6 +176,10 @@ export function detectarVuelo(trazas, {
         const despues = arcos[j].toqueFin ? arcos[j + 1] : null;
         const c = evaluar(camara, arcos.slice(i, j + 1), { antes, despues }, ctx);
         if (c) candidatos.push({ ...c, anterior: antes });
+        if (antes) {
+          const pronto = evaluar(camara, [adelantarInicio(arcos[i], antes, 0.07), ...arcos.slice(i + 1, j + 1)], { antes: recortarFinal(antes, 0.07), despues }, ctx);
+          if (pronto) candidatos.push({ ...pronto, coste: pronto.coste + 1, anterior: antes });
+        }
         if (j === i) continue;
         const tarde = evaluar(camara, [retrasarInicio(arcos[i], 0.07), ...arcos.slice(i + 1, j + 1)], { antes, despues }, ctx);
         if (tarde) candidatos.push({ ...tarde, anterior: antes });

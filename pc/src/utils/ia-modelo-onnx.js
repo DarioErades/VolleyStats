@@ -260,6 +260,7 @@ export function combinarDeteccionesEnsemble(detsA, detsB, { distConsenso = 0.038
 }
 
 const MAX_CANDIDATOS = 3;
+const UMBRAL_SECUNDARIO = 0.4;
 
 function buscarPicos(data, offset, ancho, alto, umbral, radio) {
   const picos = [];
@@ -304,7 +305,7 @@ function centrarPico(data, offset, ancho, alto, pico, umbral) {
 function comoDeteccion(candidatos, maximo) {
   const [mejor, ...otros] = candidatos;
   return mejor
-    ? { visible: true, ...mejor, otros }
+    ? { visible: true, ...mejor, otros: otros.filter((o) => o.score >= UMBRAL_SECUNDARIO) }
     : { visible: false, u: 0, v: 0, score: maximo, radioNorm: 0 };
 }
 

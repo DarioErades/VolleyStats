@@ -782,7 +782,9 @@ function costeDeEnlace(traza, punto, dtFrame, maxGap) {
     const distPred = Math.hypot(punto.u - ult.u - (ult.u - pen.u) * k, punto.v - ult.v - (ult.v - pen.v) * k);
     if (distPred <= Math.max(0.055, 0.08 * gap)) coste = Math.min(coste, distPred * 0.85);
   }
-  return coste;
+  const recientes = traza.slice(-5);
+  const claridad = recientes.reduce((a, p) => a + p.score, 0) / recientes.length;
+  return coste + 0.04 * (1 - claridad) + 0.015 * (1 - punto.score) - 0.001 * Math.min(10, traza.length);
 }
 
 function alargarTraza(traza, punto) {
