@@ -1,6 +1,8 @@
 // Informe en tiempo real: resumen, jugadores, rotaciones e historial.
 import { computeStats, computeTiempoJugado, describeEvent, setScores, exportPayload, pct, eff } from '../stats.js';
 import { POS_SHORT, matchResult } from '../engine.js';
+import { getHistorial } from '../store.js';
+import { listaCodigosHtml } from '../historial-codigos.js';
 import { openSheet, icon, esc, saveFile, toast, exportarPdf, fmtDate } from '../ui.js';
 
 const num = (v) => `<span class="num">${v}</span>`;
@@ -225,6 +227,7 @@ function marcador(m, setN, porFila = Infinity) {
 function historial(m, setN) {
   const evs = m.events.filter((e) => setN == null || e.set === setN).slice().reverse();
   if (!evs.length) return '<div class="empty">Todavía no hay acciones.</div>';
+  if (getHistorial() === 'datavolley') return listaCodigosHtml(m, setN);
   return `<div class="hist" style="gap:8px">${evs.map((e) => {
     const d = describeEvent(m, e);
     return `<div class="h" style="padding:12px 14px;font-size:15px"><span class="tone ${d.tone}"></span><span class="pill">S${e.set}</span><span><b>${esc(d.who)}</b> <span class="muted">${esc(d.what)}</span></span>${e.sc ? `<span class="sc num">${e.sc.l} – ${e.sc.r}</span>` : ''}</div>`;

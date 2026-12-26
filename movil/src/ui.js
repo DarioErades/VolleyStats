@@ -25,11 +25,11 @@ export function abrirHoja({ titulo, html, preparar }) {
     });
 }
 
-// opciones: [{ valor, texto, clase }]
+// opciones: [{ valor, texto, clase }]; un { grupo } suelto pone un título
 export const elegir = (titulo, opciones, aviso = '') => abrirHoja({
     titulo,
     html: `${aviso ? `<p class="hoja-aviso">${escapeHtml(aviso)}</p>` : ''}
-        <div class="hoja-opciones">${opciones.map((o, i) => `<button class="hoja-opcion ${o.clase || ''}" data-i="${i}">${escapeHtml(o.texto)}</button>`).join('')}</div>`,
+        <div class="hoja-opciones">${opciones.map((o, i) => 'grupo' in o ? `<div class="hoja-grupo">${escapeHtml(o.grupo)}</div>` : `<button class="hoja-opcion ${o.clase || ''}" data-i="${i}">${escapeHtml(o.texto)}</button>`).join('')}</div>`,
     preparar: (hoja, cerrar) => hoja.addEventListener('click', (e) => {
         const boton = e.target.closest('[data-i]');
         if (boton) cerrar(opciones[boton.dataset.i].valor);

@@ -1,6 +1,6 @@
 import { router } from '../../router.js';
 import { showToast, escapeHtml } from '../../utils/helpers.js';
-import { getPrefs, savePrefs as setPrefs, applyPrefs as applyTheme } from '../../utils/theme.js';
+import { getPrefs, savePrefs as setPrefs } from '../../utils/theme.js';
 import { renderKeybindings, bindKeybindings } from '../../utils/settings-ui.js';
 import { SUBTIPOS_PISTA, TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
 import {
@@ -11,10 +11,11 @@ import { abrirGuiaCodigos } from '../../utils/guia-codigos-pista.js';
 import { tarjetaNube, montarNube } from './nube-panel.js';
 import { htmlSelectorTema, enlazarSelectorTema } from '../../utils/selector-tema.js';
 import { icono } from '../../utils/iconos.js';
+import { filasListaCodigos, htmlFilasCodigos } from '../../utils/lista-codigos.js';
+import { fila, tarjeta, opciones, interruptor, numero, velocidad, tarjetaLectura, htmlPaginaAjustes, enlazarPrefs, buscadorAtajos, enlazarBuscadorAtajos } from '../../utils/ajustes-comunes.js';
+import { version } from '../../../package.json';
 
-// The requested imports ask for setPrefs, applyTheme, applyDensity, applyAccentColor,
-// but the underlying theme.js uses savePrefs and applyPrefs. We map them internally
-// or just use what we have to make it functional. We import what exists and wrap it.
+let seccionActual = 'apariencia';
 
 export function registerAjustesPista() {
     router.register('ajustes-pista', async (container) => {
@@ -118,188 +119,160 @@ function renderSeccionLlamadasDV(prefs) {
         </div>`;
 }
 
+const MUESTRA = [
+    { equipo: 'rival', dorsal: 7, tipo_accion: 'saque', subtipo: 'Topspin (T)', resultado: '+', zona_origen: 1, zona_destino: 1, subzona_destino: 'C' },
+    { dorsal: 5, tipo_accion: 'recepcion', resultado: '-', zona_origen: 1, zona_destino: 1, subzona_destino: 'C' },
+    { dorsal: 77, tipo_accion: 'colocacion', subtipo: 'KE · No hay primer tiempo · Delante (F)', resultado: '+', zona_destino: 8, subzona_destino: 'B' },
+    { dorsal: 7, tipo_accion: 'ataque', subtipo: 'Alta 4 (V5)', resultado: '#', zona_origen: 4, zona_destino: 2, subzona_destino: 'B' }
+];
+
+const muestraLista = () => htmlFilasCodigos(filasListaCodigos([
+    { set: 1, acciones: MUESTRA, cerrado: true, ganador: 'local', saqueInicio: 'rival', rotacion: 2, marcador: { local: 1, rival: 0 } }
+]).filter(f => !f.texto.includes('LUp')));
+
+const muestraTarjetas = `
+    <div class="muestra-tarjetas">
+        <p>Set 1 · 1 - 0 <em>punto nuestro</em></p>
+        <span><time>01:42</time> <b>*7</b> Saque [+]</span>
+        <span><time>01:43</time> <b>#5</b> Recepción [-]</span>
+        <span><time>01:46</time> <b>#7</b> Ataque [#]</span>
+    </div>`;
+
+const opcionHistorial = (prefs, valor, titulo, ayuda, muestra) => `
+    <button type="button" class="historial-opcion" data-pref="historialPista" data-valor="${valor}" aria-pressed="${prefs.historialPista === valor}">
+        <span class="historial-muestra" aria-hidden="true">${muestra}</span>
+        <span class="historial-pie"><b>${titulo}</b><small>${ayuda}</small></span>
+        <span class="tema-marca">${icono('ok', 13)}</span>
+    </button>`;
+
+const LEYENDA = [
+    ['* / a', 'El equipo: * somos nosotros y a es el rival'],
+    ['07', 'El dorsal'],
+    ['S R E A B D F', 'Saque, recepción, colocación, ataque, bloqueo, defensa y free ball'],
+    ['H M Q T U N O', 'El tipo de golpe o de balón: alta, media, primer tiempo, tensa… Si no se anotó sale H'],
+    ['# + ! - / =', 'La valoración, de perfecta o punto (#) a error (=)'],
+    ['V5, K1F', 'La combinación de ataque, o la llamada del colocador y a dónde coloca'],
+    ['4 → 2B', 'De qué zona sale el balón y a qué zona y subzona va'],
+    ['*p01:00', 'Quién gana el punto y cómo queda el marcador'],
+    ['*z1', 'Ese equipo recupera el saque y rota: su colocador queda en zona 1'],
+    ['*P77>LUp', 'El colocador al empezar el set (y *z2>LUp, su zona)'],
+    ['*T · *c22:09', 'Tiempo muerto, y cambio: sale el 22 y entra el 9'],
+    ['a$$&H#', 'Punto o error sin decir quién lo hizo'],
+    ['S', 'La última columna es el set']
+];
+
+const tarjetaHistorial = (prefs) => tarjeta('Historial de puntos', `
+    <div class="historial-opciones" role="group" aria-label="Aspecto del historial">
+        ${opcionHistorial(prefs, 'tarjetas', 'Por puntos', 'Cada punto con sus acciones escritas, lo último arriba', muestraTarjetas)}
+        ${opcionHistorial(prefs, 'datavolley', 'Lista de códigos', 'Como en Data Volley, en orden y con el marcador intercalado', `<span class="lista-codigos"><span class="lc-filas">${muestraLista()}</span></span>`)}
+    </div>
+    <details class="keybinding-group historial-leyenda">
+        <summary>Qué significa cada código</summary>
+        <dl>${LEYENDA.map(([codigo, texto]) => `<dt><code>${codigo}</code></dt><dd>${texto}</dd>`).join('')}</dl>
+    </details>`);
+
+const TECLAS_POSICIONES = 'Con «Posiciones»: 1 colocador u opuesto zaguero, 2 colocador u opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero y 7 líbero. Hace falta un único colocador en pista';
+
+function tarjetaDefectos(prefs) {
+    const dv = prefs.sistemaCodigos === 'datavolley';
+    const [letras, inversas, lista, guardados, clase] = dv
+        ? [LETRA_TIPO_DV, TIPO_LETRA_DV, TEMPOS_DV, prefs.subtiposPorDefectoDV, 'sub-defecto-dv']
+        : [LETRA_TIPO, TIPO_LETRA, SUBTIPOS_PISTA, prefs.subtiposPorDefecto, 'sub-defecto'];
+    const ayuda = dv
+        ? 'Se usa cuando no indicas tempo ni combinación: con saque en M, «12S15» cuenta como «12SM15».'
+        : 'Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.';
+    return tarjeta(dv ? 'Tempo por defecto' : 'Subtipo por defecto', `<p class="setting-hint">${ayuda}</p>` + Object.values(letras).filter(tipo => lista[tipo]?.length).map(tipo => {
+        const nombre = `${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${inversas[tipo]})`;
+        return fila(nombre, '', `<select class="form-input ajuste-lista ${clase}" data-tipo="${tipo}" aria-label="${nombre}"><option value="">Ninguno</option>${lista[tipo].map(sub => `<option value="${sub.key}" ${guardados?.[tipo] === sub.key ? 'selected' : ''}>${sub.label}${dv ? '' : ` (${sub.key})`}</option>`).join('')}</select>`);
+    }).join(''));
+}
+
+function tarjetaSistema(prefs) {
+    const dv = prefs.sistemaCodigos === 'datavolley';
+    return tarjeta('Sistema de códigos', [
+        fila('Sintaxis al escribir', dv
+            ? '<code>a</code> es el rival y <code>*</code> el local, <code>E</code> la colocación, <code>.</code> une dos códigos (<code>a4SQ1.8#6B</code>)'
+            : '<code>*</code> es el rival, <code>C</code> la colocación y cada subtipo es una letra (<code>24Sj1.*21R#5B</code>)', `
+            <div class="theme-toggle-group" role="group">
+                <button type="button" class="ajuste-opt codigos-opt ${dv ? '' : 'active'}" aria-pressed="${!dv}" data-codigos="volleystats">VolleyStats</button>
+                <button type="button" class="ajuste-opt codigos-opt ${dv ? 'active' : ''}" aria-pressed="${dv}" data-codigos="datavolley">Data Volley</button>
+            </div>`),
+        dv ? fila('Direcciones de ataque', 'Zonas con subzona (<code>4V5#5A</code>) o conos (<code>4V5#5</code>)', opciones(prefs, 'direccionAtaqueDV', [['zonas', 'Zonas'], ['conos', 'Conos']])) : '',
+        fila('Guía de códigos', 'Todos los códigos, con ejemplos', `<button type="button" class="btn btn-secondary" id="btn-abrir-guia-codigos">${icono('libro')} Abrir la guía</button>`)
+    ].join(''));
+}
+
+const SECCIONES = {
+    apariencia: {
+        grupo: 'General',
+        titulo: `${icono('paleta')} Apariencia`,
+        html: (prefs) => tarjeta('Tema', htmlSelectorTema('vóley pista')) + tarjetaLectura(prefs)
+    },
+    atajos: {
+        grupo: 'General',
+        titulo: `${icono('teclado')} Atajos`,
+        html: () => `${buscadorAtajos}${renderKeybindings('pista')}`
+    },
+    scouting: {
+        grupo: 'Partido',
+        titulo: `${icono('lista')} Scouting`,
+        html: (prefs) => tarjetaHistorial(prefs) + tarjeta('Selección de jugador', fila('Teclas numéricas', TECLAS_POSICIONES, opciones(prefs, 'playerSelectMode', [['dorsales', 'Dorsales'], ['posiciones', 'Posiciones']])))
+    },
+    codigos: {
+        grupo: 'Partido',
+        titulo: `${icono('registro')} Códigos`,
+        html: (prefs) => tarjetaSistema(prefs) + tarjetaDefectos(prefs) + renderSeccionLlamadasDV(prefs)
+    },
+    video: {
+        grupo: 'Partido',
+        titulo: `${icono('video')} Vídeo`,
+        html: (prefs) => tarjeta('Reproducción', [
+            fila('Salto de vídeo', 'Lo que avanza o retrocede con el teclado', numero(prefs, 'videoSeekSeconds', 1, 60, 'segundos', 'Salto de vídeo')),
+            fila('Velocidad inicial', 'Se aplica al abrir un scouting', velocidad(prefs))
+        ].join('')) + tarjeta('Ajuste automático de tiempos', [
+            fila('Corregir los tiempos al guardar cada punto', 'Compensa lo que se tarda en teclear. En negativo, la acción se adelanta', interruptor(prefs, 'iaTiemposAuto', 'Corregir los tiempos al guardar cada punto')),
+            fila('Saques', '', numero(prefs, 'iaOffsetSaque', -15, 15, 'segundos', 'Desfase en saques', 0.5)),
+            fila('Ataques', '', numero(prefs, 'iaOffsetAtaque', -15, 15, 'segundos', 'Desfase en ataques', 0.5)),
+            fila('Última acción del punto', '', numero(prefs, 'iaOffsetFinalizador', -15, 15, 'segundos', 'Desfase en la última acción', 0.5))
+        ].join('')) + tarjeta('Vídeos de YouTube descargados', fila('Vaciar la caché', 'Libera espacio. Se comparte con playa, y se volverán a descargar cuando hagan falta', `<button class="btn btn-secondary" id="btn-clear-yt-cache">${icono('eliminar')} Vaciar</button>`))
+    },
+    nube: {
+        grupo: 'Datos',
+        titulo: `${icono('nube')} Nube y tablet`,
+        html: () => tarjetaNube() + tarjeta('Tablet', `${fila('Importar todos los partidos', 'Elige uno o varios archivos «Exportar todos los partidos» de la tablet. Cada partido va a su equipo y los repetidos se omiten. El análisis conjunto está en Equipos → «Estadísticas del equipo»', `<button class="btn btn-primary" id="btn-importar-todo-tablet">${icono('importar')} Importar</button>`)}
+            <div id="resultado-import-tablet" class="setting-hint"></div>`)
+    },
+    datos: {
+        grupo: 'Datos',
+        titulo: `${icono('guardar')} Copias`,
+        html: () => tarjeta('Copias de seguridad de pista', [
+            fila('Exportar copia de seguridad', 'Guarda todos los equipos, partidos y acciones de pista en un archivo .db', `<button class="btn btn-primary" id="btn-backup-db-pista">${icono('exportar')} Exportar</button>`),
+            fila('Restaurar copia de seguridad', 'Sustituye los datos actuales de pista por una copia anterior', `<button class="btn btn-secondary btn-peligro" id="btn-restore-db-pista">${icono('importar')} Restaurar</button>`)
+        ].join('')) + tarjeta('Acerca de', fila('VolleyStats', 'Scouting de vóley playa y pista', `<span class="setting-label">v${version}</span>`))
+    }
+};
+
 function renderPage(container) {
-    const prefs = getPrefs();
-
-    container.innerHTML = `
-        <div class="ajustes-page page-enter">
-            <div class="page-header" style="margin-bottom: 24px;">
-                <div style="display: flex; align-items: center; gap: 16px;">
-                    <button class="btn btn-secondary btn-icon" id="btn-back" title="Volver">${icono('volver')}</button>
-                    <div>
-                        <h1 class="page-title">Ajustes</h1>
-                        <p class="page-subtitle">Personaliza el aspecto de la aplicación y gestiona datos</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('paleta', 18)} Apariencia</h3>
-
-                ${htmlSelectorTema('vóley pista')}
-
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Densidad</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Espaciado de la interfaz</div>
-                    </div>
-                    <div class="theme-toggle-group" style="display: flex; gap: 8px;">
-                        <button class="ajuste-opt density-opt ${prefs.density === 'normal' ? 'active' : ''}" data-density="normal">Normal</button>
-                        <button class="ajuste-opt density-opt ${prefs.density === 'compact' ? 'active' : ''}" data-density="compact">Compacta</button>
-                    </div>
-                </div>
-                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
-                    <div><div class="setting-label" style="font-weight:500; margin-bottom:4px;">Tamaño de texto</div><div class="setting-hint">Compacto, normal o grande</div></div>
-                    <div class="theme-toggle-group"><button class="font-opt ${prefs.fontScale === 'compact' ? 'active' : ''}" data-font="compact">Pequeño</button><button class="font-opt ${(prefs.fontScale || 'normal') === 'normal' ? 'active' : ''}" data-font="normal">Normal</button><button class="font-opt ${prefs.fontScale === 'large' ? 'active' : ''}" data-font="large">Grande</button></div>
-                </div>
-                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
-                    <div><div class="setting-label" style="font-weight:500; margin-bottom:4px;">Reducir animaciones</div><div class="setting-hint">Para una experiencia más estable durante el scouting</div></div>
-                    <label class="toggle-switch"><input type="checkbox" id="reduce-motion" ${prefs.reduceMotion ? 'checked' : ''} aria-label="Reducir animaciones"><span class="toggle-slider"></span></label>
-                </div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">${icono('video', 18)} Reproducción</h3>
-                <div class="setting-row"><div><div class="setting-label">Salto de vídeo</div><div class="setting-hint">Segundos al avanzar o retroceder</div></div><input type="number" id="video-seek-seconds" class="form-input" min="1" max="60" value="${prefs.videoSeekSeconds || 5}" style="width:90px"></div>
-                <div class="setting-row"><div><div class="setting-label">Velocidad inicial</div><div class="setting-hint">Se aplica a los nuevos scoutings</div></div><select id="video-default-speed" class="form-input" style="width:90px">${[0.5,0.75,1,1.25,1.5,2].map(speed => `<option value="${speed}" ${Number(prefs.videoDefaultSpeed || 1) === speed ? 'selected' : ''}>${speed}×</option>`).join('')}</select></div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">${icono('cronometro', 18)} Desfases automáticos al guardar</h3>
-                <div class="setting-row">
-                    <div>
-                        <div class="setting-label">Aplicar desfases al guardar cada punto</div>
-                        <div class="setting-hint">Compensa el retraso al teclear el tiempo de vídeo en saques, ataques y acciones finalizadoras</div>
-                    </div>
-                    <label class="toggle-switch"><input type="checkbox" id="ia-t-auto" ${prefs.iaTiemposAuto ? 'checked' : ''} aria-label="Aplicar desfases al guardar cada punto"><span class="toggle-slider"></span></label>
-                </div>
-                <div class="setting-row"><div><div class="setting-label">Desfase en saques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-saque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetSaque ?? -1.5}" style="width:90px"></div>
-                <div class="setting-row"><div><div class="setting-label">Desfase en ataques (s)</div><div class="setting-hint">Valor negativo adelanta el tiempo</div></div><input type="number" id="ia-t-off-ataque" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetAtaque ?? -1.0}" style="width:90px"></div>
-                <div class="setting-row"><div><div class="setting-label">Desfase en acciones finalizadoras (s)</div><div class="setting-hint">Última acción de cada punto</div></div><input type="number" id="ia-t-off-fin" class="form-input" step="0.5" min="-15" max="15" value="${prefs.iaOffsetFinalizador ?? -1.5}" style="width:90px"></div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-                    <h3 class="settings-section-title" style="margin:0;">${icono('teclado', 18)} Sistema de códigos</h3>
-                    <button type="button" class="btn btn-sm btn-secondary" id="btn-abrir-guia-codigos">${icono('libro')} Guía completa de códigos</button>
-                </div>
-                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:${prefs.sistemaCodigos === 'datavolley' ? '14px' : '0'};">
-                    <div>
-                        <div class="setting-label" style="font-weight:500; margin-bottom:4px;">Sintaxis de análisis por códigos</div>
-                        <div class="setting-hint" style="font-size:13px; color:var(--text-secondary);">
-                            ${prefs.sistemaCodigos === 'datavolley'
-                                ? 'DataVolley 4 activo: <code>a</code> equipo rival, <code>*</code> local, <code>E</code> colocación, compound codes con <code>.</code> (ej. <code>a4SQ1.8#6B</code>), combinaciones <code>V5/X1/CF…</code>, llamadas <code>K1/K2/K7</code>, zonas <code>1-9</code> y subzonas <code>A-D</code>.'
-                                : 'VolleyStats activo: <code>*</code> equipo rival, <code>C</code> colocación y subtipos propios de 1 letra (ej. <code>24Sj1.*21R#5B</code>), compatible también con zonas <code>1-9</code> y subzonas <code>A-D</code>.'}
-                        </div>
-                    </div>
-                    <div class="theme-toggle-group" style="display:flex; gap:8px; flex-shrink:0;">
-                        <button type="button" class="ajuste-opt codigos-opt ${prefs.sistemaCodigos !== 'datavolley' ? 'active' : ''}" data-codigos="volleystats">${icono('balon')} VolleyStats</button>
-                        <button type="button" class="ajuste-opt codigos-opt ${prefs.sistemaCodigos === 'datavolley' ? 'active' : ''}" data-codigos="datavolley">${icono('grafico')} DataVolley</button>
-                    </div>
-                </div>
-                ${prefs.sistemaCodigos === 'datavolley' ? `
-                <div class="setting-row" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding-top:12px; border-top:1px solid var(--border);">
-                    <div>
-                        <div class="setting-label" style="font-weight:500; margin-bottom:4px;">Direcciones de ataque en DataVolley</div>
-                        <div class="setting-hint" style="font-size:13px; color:var(--text-secondary);">Zonas (1-9 y subzonas A-D, ej. <code>4V5#5A</code>) o Conos direccionales DataVolley (1-8, ej. <code>4V5#5</code>).</div>
-                    </div>
-                    <select id="dv-direccion-ataque" class="form-input" style="width:210px">
-                        <option value="zonas" ${prefs.direccionAtaqueDV !== 'conos' ? 'selected' : ''}>Zonas y subzonas (1-9 / A-D)</option>
-                        <option value="conos" ${prefs.direccionAtaqueDV === 'conos' ? 'selected' : ''}>Conos DataVolley (1-8)</option>
-                    </select>
-                </div>` : ''}
-            </div>
-
-            ${renderSeccionLlamadasDV(prefs)}
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">${icono('balon', 18)} Selección de jugador</h3>
-                <div class="setting-row"><div><div class="setting-label">Teclas numéricas</div><div class="setting-hint">Dorsales: escribes el dorsal. Posiciones (según el colocador, que debe ser único en pista; tras él van receptor, central, opuesto, receptor y central en orden de posición): 1 colocador/opuesto zaguero, 2 colocador/opuesto delantero, 3 central delantero, 4 receptor delantero, 5 central zaguero, 6 receptor zaguero, 7 líbero</div></div>
-                    <select id="player-select-mode" class="form-input" style="width:140px"><option value="dorsales" ${prefs.playerSelectMode !== 'posiciones' ? 'selected' : ''}>Dorsales</option><option value="posiciones" ${prefs.playerSelectMode === 'posiciones' ? 'selected' : ''}>Posiciones</option></select></div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom:16px; padding:20px;">
-                <h3 class="settings-section-title">${icono('objetivo', 18)} ${prefs.sistemaCodigos === 'datavolley' ? 'Tempo por defecto (DataVolley)' : 'Subtipo por defecto'}</h3>
-                <p class="setting-hint" style="margin-bottom:12px;">${prefs.sistemaCodigos === 'datavolley'
-                    ? 'Se usa en DataVolley cuando no indicas tempo ni combinación (p. ej. con Saque en M, «12S15» cuenta como «12SM15»).'
-                    : 'Se usa cuando no indicas subtipo: con saque en Flotante salto, «24S» cuenta como «24Sj». Vale para los códigos y para el modo simple.'}</p>
-                ${prefs.sistemaCodigos === 'datavolley'
-                    ? Object.values(LETRA_TIPO_DV).filter(tipo => TEMPOS_DV[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA_DV[tipo]})</div></div><select class="form-input sub-defecto-dv" data-tipo="${tipo}" style="width:210px"><option value="">Ninguno</option>${TEMPOS_DV[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefectoDV?.[tipo] === sub.key ? 'selected' : ''}>${sub.label}</option>`).join('')}</select></div>`).join('')
-                    : Object.values(LETRA_TIPO).filter(tipo => SUBTIPOS_PISTA[tipo]?.length).map(tipo => `<div class="setting-row"><div><div class="setting-label">${TIPOS_ACCION_PISTA[tipo]?.label || tipo} (${TIPO_LETRA[tipo]})</div></div><select class="form-input sub-defecto" data-tipo="${tipo}" style="width:180px"><option value="">Ninguno</option>${SUBTIPOS_PISTA[tipo].map(sub => `<option value="${sub.key}" ${prefs.subtiposPorDefecto?.[tipo] === sub.key ? 'selected' : ''}>${sub.label} (${sub.key})</option>`).join('')}</select></div>`).join('')}
-            </div>
-
-            ${renderKeybindings('pista')}
-
-            ${tarjetaNube()}
-
-            <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('tablet', 18)} Tablet</h3>
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; gap: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Importar todos los partidos</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Elige el archivo «Exportar todos los partidos» de la tablet (puedes seleccionar varios, de distintas tablets). Los partidos se asignan solos al equipo correcto —por su id, nombre o plantilla— y los ya importados se omiten. Luego, en Equipos → «Estadísticas del equipo», verás el análisis conjunto.</div>
-                    </div>
-                    <button class="btn btn-primary" id="btn-importar-todo-tablet">${icono('importar')} Importar</button>
-                </div>
-                <div id="resultado-import-tablet" style="margin-top:12px; font-size:13px; color: var(--text-secondary);"></div>
-            </div>
-
-            <div class="card settings-card" style="margin-bottom: 16px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('guardar', 18)} Base de Datos (Pista)</h3>
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Exportar copia de seguridad</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Guarda todos los datos de voleibol pista en un archivo .db</div>
-                    </div>
-                    <button class="btn btn-primary" id="btn-backup-db-pista">${icono('exportar')} Exportar</button>
-                </div>
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Restaurar copia de seguridad</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Sustituye los datos actuales de pista por una copia anterior</div>
-                    </div>
-                    <button class="btn btn-secondary" id="btn-restore-db-pista" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">${icono('importar')} Restaurar</button>
-                </div>
-                <div class="setting-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px;">
-                    <div>
-                        <div class="setting-label" style="font-weight: 500; margin-bottom: 4px;">Vaciar caché de vídeos de YouTube</div>
-                        <div class="setting-hint" style="font-size: 13px; color: var(--text-secondary);">Borra los vídeos ya descargados (se comparte con voley playa). La próxima vez que hagan falta se volverán a descargar.</div>
-                    </div>
-                    <button class="btn btn-secondary" id="btn-clear-yt-cache">${icono('eliminar')} Vaciar</button>
-                </div>
-            </div>
-
-            <div class="card settings-card" style="padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <h3 class="settings-section-title" style="margin-bottom: 16px; color: var(--text-primary);">${icono('info', 18)} Acerca de VolleyStats Pista</h3>
-                <div class="setting-row">
-                    <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5;">
-                        Módulo de scouting para voleibol indoor. <br>
-                        Utiliza el sistema de evaluación DataVolley 4 para análisis estadístico avanzado.
-                    </p>
-                </div>
-            </div>
-        </div>
-    `;
-
+    const partido = router.anterior?.page === 'scouting-pista' ? router.anterior.params : null;
+    container.innerHTML = htmlPaginaAjustes({
+        secciones: SECCIONES, actual: seccionActual, modalidad: 'Vóley pista',
+        volver: partido ? `<button class="btn btn-primary" id="btn-volver-partido">${icono('volver')} Volver al partido</button>` : ''
+    });
+    container.querySelector('.ajustes-nav').addEventListener('click', (e) => {
+        const boton = e.target.closest('[data-seccion]');
+        if (!boton) return;
+        seccionActual = boton.dataset.seccion;
+        renderPage(container);
+        container.querySelector(`[data-seccion="${seccionActual}"]`).focus();
+    });
+    container.querySelector('#btn-volver-partido')?.addEventListener('click', () => router.navigate('scouting-pista', partido));
     bindEvents(container);
 }
 
 function bindEvents(container) {
-    container.querySelector('#btn-back')?.addEventListener('click', () => {
-        router.navigate('dashboard-pista');
-    });
-
+    enlazarPrefs(container);
     enlazarSelectorTema(container);
-
-    container.querySelectorAll('.density-opt').forEach(btn => btn.addEventListener('click', () => {
-        setPrefs({ density: btn.dataset.density });
-        container.querySelectorAll('.density-opt').forEach(b => b.classList.toggle('active', b === btn));
-    }));
-    container.querySelectorAll('.font-opt').forEach(btn => btn.addEventListener('click', () => {
-        setPrefs({ fontScale: btn.dataset.font });
-        container.querySelectorAll('.font-opt').forEach(b => b.classList.toggle('active', b === btn));
-    }));
-    container.querySelector('#reduce-motion')?.addEventListener('change', e => setPrefs({ reduceMotion: e.target.checked }));
+    enlazarBuscadorAtajos(container);
 
     container.querySelectorAll('.codigos-opt').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -307,10 +280,6 @@ function bindEvents(container) {
             renderPage(container);
             showToast(`Sistema de códigos cambiado a ${btn.dataset.codigos === 'datavolley' ? 'DataVolley 4' : 'VolleyStats'}`, 'success');
         });
-    });
-    container.querySelector('#dv-direccion-ataque')?.addEventListener('change', e => {
-        setPrefs({ direccionAtaqueDV: e.target.value === 'conos' ? 'conos' : 'zonas' });
-        showToast('Modo de dirección de ataque actualizado', 'success');
     });
     container.querySelector('#btn-abrir-guia-codigos')?.addEventListener('click', () => {
         abrirGuiaCodigos(getPrefs().sistemaCodigos);
@@ -376,14 +345,6 @@ function bindEvents(container) {
         renderPage(container);
         showToast('Llamadas y combinaciones restablecidas', 'info');
     });
-    container.querySelector('#video-seek-seconds')?.addEventListener('change', e => setPrefs({ videoSeekSeconds: Math.max(1, Math.min(60, Number(e.target.value) || 5)) }));
-    container.querySelector('#video-default-speed')?.addEventListener('change', e => setPrefs({ videoDefaultSpeed: Number(e.target.value) }));
-    const clampOff = (v) => Math.max(-15, Math.min(15, Math.round((Number(v) || 0) * 100) / 100));
-    container.querySelector('#ia-t-auto')?.addEventListener('change', e => setPrefs({ iaTiemposAuto: e.target.checked }));
-    container.querySelector('#ia-t-off-saque')?.addEventListener('change', e => setPrefs({ iaOffsetSaque: clampOff(e.target.value) }));
-    container.querySelector('#ia-t-off-ataque')?.addEventListener('change', e => setPrefs({ iaOffsetAtaque: clampOff(e.target.value) }));
-    container.querySelector('#ia-t-off-fin')?.addEventListener('change', e => setPrefs({ iaOffsetFinalizador: clampOff(e.target.value) }));
-    container.querySelector('#player-select-mode')?.addEventListener('change', e => { setPrefs({ playerSelectMode: e.target.value }); showToast('Modo de selección actualizado', 'success'); });
     container.querySelectorAll('.sub-defecto').forEach(sel => sel.addEventListener('change', () => {
         setPrefs({ subtiposPorDefecto: { ...(getPrefs().subtiposPorDefecto || {}), [sel.dataset.tipo]: sel.value } });
         showToast('Subtipo por defecto actualizado', 'success');
