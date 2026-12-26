@@ -6,17 +6,28 @@ Es una aplicación independiente de [VolleyStats Tablet](../tablet/README.md): s
 
 ## Cómo se anota un punto
 
-Cada trazo es un toque de balón.
+Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se separan: levantando el dedo en cada toque, o sin levantarlo en toda la jugada, donde cuenta como toque cada cambio de dirección o parada.
 
 1. **Saque**: desde el fondo hasta quien recibe. El receptor es el jugador más cercano al final del trazo.
 2. **Recepción**: hasta donde va el balón. El símbolo sale de la zona en la que cae: `#`, `+`, `!`, `-`, o `/` si se pasa de campo. El equipo se coloca solo en posición de ataque.
-3. **Colocación**: hasta quien ataca.
-4. **Ataque**: hasta donde cae el balón. Si acaba en la red, el siguiente trazo es el rebote del bloqueo.
-5. **Defensa**, y vuelta a empezar.
+3. **Central**: un toque sin arrastrar, antes del ataque, dice a qué entra: `K1` corta delante, `K2` corta atrás o `K7` alma. Sin tocar nada queda `KE`, no entra. Se puede cambiar a doble clic o quitar.
+4. **Colocación**: hasta quien ataca.
+5. **Ataque**: hasta donde cae el balón. Si acaba en la red, el siguiente trazo es el rebote del bloqueo.
+6. **Defensa**, y vuelta a empezar.
 
 **Finalizar punto** propone el ganador según dónde cayó el último balón y enseña todas las acciones con sus símbolos para corregirlas. Marcador, saque y rotaciones se calculan solos, y corregir un punto antiguo desde el historial los recoloca.
 
 ## Símbolos automáticos
+
+La recepción y la defensa se valoran por la zona y subzona donde cae el balón:
+
+| Símbolo | Zonas |
+| :-----: | :---- |
+| `#` | 3B |
+| `+` | 3C 3D 3A 2D 2C |
+| `!` | 4A 4B 2B 2A |
+| `-` | 4C 4D y las zonas 7 8 9 5 6 1 |
+| `/` | Pasa al otro campo |
 
 | Recepción | Saque |     | Defensa | Ataque |
 | :-------: | :---: | :-: | :-----: | :----: |
@@ -26,11 +37,21 @@ Cada trazo es un toque de balón.
 |    `/`    |  `/`  |     | bloqueo `#` | `/` |
 |    `=`    |  `#`  |     | cobertura tras bloqueo | `!` |
 
+Todo se cambia en **Ajustes → Valoraciones**, y vale también para los partidos sin terminar.
+
 Lo que se cambia a mano manda siempre sobre lo automático.
 
 ## Rotaciones
 
-`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Desde **Opciones → Colocar jugadores a mano** se guarda una colocación propia para cada rotación.
+`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Se pueden poner dos: uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando. Desde **Opciones → Colocar jugadores a mano** se guarda una colocación propia para cada rotación.
+
+## Equipos
+
+Bastan los dorsales: el nombre del equipo, los nombres y los puestos son opcionales. Sin puestos, en la alineación se elige quién coloca. Se importan de un `.dvw`, de los archivos de VolleyStats (plantilla, partido o copia de la tablet), de una copia de Tactile Stats o de una lista de texto o CSV con un jugador por línea: `dorsal;nombre;apellidos;puesto`.
+
+## Tiempo
+
+El reloj empieza en `00:00:00` con el primer saque. Cada acción guarda el momento en que empieza su trazo, y en el `.dvw` va como hora (`hh.mm.ss`) y en segundos.
 
 ## Desarrollo
 

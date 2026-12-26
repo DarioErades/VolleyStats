@@ -22,7 +22,7 @@ export function toquesDelPartido(partido, set = 0) {
   partido.eventos.forEach((ev, evento) => {
     if (ev.t === 'set') n++;
     if (ev.t !== 'punto' || (set && n !== set)) return;
-    const v = valorar(ev.toques, ev.gana, partido.tolerancia);
+    const v = valorar(ev.toques, ev.gana, partido.criterio);
     ev.toques.forEach((t, i) => lista.push({ ...t, v: v[i], set: n, evento }));
   });
   return lista;

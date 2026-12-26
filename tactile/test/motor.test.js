@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { faltasDePosicion, formacion } from '../www/js/formaciones.js';
 import { calcularEstado, enPista, posicionColocador } from '../www/js/partido.js';
-import { completar, corregirValor, ganadorPorValor, interpretar, proponerGanador, situar, valorar } from '../www/js/jugada.js';
+import { completar, corregirValor, llamadaEn, ganadorPorValor, interpretar, proponerGanador, situar, valorar } from '../www/js/jugada.js';
+import { crearCortador } from '../www/js/trazo.js';
+import { MAPAS } from '../www/js/criterio.js';
 import { indiceDV, subzona, zona, zonaSaque } from '../www/js/geometria.js';
 import { generarDVW } from '../www/js/dvw.js';
 import { parsearDVW } from '../../pc/src/utils/dvw-import.js';
 import { anotar, en, jugar, partidoPrueba } from './util.js';
 
 const SAQUE = [en('L', 7.6, 9.8), en('V', 4.5, 6.8)];
-const RECIBE_BIEN = [en('V', 4.5, 6.8), en('V', 6, 0.8)];
+const RECIBE_BIEN = [en('V', 4.5, 6.8), en('V', 5.2, 0.8)];
 
 test('las doce formaciones de recepción respetan el orden de rotación', () => {
   for (const orden of ['A', 'B']) {
@@ -35,7 +37,7 @@ test('zonas, subzonas y zona de saque vistas desde cada equipo', () => {
 });
 
 test('el trazo de saque encuentra al receptor y la recepción se valora por dónde cae', () => {
-  const casos = [[6, 0.8, '#'], [3.5, 1.5, '+'], [6, 4, '!'], [1, 6, '-'], [5, -1.5, '/']];
+  const casos = [[5.2, 0.8, '#'], [3.5, 1.4, '+'], [6.5, 2, '+'], [2.4, 0.8, '!'], [8, 2, '!'], [0.6, 1, '-'], [5, 4, '-'], [5, -1.5, '/']];
   for (const [u, d, esperado] of casos) {
     const { toques } = jugar(partidoPrueba(), SAQUE, [en('V', 4.6, 6.7), en('V', u, d)]);
     assert.equal(toques[0].j, 1);
@@ -58,7 +60,7 @@ test('después de recibir el equipo pasa a ataque y el colocador va al balón', 
 
 test('jugada completa: saque, recepción, colocación, ataque y punto', () => {
   const p = partidoPrueba();
-  const ev = anotar(p, SAQUE, RECIBE_BIEN, [en('V', 6, 0.8), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
+  const ev = anotar(p, SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
   assert.equal(ev.gana, 'V');
   assert.equal(ev.toques.map((t) => t.f).join(''), 'SREA');
   assert.equal(ev.toques[3].j, 13);
@@ -73,15 +75,15 @@ test('jugada completa: saque, recepción, colocación, ataque y punto', () => {
 });
 
 test('defensa y contraataque cambian los símbolos del ataque', () => {
-  const ataque = [[en('V', 6, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 1.8, 6.2)]];
-  const { toques } = jugar(partidoPrueba(), SAQUE, RECIBE_BIEN, ...ataque, [en('L', 1.8, 6.2), en('L', 6, 1)]);
+  const ataque = [[en('V', 5.2, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 1.8, 6.2)]];
+  const { toques } = jugar(partidoPrueba(), SAQUE, RECIBE_BIEN, ...ataque, [en('L', 1.8, 6.2), en('L', 5.2, 1)]);
   assert.equal(toques[4].f, 'D');
   assert.equal(toques[4].j, 7);
   assert.equal(valorar(toques).join(''), '-#+-#');
 });
 
 test('ataque que acaba en la red: bloqueo punto, bloqueo fuera y cobertura', () => {
-  const hastaRed = [SAQUE, RECIBE_BIEN, [en('V', 6, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 8, 0.3)]];
+  const hastaRed = [SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 8, 0.3)]];
   const punto = anotar(partidoPrueba(), ...hastaRed);
   assert.equal(punto.gana, 'L');
   assert.equal(punto.toques.at(-1).f, 'B');
@@ -91,7 +93,7 @@ test('ataque que acaba en la red: bloqueo punto, bloqueo fuera y cobertura', () 
   assert.equal(fuera.gana, 'V');
   assert.equal(valorar(fuera.toques, 'V').slice(-2).join(''), '#=');
 
-  const { toques } = jugar(partidoPrueba(), ...hastaRed, [en('L', 8, 0.3), en('V', 1.5, 4)], [en('V', 1.5, 4), en('V', 6, 1)]);
+  const { toques } = jugar(partidoPrueba(), ...hastaRed, [en('L', 8, 0.3), en('V', 1.5, 4)], [en('V', 1.5, 4), en('V', 5.2, 1)]);
   assert.equal(toques.at(-1).f, 'D');
   assert.equal(toques.at(-1).cobertura, true);
   assert.equal(valorar(toques).slice(-3).join(''), '!!#');
@@ -107,7 +109,7 @@ test('ace, saque fuera y ataque fuera', () => {
 });
 
 test('corregir un símbolo a mano manda y cambia al ganador', () => {
-  const { toques } = jugar(partidoPrueba(), SAQUE, RECIBE_BIEN, [en('V', 6, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 2, 7)]);
+  const { toques } = jugar(partidoPrueba(), SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 2, 7)]);
   const corregido = corregirValor(toques, 3, '=');
   assert.equal(ganadorPorValor(corregido[3], '='), 'L');
   assert.equal(proponerGanador(corregido), 'L');
@@ -162,4 +164,57 @@ test('dos partidos con trazos al azar no rompen el motor y el dvw conserva el re
     assert.equal(leido.partido.resultado, `${fin.sets.L}-${fin.sets.V}`);
     assert.equal(leido.partido.resultado_parciales, fin.parciales.map((s) => `${s.L}-${s.V}`).join(', '));
   }
+});
+
+test('calidades de recepción de serie por zona y subzona', () => {
+  const de = (v) => Object.keys(MAPAS.Murcia).filter((k) => MAPAS.Murcia[k] === v).sort().join(' ');
+  assert.equal(de('#'), '3B');
+  assert.equal(de('+'), '2C 2D 3A 3C 3D');
+  assert.equal(de('!'), '2A 2B 4A 4B');
+  assert.equal(Object.keys(MAPAS.Murcia).length, 36);
+});
+
+test('líbero distinto para los puntos que empiezan recibiendo y sacando', () => {
+  const p = partidoPrueba();
+  p.equipos.L.jugadores.push({ dorsal: 10, nombre: '', apellidos: '', rol: 'Líbero' });
+  p.eventos[0].L.liberoSaque = 10;
+  const { campo } = calcularEstado(p);
+  assert.equal(enPista(p, 'L', campo.L, false).find((j) => j.libero).dorsal, 7);
+  assert.equal(enPista(p, 'L', campo.L, true).find((j) => j.libero).dorsal, 10);
+  p.eventos.push({ t: 'libero', eq: 'L', dorsal: null, cuando: 'saque' });
+  const e = calcularEstado(p);
+  assert.equal(enPista(p, 'L', e.campo.L, true).some((j) => j.libero), false);
+  assert.equal(enPista(p, 'L', e.campo.L, false).some((j) => j.libero), true);
+});
+
+test('la llamada del central depende del lado del colocador', () => {
+  for (const [u, esperado] of [[4.2, 'K1'], [6.3, 'K2'], [2, 'K7']]) {
+    const { toques } = jugar(partidoPrueba(), SAQUE, RECIBE_BIEN);
+    assert.equal(llamadaEn(toques, en('V', u, 0.6)), esperado);
+    assert.equal(llamadaEn(toques, en('L', u, 0.6)), null);
+  }
+  assert.equal(llamadaEn(jugar(partidoPrueba(), SAQUE).toques, en('V', 4, 1)), null);
+});
+
+test('un arrastre continuo se parte en cada cambio de dirección', () => {
+  const esquinas = [[-1, 7.6], [15.8, 4.5], [10, 3.8], [11.5, 8], [2, 2]];
+  const cortes = [];
+  const c = crearCortador({ pausa: 1e6, alCortar: (a, b) => cortes.push([a, b]) });
+  let t = 0;
+  c.empezar({ x: -1, y: 7.6, t });
+  for (let i = 1; i < esquinas.length; i++) {
+    const [a, b] = [esquinas[i - 1], esquinas[i]];
+    for (let k = 1; k <= 24; k++) c.mover({ x: a[0] + ((b[0] - a[0]) * k) / 24, y: a[1] + ((b[1] - a[1]) * k) / 24, t: ++t });
+  }
+  c.parar();
+  assert.equal(cortes.length, 3);
+  cortes.forEach(([, b], i) => assert.ok(Math.hypot(b.x - esquinas[i + 1][0], b.y - esquinas[i + 1][1]) < 0.5));
+});
+
+test('equipo sin nombres ni puestos: la rotación funciona solo con dorsales', () => {
+  const p = partidoPrueba();
+  p.equipos.V.jugadores = p.equipos.V.jugadores.map((j) => ({ dorsal: j.dorsal, nombre: '', apellidos: '', rol: '' }));
+  const { toques } = jugar(p, SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
+  assert.equal(toques[3].tempo, 'Q');
+  assert.match(generarDVW(p), /1;11;10;1;;;;;V11-;Jugador 11;/);
 });

@@ -1,8 +1,9 @@
 import {
-  COMBINACIONES, completar, corregirValor, FUNDAMENTOS, ganadorPorValor, GOLPES, NOMBRE_VALOR, soltarContradicciones, TEMPOS, TIPOS_SAQUE, valorar, VALORES_DE
+  CENTRAL, COMBINACIONES, completar, corregirValor, FUNDAMENTOS, ganadorPorValor, GOLPES, NOMBRE_VALOR, soltarContradicciones, TEMPOS, TIPOS_SAQUE, valorar, VALORES_DE
 } from '../jugada.js';
-import { codigoToque } from '../dvw.js';
-import { enPista, jugadorDe, nombreCorto } from '../partido.js';
+import { ajustes } from '../almacen.js';
+import { codigoToque, sinHuecos } from '../dvw.js';
+import { enPista, inicioPartido, jugadorDe, nombreCorto, reloj, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, claseValor, esc, icono, tinta } from '../ui.js';
 
 const segmentos = (accion, opciones, actual) => `<div class="segmentos">${opciones.map(([v, t]) => `<button data-a="${accion}" data-v="${v}" class="${String(actual) === String(v) ? 'si' : ''}">${t}</button>`).join('')}</div>`;
@@ -11,6 +12,8 @@ const dorsalHtml = (partido, t) => {
   const { color } = partido.equipos[t.eq];
   return `<b class="dorsal" style="background:${color};color:${tinta(color)}">${t.j}</b>`;
 };
+
+export const codigoVisible = (c) => (ajustes().ocultarHuecos ? sinHuecos(c) : c);
 
 export const botonesValor = (t, v, i) => VALORES_DE[t.f].map((x) =>
   `<button class="valor ${claseValor(x)} ${x === v ? 'si' : ''}" data-a="valor" data-i="${i}" data-v="${x}" aria-label="${NOMBRE_VALOR[x]}" aria-pressed="${x === v}">${x}</button>`).join('');
@@ -21,15 +24,17 @@ export function revisarPunto({ partido, estado, toques, gana, titulo = 'Fin del 
   let ganador = gana;
   let guardado = false;
 
+  const inicio = inicioPartido(partido, toques);
+
   const pintar = (hoja) => {
-    const v = valorar(lista, ganador, partido.tolerancia);
+    const v = valorar(lista, ganador, partido.criterio);
     const boton = (eq) => {
       const { nombre, color } = partido.equipos[eq];
       return `<button class="ganador ${ganador === eq ? 'si' : ''}" data-a="gana" data-eq="${eq}" style="--c:${color};--t:${tinta(color)}">${ganador === eq ? icono('ok') : ''}<span>Punto de ${esc(nombre)}</span></button>`;
     };
     hoja.cuerpo.innerHTML = `<div class="ganadores">${boton('L')}${boton('V')}</div>
       ${lista.length ? `<ol class="toques">${lista.map((t, i) => `<li>
-        <button class="toque-jugador" data-a="detalle" data-i="${i}" aria-label="Cambiar jugador y detalles">${dorsalHtml(partido, t)}<span><b>${FUNDAMENTOS[t.f]}</b><small>${esc(nombreCorto(jugadorDe(partido, t.eq, t.j)))} · ${codigoToque(lista, i, v[i])}</small></span></button>
+        <button class="toque-jugador" data-a="detalle" data-i="${i}" aria-label="Cambiar jugador y detalles">${dorsalHtml(partido, t)}<span><b>${FUNDAMENTOS[t.f]}</b><small>${[reloj(segundosDe(inicio, t.hora)), esc(nombreCorto(jugadorDe(partido, t.eq, t.j))), codigoVisible(codigoToque(lista, i, v[i]))].filter(Boolean).join(' · ')}</small></span></button>
         <div class="valores">${botonesValor(t, v[i], i)}</div>
         <button class="boton cuadrado" data-a="detalle" data-i="${i}" aria-label="Más detalles">${icono('editar')}</button>
         <button class="boton cuadrado" data-a="quitar" data-i="${i}" aria-label="Borrar acción">${icono('borrar')}</button></li>`).join('')}</ol>`
@@ -85,7 +90,7 @@ export function editarToque({ partido, estado, toques, i, gana = null, alCambiar
 
   const pintar = (hoja) => {
     const t = lista[i];
-    const v = valorar(lista, gana, partido.tolerancia)[i];
+    const v = valorar(lista, gana, partido.criterio)[i];
     const dentro = enPista(partido, t.eq, estado.campo[t.eq], estado.saca === t.eq).map((j) => j.dorsal);
     const resto = partido.equipos[t.eq].jugadores.map((j) => j.dorsal).filter((d) => !dentro.includes(d));
     const chip = (d) => `<button class="chip ${d === t.j ? 'si' : ''}" data-a="jugador" data-v="${d}"><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, t.eq, d)))}</button>`;
@@ -96,6 +101,7 @@ export function editarToque({ partido, estado, toques, i, gana = null, alCambiar
       <div class="campo"><span>Valoración</span><div class="valores">${botonesValor(t, v, i)}</div></div>
       <div class="campo"><span>Fundamento</span>${segmentos('f', Object.entries(FUNDAMENTOS), t.f)}</div>
       ${t.f === 'S' ? `<div class="campo"><span>Tipo de saque</span>${segmentos('tempo', Object.entries(TIPOS_SAQUE), t.tempo)}</div>` : ''}
+      ${t.f === 'E' ? `<div class="campo"><span>Central</span>${segmentos('llamada', Object.entries(CENTRAL).map(([k, x]) => [k, `${k} ${x}`]), t.llamada)}</div>` : ''}
       ${t.f === 'A' ? `
         <div class="campo"><span>Tiempo</span>${segmentos('tempo', Object.entries(TEMPOS), t.tempo)}</div>
         <div class="campo"><span>Golpe</span>${segmentos('golpe', Object.entries(GOLPES), t.golpe)}</div>
@@ -113,6 +119,7 @@ export function editarToque({ partido, estado, toques, i, gana = null, alCambiar
         valor: ({ v }) => poner({ evm: v }),
         f: ({ v }) => poner(v === 'A' ? { f: v, comb: lista[i].comb || 'V5', tempo: lista[i].comb ? lista[i].tempo : 'H', golpe: 'H' } : { f: v, comb: undefined, golpe: undefined, evm: undefined, tempo: v === 'S' ? 'M' : lista[i].tempo }),
         tempo: ({ v }) => poner({ tempo: v }),
+        llamada: ({ v }) => poner({ llamada: v }),
         golpe: ({ v }) => poner({ golpe: v }),
         bloqueadores: ({ v }) => poner({ bloqueadores: Number(v) }),
         comb: ({ v }) => poner({ comb: v, tempo: COMBINACIONES[v].tempo })

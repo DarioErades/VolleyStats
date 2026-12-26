@@ -1,4 +1,5 @@
 import { aEquipo, dentro, dePista, distancia, ladoDe, RED, rival } from './geometria.js';
+import { CRITERIO, valorPorZona } from './criterio.js';
 import { esDelantero } from './formaciones.js';
 import { colocar, enPista } from './partido.js';
 
@@ -39,17 +40,6 @@ export const COMBINACIONES = {
   P2: { zona: 3, tempo: 'O', destino: '~', indice: 4950, texto: 'Ataque de segundo toque' },
   PR: { zona: 3, tempo: 'O', destino: '~', indice: 4950, texto: 'Penalti' }
 };
-
-export function valorPorZona(fin, eq, tolerancia = 1) {
-  const { u, d } = aEquipo(fin, eq);
-  if (d < 0) return '/';
-  const cabe = (ancho, fondo) => ((u - 6) / (ancho * tolerancia)) ** 2 + (d / (fondo * tolerancia)) ** 2 <= 1;
-  if (cabe(2, 2.1)) return '#';
-  if (cabe(3.6, 3.4)) return '+';
-  if (cabe(5.2, 4.9)) return '!';
-  return '-';
-}
-export const ANILLOS = [['!', 5.2, 4.9], ['+', 3.6, 3.4], ['#', 2, 2.1]];
 
 export const cruza = (t) => ladoDe(t.fin) !== t.eq;
 const enLaRed = (p) => Math.abs(p.x - RED) < 0.8;
@@ -119,12 +109,10 @@ function moverAlBalon(salida, toques) {
 export const cercano = (jugadores, punto) =>
   jugadores.reduce((mejor, j) => (!mejor || distancia(j.p, punto) < distancia(mejor.p, punto) ? j : mejor), null);
 
-const rolPista = (partido, eq, dorsal) => partido.equipos[eq].jugadores.find((x) => x.dorsal === dorsal)?.rol;
-
 function tempoAtaque(partido, toques, eq, jugador, ini) {
-  if (jugador.delantero && rolPista(partido, eq, jugador.dorsal) === 'Central') return 'Q';
+  if (jugador.delantero && jugador.rol === 'Central') return 'Q';
   const primero = [...toques].reverse().find((t) => t.eq === eq && 'RDF'.includes(t.f));
-  const comodo = primero && ['#', '+'].includes(primero.evm || valorPorZona(primero.fin, eq, partido.tolerancia));
+  const comodo = primero && ['#', '+'].includes(primero.evm || valorPorZona(primero.fin, eq, partido.criterio, primero.f));
   if (!comodo) return 'H';
   const { u, d } = aEquipo(ini, eq);
   return d > 3 && u > 2.8 && u < 6.4 ? 'M' : 'T';
@@ -158,6 +146,36 @@ const ultimoSaque = (partido, eq, dorsal) => {
 };
 
 const recortar = (p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
+
+// Llamadas del central: K1 corta delante, K2 corta atrás, K7 alma y KE si no entra a nada
+export const CENTRAL = { K7: 'Alma', K1: 'Corta delante', K2: 'Corta atrás', KE: 'No entra' };
+const COMBINACION_DE = { K1: 'X1', K2: 'X2', K7: 'X7' };
+const SEPARACION = { K7: 2.7, K1: 1.15, K2: -1.15 };
+
+export const esperaCentral = (toques) => {
+  const p = posesion(toques);
+  return p && (p.contactos === 1 || (p.contactos === 2 && p.ultimo.f === 'E')) ? p : null;
+};
+const colocadorEn = ({ ultimo, contactos, eq }) => aEquipo(contactos === 1 ? ultimo.fin : ultimo.ini, eq).u;
+
+export function sitiosCentral(toques) {
+  const p = esperaCentral(toques);
+  if (!p) return [];
+  const u = colocadorEn(p);
+  return Object.entries(SEPARACION).map(([llamada, s]) => ({
+    llamada, p: dePista({ u: Math.max(-0.5, Math.min(9.5, u - s)), d: 0.55 }, p.eq), si: p.ultimo.llamada === llamada
+  }));
+}
+
+export function llamadaEn(toques, punto) {
+  const p = esperaCentral(toques);
+  if (!p || ladoDe(punto) !== p.eq) return null;
+  const { u, d } = aEquipo(punto, p.eq);
+  if (d > 4.5) return null;
+  const separacion = colocadorEn(p) - u;
+  if (separacion < 0) return 'K2';
+  return separacion < 1.95 ? 'K1' : 'K7';
+}
 
 // Convierte un trazo en un toque de balón, o en un aviso si no encaja con la jugada
 export function interpretar(partido, estado, toques, ini, fin, hora = Date.now()) {
@@ -201,7 +219,7 @@ export function interpretar(partido, estado, toques, ini, fin, hora = Date.now()
 
   const tempo = tempoAtaque(partido, toques, eq, jugador, ini);
   const colocacion = ultimo.f === 'E' ? ultimo : null;
-  const comb = combinacion({
+  const comb = (tempo === 'Q' && COMBINACION_DE[colocacion?.llamada]) || combinacion({
     ini, eq, tempo, zaguero: !jugador.delantero,
     desdeColocador: colocacion ? aEquipo(colocacion.ini, eq).u : null
   });
@@ -209,8 +227,6 @@ export function interpretar(partido, estado, toques, ini, fin, hora = Date.now()
 }
 const enLaRedAmplia = (p) => Math.abs(p.x - RED) < 1.7;
 
-const SAQUE_SEGUN = { '#': '-', '+': '-', '!': '!', '-': '+', '/': '/', '=': '#' };
-const ATAQUE_SEGUN = { '#': '-', '+': '-', '!': '-', '-': '+', '/': '+', '=': '#' };
 const ATAQUE_SEGUN_BLOQUEO = { '#': '/', '+': '-', '!': '!', '-': '-', '/': '#', '=': '#' };
 
 const pierdeCon = (t, v) => v === '=' || (v === '/' && 'AB'.includes(t.f));
@@ -221,22 +237,22 @@ export function ganadorPorValor(t, v) {
 }
 
 // Símbolo de cada toque según lo que pasó después. Lo que se corrige a mano (evm) manda siempre
-export function valorar(toques, gana = null, tolerancia = 1) {
+export function valorar(toques, gana = null, criterio = CRITERIO) {
   const v = new Array(toques.length);
   for (let i = toques.length - 1; i >= 0; i--) {
     const t = toques[i];
     const sig = toques[i + 1];
-    v[i] = t.evm || automatico(t, sig, v[i + 1], toques, v, i, gana, tolerancia);
+    v[i] = t.evm || automatico(t, sig, v[i + 1], toques, v, i, gana, criterio);
   }
   return v;
 }
 
-function automatico(t, sig, vSig, toques, v, i, gana, tolerancia) {
+function automatico(t, sig, vSig, toques, v, i, gana, criterio) {
   const final = !sig && gana;
   const pierde = final && gana !== t.eq;
   if (t.f === 'S') {
     if (final) return pierde ? '=' : '#';
-    return sig?.f === 'R' ? SAQUE_SEGUN[vSig] : '-';
+    return sig?.f === 'R' ? (vSig === '=' ? '#' : criterio.saque[vSig]) : '-';
   }
   if (t.f === 'A') {
     if (final) return pierde ? (enLaRed(t.fin) && cruza(t) ? '/' : '=') : '#';
@@ -245,7 +261,7 @@ function automatico(t, sig, vSig, toques, v, i, gana, tolerancia) {
       if (defensa && defensa.eq === sig.eq && v[i + 2] === '=') return '#';
       return ATAQUE_SEGUN_BLOQUEO[vSig];
     }
-    return sig ? ATAQUE_SEGUN[vSig] : '-';
+    return sig ? (vSig === '=' ? '#' : criterio.ataque[vSig]) : '-';
   }
   if (t.f === 'B') {
     if (final) return pierde ? '=' : '#';
@@ -259,9 +275,9 @@ function automatico(t, sig, vSig, toques, v, i, gana, tolerancia) {
     if (sig.f === 'A') return vSig === '#' ? '#' : '+';
     return '-';
   }
-  if (final) return pierde ? '=' : (cruza(t) ? '/' : valorPorZona(t.fin, t.eq, tolerancia));
+  if (final) return pierde ? '=' : (cruza(t) ? '/' : valorPorZona(t.fin, t.eq, criterio, t.f));
   if (t.f === 'F' && cruza(t) && toques[i - 1]?.eq === t.eq) return '+';
-  return valorPorZona(t.fin, t.eq, tolerancia);
+  return valorPorZona(t.fin, t.eq, criterio, t.f);
 }
 
 // Quién se lleva el punto si la jugada acaba donde cayó el último trazo
@@ -279,7 +295,7 @@ export function proponerGanador(toques) {
 export function completar(partido, estado, toques, gana) {
   const t = toques.at(-1);
   if (!t) return toques;
-  const v = valorar(toques, gana, partido.tolerancia).at(-1);
+  const v = valorar(toques, gana, partido.criterio).at(-1);
   const otro = rival(t.eq);
   const sitio = situar(partido, estado, toques);
   if (t.f === 'S' && v === '#') {

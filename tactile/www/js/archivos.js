@@ -1,5 +1,5 @@
 import { aBytes, generarDVW, nombreArchivo } from './dvw.js';
-import { uid } from './partido.js';
+import { ROLES_JUGADOR, uid } from './partido.js';
 
 const enTablet = () => Boolean(window.Capacitor?.isNativePlatform?.());
 const CARPETA = 'Tactile Stats';
@@ -40,6 +40,10 @@ const archivoDVW = (p) => [nombreArchivo(p, 'dvw'), aBytes(generarDVW(p))];
 export const compartirDVW = (p) => compartir(...archivoDVW(p));
 export const guardarDVW = (p) => guardarEnDocumentos(...archivoDVW(p));
 
+export const compartirEquipo = (e) =>
+  compartir(`equipo-${e.nombre.normalize('NFD').replace(/[^\w]+/g, '-')}.json`,
+    new TextEncoder().encode(JSON.stringify({ formato: 'tactile-stats', version: 1, partidos: [], equipos: [e] })));
+
 export const compartirCopia = (partidos, equipos) =>
   compartir(`tactile-stats-copia-${new Date().toISOString().slice(0, 10)}.json`,
     new TextEncoder().encode(JSON.stringify({ formato: 'tactile-stats', version: 1, partidos, equipos })));
@@ -79,19 +83,42 @@ function equiposDeDVW(texto) {
   }));
 }
 
-// Admite una copia de Tactile Stats, una plantilla de VolleyStats o los dos equipos de un .dvw
+// Admite una copia de Tactile Stats, archivos de VolleyStats, los dos equipos de un .dvw o una lista de dorsales
 export function leerArchivo(bytes) {
   const texto = aTexto(bytes);
   if (texto.includes('[3PLAYERS-H]')) return { equipos: equiposDeDVW(texto).map(conId), partidos: [] };
+  if (!/^\s*[{[]/.test(texto)) return { equipos: [equipoDeLista(texto)], partidos: [] };
   const json = JSON.parse(texto);
   if (json.formato === 'tactile-stats') return { equipos: json.equipos, partidos: json.partidos };
-  if (json.format === 'volleystats-roster') {
-    const jugadores = json.roster.map((j) => {
-      const [nombre, ...resto] = String(j.name || '').split(' ');
-      return { dorsal: Number(j.dorsal), nombre, apellidos: resto.join(' '), rol: ROL_VS[j.pos] || '' };
-    });
-    return { equipos: [conId({ nombre: json.team, entrenador: '', jugadores })], partidos: [] };
+  const deVolleyStats = (nombre, lista) => conId({
+    nombre: nombre || 'Equipo', entrenador: '',
+    jugadores: lista.map((j) => {
+      const [pila, ...resto] = String(j.name || j.nombre || '').split(' ');
+      return { dorsal: Number(j.dorsal), nombre: pila, apellidos: resto.join(' '), rol: ROL_VS[j.pos] || '' };
+    })
+  });
+  if (json.format === 'volleystats-roster') return { equipos: [deVolleyStats(json.team, json.roster)], partidos: [] };
+  if (json.format === 'volleystats-tablet-bulk') return { equipos: json.equipos.map((e) => deVolleyStats(e.nombre, e.roster)), partidos: [] };
+  if (json.format === 'volleystats-partido-pista') {
+    const jugador = (j) => ({ dorsal: Number(j.dorsal), nombre: j.nombre || '', apellidos: j.apellidos || '', rol: ROLES_JUGADOR.includes(j.posicion) ? j.posicion : j.es_libero ? 'Líbero' : '' });
+    const rivales = typeof json.partido.rival_roster === 'string' ? JSON.parse(json.partido.rival_roster || '[]') : json.partido.rival_roster || [];
+    const equipos = [[json.partido.equipo_nombre, json.roster || []], [json.partido.rival_nombre, rivales]]
+      .filter(([, lista]) => lista.length)
+      .map(([nombre, lista]) => conId({ nombre: nombre || 'Equipo', entrenador: '', jugadores: lista.map(jugador) }));
+    if (equipos.length) return { equipos, partidos: [] };
   }
   throw new Error('formato');
 }
+
+// Lista de texto o CSV: un jugador por línea, con dorsal, nombre, apellidos y puesto separados por ; , o tabulador
+function equipoDeLista(texto) {
+  const jugadores = texto.split(/\r?\n/).map((l) => l.split(/[;,\t]/).map((c) => c.trim())).filter((c) => /^\d{1,2}$/.test(c[0])).map((c) => {
+    const rol = ROLES_JUGADOR.find((r) => c.slice(1).some((x) => x.toLowerCase() === r.toLowerCase())) || '';
+    const [nombre = '', apellidos = ''] = c.slice(1).filter((x) => x.toLowerCase() !== rol.toLowerCase());
+    return { dorsal: Number(c[0]), nombre, apellidos, rol };
+  });
+  if (!jugadores.length) throw new Error('formato');
+  return conId({ nombre: 'Equipo importado', entrenador: '', jugadores });
+}
+
 const conId = (e) => ({ id: uid(), color: '#f4f1ea', ...e, jugadores: e.jugadores.filter((j) => j.dorsal > 0 && j.dorsal < 100) });

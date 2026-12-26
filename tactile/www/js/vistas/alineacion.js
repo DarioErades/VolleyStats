@@ -1,6 +1,6 @@
 import * as almacen from '../almacen.js';
 import { rival } from '../geometria.js';
-import { calcularEstado, jugadorDe, nombreCorto } from '../partido.js';
+import { calcularEstado, jugadorDe, nombreCorto, posiblesLiberos } from '../partido.js';
 import { alTocar, aviso, esc, icono, tinta } from '../ui.js';
 
 const ORDEN_51 = ['Colocador', 'Receptor', 'Central', 'Opuesto', 'Receptor', 'Central'];
@@ -22,11 +22,24 @@ export default function alineacion(app, { id }, ir) {
   const partido = almacen.partido(id);
   const estado = calcularEstado(partido);
   const anterior = partido.eventos.filter((e) => e.t === 'set').at(-1);
-  const inicial = (eq) => (anterior ? { jugadores: [...anterior[eq].jugadores], libero: anterior[eq].libero } : {
-    jugadores: rellenar(partido.equipos[eq].jugadores),
-    libero: partido.equipos[eq].jugadores.find((j) => j.rol === 'Líbero')?.dorsal || null
-  });
+  const inicial = (eq) => {
+    if (anterior) {
+      const { jugadores, libero, liberoSaque = libero, colocador } = anterior[eq];
+      return { jugadores: [...jugadores], libero, liberoSaque, colocador: colocador ?? null };
+    }
+    const liberos = partido.equipos[eq].jugadores.filter((j) => j.rol === 'Líbero').map((j) => j.dorsal);
+    return { jugadores: rellenar(partido.equipos[eq].jugadores), libero: liberos[0] || null, liberoSaque: liberos[1] || liberos[0] || null, colocador: null };
+  };
   const datos = { L: inicial('L'), V: inicial('V'), saca: anterior ? rival(anterior.saca) : 'L', hueco: null };
+
+  // Con un solo Colocador entre los seis no hay nada que elegir
+  const colocadores = (eq) => datos[eq].jugadores.filter((d) => jugadorDe(partido, eq, d)?.rol === 'Colocador');
+  const colocador = (eq) => {
+    const { jugadores, colocador: elegido } = datos[eq];
+    return jugadores.includes(elegido) ? elegido : colocadores(eq)[0] ?? jugadores[0];
+  };
+  const chipDe = (accion, eq, d, si, extra = '') =>
+    `<button class="chip ${si ? 'si' : ''}" data-a="${accion}" data-eq="${eq}" data-dorsal="${d}" ${extra}><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`;
 
   const casilla = (eq, pos) => {
     const dorsal = datos[eq].jugadores[pos - 1];
@@ -35,14 +48,15 @@ export default function alineacion(app, { id }, ir) {
     const { color } = partido.equipos[eq];
     return `<button class="casilla ${elegida ? 'si' : ''}" data-a="hueco" data-eq="${eq}" data-pos="${pos}">
       <small>P${pos}${pos === 1 ? ' saca' : ''}</small>
-      ${j ? `<b class="dorsal" style="background:${color};color:${tinta(color)}">${j.dorsal}</b><span>${esc(nombreCorto(j))}</span><small>${j.rol || 'Sin puesto'}</small>` : '<b class="dorsal vacia">?</b>'}
+      ${j ? `<b class="dorsal" style="background:${color};color:${tinta(color)}">${j.dorsal}</b><span>${esc(nombreCorto(j))}</span><small>${j.dorsal === colocador(eq) ? 'Colocador' : j.rol || '&nbsp;'}</small>` : '<b class="dorsal vacia">?</b>'}
     </button>`;
   };
   const banquillo = (eq) => partido.equipos[eq].jugadores.filter((j) => j.rol !== 'Líbero' || datos[eq].jugadores.includes(j.dorsal)).map((j) =>
     `<button class="chip ${datos[eq].jugadores.includes(j.dorsal) ? 'usado' : ''}" data-a="jugador" data-eq="${eq}" data-dorsal="${j.dorsal}"><b>${j.dorsal}</b> ${esc(nombreCorto(j))}</button>`).join('');
 
   const lado = (eq) => {
-    const liberos = partido.equipos[eq].jugadores.filter((j) => j.rol === 'Líbero');
+    const liberos = posiblesLiberos(partido, eq, datos[eq].jugadores);
+    const seis = datos[eq].jugadores.filter((d) => d != null);
     return `<section class="alineacion-equipo">
       <h2><i class="punto-color" style="background:${partido.equipos[eq].color}"></i>${esc(partido.equipos[eq].nombre)}
         <button class="boton ${datos.saca === eq ? 'principal' : ''}" data-a="saca" data-eq="${eq}">${icono('balon')} ${datos.saca === eq ? 'Saca primero' : 'Que saque'}</button></h2>
@@ -54,7 +68,8 @@ export default function alineacion(app, { id }, ir) {
       </div>
       <p class="ayuda">${datos.hueco?.eq === eq ? `Elige quién va en P${datos.hueco.pos}` : 'Toca una posición y luego un jugador'}</p>
       <div class="chips">${banquillo(eq)}</div>
-      ${liberos.length ? `<div class="chips"><small>Líbero</small>${liberos.map((j) => `<button class="chip ${datos[eq].libero === j.dorsal ? 'si' : ''}" data-a="libero" data-eq="${eq}" data-dorsal="${j.dorsal}"><b>${j.dorsal}</b> ${esc(nombreCorto(j))}</button>`).join('')}</div>` : ''}
+      ${colocadores(eq).length === 1 || !seis.length ? '' : `<div class="chips"><small>Quién coloca</small>${seis.map((d) => chipDe('colocador', eq, d, d === colocador(eq))).join('')}</div>`}
+      ${liberos.length ? [['libero', 'Líbero al recibir'], ['liberoSaque', 'Líbero al sacar']].map(([cual, texto]) => `<div class="chips"><small class="rotulo">${texto}</small>${liberos.map((j) => chipDe('libero', eq, j.dorsal, datos[eq][cual] === j.dorsal, `data-cual="${cual}"`)).join('')}</div>`).join('') : ''}
     </section>`;
   };
 
@@ -81,7 +96,8 @@ export default function alineacion(app, { id }, ir) {
       lista[destino] = Number(dorsal);
       datos.hueco = null;
     },
-    libero({ eq, dorsal }) { datos[eq].libero = datos[eq].libero === Number(dorsal) ? null : Number(dorsal); },
+    colocador({ eq, dorsal }) { datos[eq].colocador = Number(dorsal); },
+    libero({ eq, dorsal, cual }) { datos[eq][cual] = datos[eq][cual] === Number(dorsal) ? null : Number(dorsal); },
     rotar({ eq, sentido }) {
       const l = datos[eq].jugadores;
       datos[eq].jugadores = sentido > 0 ? [...l.slice(1), l[0]] : [l[5], ...l.slice(0, 5)];
@@ -91,7 +107,12 @@ export default function alineacion(app, { id }, ir) {
       for (const eq of ['L', 'V']) {
         if (datos[eq].jugadores.some((d) => d == null)) return aviso(`Falta gente en ${partido.equipos[eq].nombre}`, 'mal');
       }
-      partido.eventos.push({ t: 'set', L: datos.L, V: datos.V, saca: datos.saca, hora: Date.now() });
+      const equipo = (eq) => {
+        const { jugadores, libero, liberoSaque } = datos[eq];
+        const valido = (d) => (jugadores.includes(d) ? null : d);
+        return { jugadores, libero: valido(libero), liberoSaque: valido(liberoSaque), colocador: colocador(eq) };
+      };
+      partido.eventos.push({ t: 'set', L: equipo('L'), V: equipo('V'), saca: datos.saca, hora: Date.now() });
       await almacen.guardarPartido(partido);
       ir('pista', { id });
     }

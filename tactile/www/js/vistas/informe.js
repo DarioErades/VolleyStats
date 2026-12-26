@@ -1,11 +1,11 @@
 import * as almacen from '../almacen.js';
 import { cuenta, porcentaje, resumen, toquesDelPartido } from '../estadisticas.js';
-import { calcularEstado, jugadorDe, nombreCorto } from '../partido.js';
+import { calcularEstado, inicioPartido, jugadorDe, nombreCorto, reloj, segundosDe } from '../partido.js';
 import { codigosJugada } from '../dvw.js';
 import { FUNDAMENTOS } from '../jugada.js';
 import { aEquipo } from '../geometria.js';
 import { alTocar, claseValor, esc, icono } from '../ui.js';
-import { revisarPunto } from './revision.js';
+import { codigoVisible, revisarPunto } from './revision.js';
 import { hojaExportar } from './pista.js';
 
 const PESTANAS = { tabla: 'Estadísticas', rotaciones: 'Rotaciones', mapa: 'Direcciones', historial: 'Historial' };
@@ -61,6 +61,7 @@ export default function informe(app, { id, desdePista }, ir) {
   const contar = (lista) => lista.reduce((n, t) => ({ ...n, [t.v]: (n[t.v] || 0) + 1 }), {});
 
   function historial() {
+    const inicio = inicioPartido(partido);
     let set = 0;
     const filas = partido.eventos.map((ev, i) => {
       if (ev.t === 'set') set++;
@@ -72,8 +73,8 @@ export default function informe(app, { id, desdePista }, ir) {
       if (ev.t === 'cambio') return `<li class="nota">${color(ev.eq)}Cambio de ${nombre(ev.eq)}: entra el ${ev.entra} por el ${ev.sale}</li>`;
       if (ev.t === 'tiempo') return `<li class="nota">${color(ev.eq)}Tiempo de ${nombre(ev.eq)}</li>`;
       if (ev.t !== 'punto') return '';
-      const codigos = codigosJugada(ev.toques, ev.gana, partido.tolerancia);
-      return `<li><button data-a="punto" data-i="${i}"><b>${e.puntos.L}-${e.puntos.V}</b>${color(ev.gana)}<span class="codigos">${codigos.map((c) => `<i class="codigo">${c}</i>`).join('') || 'Sin acciones'}</span>${icono('editar', 18)}</button></li>`;
+      const codigos = codigosJugada(ev.toques, ev.gana, partido.criterio);
+      return `<li><button data-a="punto" data-i="${i}"><b>${e.puntos.L}-${e.puntos.V}</b><small>${reloj(segundosDe(inicio, ev.toques[0]?.hora || ev.hora))}</small>${color(ev.gana)}<span class="codigos">${codigos.map((c) => `<i class="codigo">${codigoVisible(c)}</i>`).join('') || 'Sin acciones'}</span>${icono('editar', 18)}</button></li>`;
     });
     return `<ol class="historial">${filas.reverse().join('')}</ol>`;
   }

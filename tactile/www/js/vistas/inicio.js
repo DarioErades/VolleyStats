@@ -1,8 +1,8 @@
 import * as almacen from '../almacen.js';
-import { compartirCopia, elegirArchivo, leerArchivo } from '../archivos.js';
 import { equiposDeEjemplo } from '../ejemplo.js';
 import { calcularEstado, uid } from '../partido.js';
-import { abrirHoja, alTocar, aviso, confirmar, esc, fechaTexto, icono } from '../ui.js';
+import { alTocar, aviso, confirmar, esc, fechaTexto, icono } from '../ui.js';
+import { importarEquipos, importarTodo } from './importar.js';
 
 const tarjetaPartido = (p) => {
   const e = calcularEstado(p);
@@ -35,15 +35,15 @@ export default function inicio(app, _, ir) {
       <header class="portada">
         <div class="marca"><svg viewBox="0 0 64 40" width="56" height="35" aria-hidden="true"><rect x="2" y="4" width="60" height="32" fill="#c65f38"/><path d="M32 0v40M22 4v32M42 4v32" stroke="#f4f1ea" stroke-width="2.500"/><path d="M8 28C20 6 36 8 52 24" fill="none" stroke="#ffc933" stroke-width="4" stroke-linecap="round"/></svg><h1>Tactile Stats</h1></div>
         <button class="boton" data-a="ajustes">${icono('opciones')} Ajustes</button>
-        <button class="boton" data-a="abrirArchivo">${icono('abrir')} Importar</button>
+        <button class="boton" data-a="abrirArchivo">${icono('abrir')} Abrir archivo</button>
         <button class="boton principal" data-a="nuevo">${icono('mas')} Nuevo partido</button>
       </header>
       <main class="columnas">
         <section><h2>Partidos</h2>
           ${partidos.length ? `<ul class="lista">${partidos.map(tarjetaPartido).join('')}</ul>` : `<p class="vacio">Aún no hay partidos. ${equipos.length < 2 ? 'Crea primero los dos equipos.' : 'Pulsa «Nuevo partido» para empezar.'}</p>`}
         </section>
-        <section><h2>Equipos <button class="boton" data-a="nuevoEquipo">${icono('mas')} Nuevo equipo</button></h2>
-          ${equipos.length ? `<ul class="lista">${equipos.map(tarjetaEquipo).join('')}</ul>` : `<p class="vacio">Crea un equipo, impórtalo de un .dvw o prueba la app con dos equipos inventados.</p><button class="boton" data-a="ejemplo">Cargar equipos de ejemplo</button>`}
+        <section><h2>Equipos <span class="acciones"><button class="boton" data-a="importarEquipo">${icono('abrir')} Importar</button><button class="boton" data-a="nuevoEquipo">${icono('mas')} Nuevo</button></span></h2>
+          ${equipos.length ? `<ul class="lista">${equipos.map(tarjetaEquipo).join('')}</ul>` : `<p class="vacio">Crea un equipo, impórtalo de un archivo o prueba la app con dos equipos inventados.</p><button class="boton" data-a="ejemplo">Cargar equipos de ejemplo</button>`}
         </section>
       </main>`;
   };
@@ -68,45 +68,10 @@ export default function inicio(app, _, ir) {
       await almacen.borrarPartido(id);
       pintar();
     },
-    async abrirArchivo() {
-      const bytes = await elegirArchivo('*/*');
-      if (!bytes) return;
-      try {
-        const { equipos, partidos } = leerArchivo(bytes);
-        await Promise.all([...equipos.map(almacen.guardarEquipo), ...partidos.map(almacen.guardarPartido)]);
-        aviso(`Importado: ${equipos.length} equipos y ${partidos.length} partidos`);
-        pintar();
-      } catch {
-        aviso('Ese archivo no es una copia de Tactile Stats, una plantilla de VolleyStats ni un .dvw', 'mal');
-      }
-    },
-    ajustes: hojaAjustes
+    async abrirArchivo() { if (await importarTodo()) pintar(); },
+    async importarEquipo() { if ((await importarEquipos()).length) pintar(); },
+    ajustes: () => ir('ajustes')
   };
   pintar();
   alTocar(app, (a, datos) => acciones[a]?.(datos));
-}
-
-function hojaAjustes() {
-  const { finAutomatico, tolerancia } = almacen.ajustes();
-  const niveles = [[0.8, 'Exigente'], [1, 'Normal'], [1.25, 'Flexible']];
-  abrirHoja({
-    titulo: 'Ajustes',
-    html: `
-      <div class="campo"><span>Valoración de la recepción</span>
-        <div class="segmentos">${niveles.map(([v, t]) => `<button class="${v === tolerancia ? 'si' : ''}" data-tolerancia="${v}">${t}</button>`).join('')}</div>
-        <small>Tamaño de las zonas de #, + y !. Se aplica a los partidos nuevos.</small></div>
-      <label class="interruptor"><input type="checkbox" ${finAutomatico ? 'checked' : ''}><span>Abrir el resumen del punto cuando un saque o un ataque cae fuera</span></label>
-      <div class="campo"><span>Copia de seguridad</span><button class="boton" data-copia>${icono('enviar')} Guardar todos los partidos y equipos</button></div>`,
-    alMontar({ cuerpo }) {
-      cuerpo.querySelector('input').onchange = (e) => almacen.guardarAjustes({ finAutomatico: e.target.checked });
-      cuerpo.querySelector('[data-copia]').onclick = () =>
-        compartirCopia(almacen.partidos(), almacen.equipos()).catch(() => aviso('No se ha podido guardar la copia', 'mal'));
-      cuerpo.querySelectorAll('[data-tolerancia]').forEach((b) => {
-        b.onclick = () => {
-          almacen.guardarAjustes({ tolerancia: Number(b.dataset.tolerancia) });
-          cuerpo.querySelectorAll('[data-tolerancia]').forEach((x) => x.classList.toggle('si', x === b));
-        };
-      });
-    }
-  });
 }

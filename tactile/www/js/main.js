@@ -6,8 +6,9 @@ import nuevoPartido from './vistas/nuevo-partido.js';
 import alineacion from './vistas/alineacion.js';
 import pista from './vistas/pista.js';
 import informe from './vistas/informe.js';
+import ajustes from './vistas/ajustes.js';
 
-const vistas = { inicio, equipo, 'nuevo-partido': nuevoPartido, alineacion, pista, informe };
+const vistas = { inicio, equipo, 'nuevo-partido': nuevoPartido, alineacion, pista, informe, ajustes };
 const app = document.getElementById('app');
 let actual = null;
 

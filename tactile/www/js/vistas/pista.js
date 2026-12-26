@@ -1,13 +1,15 @@
 import * as almacen from '../almacen.js';
 import { compartirDVW, guardarDVW } from '../archivos.js';
-import { codigosJugada } from '../dvw.js';
-import { aEquipo, dentro, distancia, ladoDe, RED, rival } from '../geometria.js';
+import { codigosJugada, sinHuecos } from '../dvw.js';
+import { crearCortador } from '../trazo.js';
+import { aEquipo, dentro, distancia, ladoDe, RED, rival, subzona, zona } from '../geometria.js';
 import {
-  cercano, combinacion, completar, esperaBloqueo, FUNDAMENTOS, GOLPES, interpretar, posesion, proponerGanador, situar, TEMPOS, valorar
+  CENTRAL, cercano, combinacion, completar, esperaBloqueo, esperaCentral, FUNDAMENTOS, GOLPES, interpretar, llamadaEn, posesion, proponerGanador,
+  sitiosCentral, situar, TEMPOS, valorar
 } from '../jugada.js';
-import { calcularEstado, jugadorDe, ladoGirado, nombreCorto, posicionColocador } from '../partido.js';
+import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
-import { aDibujo, anillos, deDibujo, fichas, suelo, trazos, VISTA } from './dibujo.js';
+import { aDibujo, deDibujo, fichas, marcasCentral, rejilla, suelo, trazos, VISTA } from './dibujo.js';
 import { botonesValor, editarToque, revisarPunto } from './revision.js';
 
 const SAQUES_CORTOS = { M: 'Flot. salto', Q: 'Potente', H: 'Flot. pie', T: 'Pot. pie' };
@@ -19,6 +21,7 @@ export default function pista(app, { id }, ir) {
     queueMicrotask(() => ir('alineacion', { id }));
     return {};
   }
+  const ajustes = almacen.ajustes();
   let toques = partido.enCurso || [];
   let trazo = null;
   let moviendo = null;
@@ -28,7 +31,8 @@ export default function pista(app, { id }, ir) {
     <header class="marcador"></header>
     <div class="zona-pista">
       <svg class="pista" viewBox="${VISTA.x} ${VISTA.y} ${VISTA.ancho} ${VISTA.alto}" preserveAspectRatio="xMidYMid meet" aria-label="Pista">
-        ${suelo}<g id="anillos"></g><g id="trazos"></g><g id="fichas"></g><g id="vivo"></g></svg>
+        ${suelo}<g id="rejilla"></g><g id="trazos"></g><g id="fichas"></g><g id="central"></g></svg>
+      <canvas class="vivo"></canvas><i class="aro" hidden></i><b class="globo" hidden></b>
       <p class="guia" role="status"></p>
     </div>
     <footer class="jugada"></footer>`;
@@ -72,14 +76,18 @@ export default function pista(app, { id }, ir) {
     const { eq, contactos, ultimo } = posesion(toques);
     const equipo = partido.equipos[eq].nombre;
     if (contactos === 0) return ultimo.f === 'S' ? `Recepción de ${equipo}: arrastra hasta donde va el balón` : `Defensa de ${equipo}: arrastra desde quien la toca`;
+    if (ajustes.central && esperaCentral(toques)) {
+      const puesto = ultimo.llamada && ultimo.llamada !== 'KE' ? `Central: ${CENTRAL[ultimo.llamada].toLowerCase()} (${ultimo.llamada})` : `Central: ${ajustes.dobleClic ? 'doble clic' : 'toca'} en K1 delante, K2 atrás o K7 alma`;
+      return `${puesto}. Arrastra ${contactos === 1 ? 'la colocación' : 'el ataque'}`;
+    }
     if (contactos === 1) return `Colocación de ${equipo}: arrastra hasta quien ataca`;
     return `Ataque de ${equipo}: arrastra hasta donde cae el balón`;
   }
 
-  function pintarFichas(resaltado = null) {
+  function pintarFichas() {
     const g = $('#fichas');
     const sitio = situar(partido, estado, toques);
-    for (const f of fichas(partido, sitio, { girado: girado(), saca: estado.saca, conBalon: !toques.length, resaltado })) {
+    for (const f of fichas(partido, sitio, { girado: girado(), saca: estado.saca, conBalon: !toques.length, nombres: ajustes.nombres })) {
       let el = g.querySelector(`[data-clave="${f.clave}"]`);
       if (!el) {
         el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -92,10 +100,10 @@ export default function pista(app, { id }, ir) {
     }
   }
 
-  function pintarAnillos() {
+  function pintarRejilla() {
     const p = posesion(toques);
     const toca = p && p.contactos === 0 && !esperaBloqueo(toques);
-    $('#anillos').innerHTML = toca ? anillos(p.eq, girado(), partido.tolerancia) : '';
+    $('#rejilla').innerHTML = rejilla(girado(), ajustes.rejilla, partido.criterio, toca ? { eq: p.eq, f: p.ultimo.f === 'S' ? 'R' : 'D' } : null);
   }
 
   function ajustesRapidos(v) {
@@ -111,7 +119,7 @@ export default function pista(app, { id }, ir) {
       extra = `<div class="segmentos">${botones('tempo', { Q: Q.replace('Primer tiempo', '1er tiempo'), T, M, H }, t.tempo)}</div><div class="segmentos">${botones('golpe', GOLPES, t.golpe)}</div>
         <button class="boton" data-a="free">Free ball</button>`;
     }
-    return `<button class="toque-actual" data-a="editar" data-i="${i}"><b class="dorsal" style="background:${color};color:${tinta(color)}">${t.j}</b><span>${FUNDAMENTOS[t.f]}</span>${icono('editar', 16)}</button>${extra}`;
+    return `<button class="toque-actual" data-a="editar" data-i="${i}"><b class="dorsal" style="background:${color};color:${tinta(color)}">${t.j}</b><span>${FUNDAMENTOS[t.f]}</span><small>${reloj(segundosDe(inicioPartido(partido, toques), t.hora))}</small>${icono('editar', 16)}</button>${extra}`;
   }
 
   function pintarJugada() {
@@ -127,8 +135,8 @@ export default function pista(app, { id }, ir) {
         : '<button class="boton principal grande" data-a="siguienteSet">Siguiente set</button>'}`;
       return;
     }
-    const v = valorar(toques, null, partido.tolerancia);
-    const codigos = codigosJugada(toques, null, partido.tolerancia);
+    const v = valorar(toques, null, partido.criterio);
+    const codigos = codigosJugada(toques, null, partido.criterio).map((c) => (ajustes.ocultarHuecos ? sinHuecos(c) : c));
     pie.innerHTML = `<div class="jugada-info">
         <div class="codigos">${codigos.map((c, i) => `<button class="codigo ${claseValor(v[i])}" data-a="editar" data-i="${i}">${c}</button>`).join('')}</div>
         <div class="rapidos">${ajustesRapidos(v)}</div>
@@ -139,11 +147,12 @@ export default function pista(app, { id }, ir) {
     tira.scrollLeft = tira.scrollWidth;
   }
 
-  function pintarPista(resaltado) {
+  function pintarPista() {
     $('#trazos').innerHTML = trazos(toques, girado());
     $('.guia').textContent = guia();
-    pintarAnillos();
-    pintarFichas(resaltado);
+    pintarRejilla();
+    pintarFichas();
+    $('#central').innerHTML = ajustes.central ? marcasCentral(sitiosCentral(toques), girado()) : '';
   }
 
   function pintar() {
@@ -153,101 +162,213 @@ export default function pista(app, { id }, ir) {
   }
 
   // ---------- trazos ----------
-  const enPunto = (e) => {
-    const m = svg.getScreenCTM().inverse();
-    return deDibujo(new DOMPoint(e.clientX, e.clientY).matrixTransform(m), girado());
+  // La flecha va en un lienzo aparte: así mover el dedo no obliga a redibujar la pista entera
+  const lienzo = $('.vivo');
+  const pincel = lienzo.getContext('2d');
+  const globo = $('.globo');
+  const aro = $('.aro');
+  let medida = null;
+
+  function medir() {
+    const caja = $('.zona-pista').getBoundingClientRect();
+    const escala = Math.min(window.devicePixelRatio || 1, 2);
+    const ancho = Math.round(caja.width * escala);
+    const alto = Math.round(caja.height * escala);
+    if (lienzo.width !== ancho || lienzo.height !== alto) { lienzo.width = ancho; lienzo.height = alto; }
+    const m = svg.getScreenCTM();
+    medida = { caja, escala, m, inversa: m.inverse(), girado: girado() };
+  }
+  const aPantalla = (p) => {
+    const q = aDibujo(p, medida.girado);
+    return { x: q.x * medida.m.a + medida.m.e - medida.caja.left, y: q.y * medida.m.d + medida.m.f - medida.caja.top };
   };
+  const enPunto = (e) => deDibujo({
+    x: e.clientX * medida.inversa.a + medida.inversa.e, y: e.clientY * medida.inversa.d + medida.inversa.f
+  }, medida.girado);
 
   const balon = () => toques.at(-1)?.fin;
-  const leer = () => {
-    const r = interpretar(partido, estado, toques, trazo.ini, trazo.fin);
+  const pegarAlBalon = (ini) => (balon() && !esperaBloqueo(toques) && distancia(ini, balon()) < 1.3 ? balon() : ini);
+  const leer = (ini, fin, hora) => {
+    const r = interpretar(partido, estado, toques, ini, fin, hora);
     // el trazo sale del balón aunque el dedo empiece un poco al lado
-    if (r.toque && balon() && r.toque.f !== 'B' && distancia(trazo.ini, balon()) < 1.3) r.toque.ini = { ...balon() };
+    if (r.toque && r.toque.f !== 'B') r.toque.ini = { ...pegarAlBalon(ini) };
     return r;
   };
 
   function destacado({ toque }) {
-    if (!toque || toque.f === 'A') return null;
+    if (!toque || !'SE'.includes(toque.f)) return null;
     const otro = rival(toque.eq);
-    if (toque.f === 'S' && ladoDe(toque.fin) === otro && dentro(toque.fin, 1)) return `${otro}${cercano(situar(partido, estado, toques)[otro], toque.fin).dorsal}`;
-    if (toque.f === 'E') return `${toque.eq}${cercano(situar(partido, estado, toques)[toque.eq].filter((j) => j.dorsal !== toque.j), toque.fin).dorsal}`;
-    return null;
+    const sitio = situar(partido, estado, toques);
+    if (toque.f === 'E') return cercano(sitio[toque.eq].filter((j) => j.dorsal !== toque.j), toque.fin);
+    return ladoDe(toque.fin) === otro && dentro(toque.fin, 1) ? cercano(sitio[otro], toque.fin) : null;
   }
 
-  function pintarVivo() {
-    if (!trazo) { $('#vivo').innerHTML = ''; return; }
-    const r = leer();
-    const g = girado();
-    const a = aDibujo(r.toque?.ini || trazo.ini, g);
-    const b = aDibujo(trazo.fin, g);
-    let texto = '';
+  function limpiarVivo() {
+    pincel.clearRect(0, 0, lienzo.width, lienzo.height);
+    globo.hidden = true;
+    aro.hidden = true;
+  }
+
+  function dibujarFlecha(ini, fin) {
+    const a = aPantalla(pegarAlBalon(ini));
+    const b = aPantalla(fin);
+    const k = medida.escala;
+    const grosor = 6 * k;
+    pincel.clearRect(0, 0, lienzo.width, lienzo.height);
+    pincel.lineCap = 'round';
+    pincel.strokeStyle = pincel.fillStyle = '#ffe27a';
+    pincel.lineWidth = grosor;
+    const largo = Math.hypot(b.x - a.x, b.y - a.y);
+    if (largo > 16) {
+      const ux = (b.x - a.x) / largo;
+      const uy = (b.y - a.y) / largo;
+      const base = { x: (b.x - ux * 20) * k, y: (b.y - uy * 20) * k };
+      pincel.beginPath();
+      pincel.moveTo(a.x * k, a.y * k);
+      pincel.lineTo(base.x, base.y);
+      pincel.stroke();
+      pincel.beginPath();
+      pincel.moveTo(b.x * k, b.y * k);
+      pincel.lineTo(base.x - uy * 13 * k, base.y + ux * 13 * k);
+      pincel.lineTo(base.x + uy * 13 * k, base.y - ux * 13 * k);
+      pincel.fill();
+    }
+    if (!globo.hidden) {
+      const x = Math.max(90, Math.min(medida.caja.width - 90, b.x));
+      globo.style.transform = `translate3d(${x}px, ${b.y > 110 ? b.y - 84 : b.y + 56}px, 0) translateX(-50%)`;
+    }
+  }
+
+  function rotular(ini, fin) {
+    if (distancia(ini, fin) < 0.6) { globo.hidden = aro.hidden = true; return; }
+    const { toque: t } = leer(ini, fin);
+    if (!t) { globo.hidden = aro.hidden = true; return; }
+    const quien = destacado({ toque: t });
+    let texto = `${FUNDAMENTOS[t.f]} ${t.j}`;
     let clase = '';
-    if (r.toque && distancia(trazo.ini, trazo.fin) > 0.6) {
-      const t = r.toque;
-      const v = valorar([...toques, t], null, partido.tolerancia).at(-1);
-      const conValor = 'RDF'.includes(t.f);
-      const quien = destacado(r);
-      texto = t.f === 'S' && quien ? `Recibe el ${quien.slice(1)}` : t.f === 'E' ? `Para el ${quien.slice(1)}` : `${FUNDAMENTOS[t.f]} ${t.j}`;
-      if (t.f === 'S' && !dentro(t.fin)) texto = 'Saque fuera';
-      if (t.f === 'A') texto = !dentro(t.fin) ? 'Ataque fuera' : Math.abs(t.fin.x - RED) < 0.8 ? 'Al bloqueo o a la red' : `Ataque ${t.j}`;
-      if (conValor) { texto += `  ${v}`; clase = claseValor(v); }
-      pintarFichas(quien);
+    if (t.f === 'S') texto = !dentro(t.fin) ? 'Saque fuera' : quien ? `Recibe el ${quien.dorsal}` : texto;
+    if (t.f === 'E' && quien) texto = `Para el ${quien.dorsal}`;
+    if (t.f === 'A') texto = !dentro(t.fin) ? 'Ataque fuera' : Math.abs(t.fin.x - RED) < 0.8 ? 'Al bloqueo o a la red' : `${texto} a ${zona(t.fin, rival(t.eq))}${subzona(t.fin, rival(t.eq))}`;
+    if ('RDF'.includes(t.f)) {
+      const v = valorar([...toques, t], null, partido.criterio).at(-1);
+      texto += v === '/' ? '  se pasa  /' : `  ${zona(t.fin, t.eq)}${subzona(t.fin, t.eq)}  ${v}`;
+      clase = claseValor(v);
     }
-    const ancho = texto.length * 21 + 48;
-    const x = Math.max(VISTA.x + ancho / 2, Math.min(VISTA.x + VISTA.ancho - ancho / 2, b.x));
-    const y = b.y - 150 < VISTA.y ? b.y + 130 : b.y - 120;
-    $('#vivo').innerHTML = `<path d="M${a.x} ${a.y}L${b.x} ${b.y}"/><circle cx="${b.x}" cy="${b.y}" r="24"/>
-      ${texto ? `<g class="globo ${clase}" transform="translate(${x} ${y})"><rect x="${-ancho / 2}" y="-34" width="${ancho}" height="66" rx="12"/><text y="12">${esc(texto)}</text></g>` : ''}`;
+    if (globo.textContent !== texto) globo.textContent = texto;
+    globo.className = `globo ${clase}`;
+    globo.hidden = false;
+    aro.hidden = !quien;
+    if (quien) {
+      const c = aPantalla(quien.p);
+      const lado = 132 * medida.m.a;
+      aro.style.width = aro.style.height = `${lado}px`;
+      aro.style.transform = `translate3d(${c.x - lado / 2}px, ${c.y - lado / 2}px, 0)`;
+    }
   }
 
-  function soltarTrazo() {
-    const { ini, fin } = trazo;
-    const r = leer();
-    trazo = null;
-    pintarVivo();
-    if (distancia(ini, fin) < 0.6) return pintarFichas();
+  function anadir(ini, fin, hora) {
+    if (distancia(ini, fin) < 0.6) return false;
+    const r = leer(ini, fin, hora);
     if (r.error) {
-      pintarFichas();
-      return aviso(r.error === 'saque' ? `Saca ${partido.equipos[estado.saca].nombre}: empieza el trazo en su campo` : `El balón está en el campo de ${partido.equipos[r.eq].nombre}`, 'mal');
+      aviso(r.error === 'saque' ? `Saca ${partido.equipos[estado.saca].nombre}: empieza el trazo en su campo` : `El balón está en el campo de ${partido.equipos[r.eq].nombre}`, 'mal');
+      return false;
     }
-    toques = [...toques, r.toque];
-    navigator.vibrate?.(12);
+    const t = r.toque;
+    if (t.f === 'E' && ajustes.central) t.llamada = toques.at(-1).llamada || 'KE';
+    toques = [...toques, t];
+    if (ajustes.vibrar) navigator.vibrate?.(12);
     guardar();
     pintarPista();
     pintarJugada();
-    if (almacen.ajustes().finAutomatico && 'SA'.includes(r.toque.f) && !dentro(r.toque.fin, 0.35)) finalizar();
+    return true;
   }
 
+  const ahora = (e) => Date.now() - Math.max(0, performance.now() - e.timeStamp);
+  const cortador = crearCortador({
+    pausa: ajustes.pausa,
+    alCortar(ini, fin) {
+      if (!trazo) return;
+      if (anadir(ini, fin, ini.t)) trazo.cortes++;
+      trazo.ini = fin;
+      limpiarVivo();
+    }
+  });
+
+  function soltarTrazo(p) {
+    const { ini, cortes, movido } = trazo;
+    const continuo = ajustes.trazo === 'arrastrar';
+    cortador.parar();
+    trazo = null;
+    limpiarVivo();
+    if (!movido) return tocar(p);
+    const nuevo = anadir(ini, p, ini.t);
+    if (!nuevo && !cortes) return;
+    const ultimo = toques.at(-1);
+    const fuera = 'SA'.includes(ultimo.f) && !dentro(ultimo.fin, 0.35);
+    // arrastrando sin soltar, levantar el dedo acaba el punto salvo que toque apuntar al central
+    if (continuo ? !(ajustes.central && esperaCentral(toques)) : ajustes.finAutomatico && fuera) finalizar();
+  }
+
+  let toqueAnterior = 0;
+  function tocar(p) {
+    if (!ajustes.central) return;
+    const llamada = llamadaEn(toques, p);
+    if (!llamada) return;
+    const t = Date.now();
+    if (ajustes.dobleClic && t - toqueAnterior > 420) { toqueAnterior = t; return; }
+    toqueAnterior = 0;
+    const ultimo = toques.at(-1);
+    const vacia = ultimo.f === 'E' ? 'KE' : undefined;
+    cambiarUltimo({ llamada: ultimo.llamada === llamada ? vacia : llamada });
+    if (ajustes.vibrar) navigator.vibrate?.(20);
+  }
+
+  const segundos = new Map();
   svg.addEventListener('pointerdown', (e) => {
-    if (trazo || moviendo || estado.setTerminado || (e.pointerType === 'mouse' && e.button)) return;
-    const p = enPunto(e);
+    if (moviendo || estado.setTerminado || (e.pointerType === 'mouse' && e.button)) return;
+    if (!trazo) medir();
+    const p = { ...enPunto(e), t: ahora(e) };
+    if (trazo) { segundos.set(e.pointerId, p); return; }
     if (ajustando) {
       const sitio = situar(partido, estado, []);
       const j = cercano([...sitio.L, ...sitio.V].filter((x) => !(x.eq === estado.saca && x.pos === 1)), p);
       if (distancia(j.p, p) < 1) moviendo = { id: e.pointerId, j };
     } else {
-      trazo = { id: e.pointerId, ini: p, fin: p };
-      pintarVivo();
+      trazo = { id: e.pointerId, ini: p, cortes: 0, movido: false, rotulo: 0 };
+      if (ajustes.trazo === 'arrastrar') cortador.empezar(p);
     }
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove', (e) => {
-    if (moviendo?.id === e.pointerId) moverFicha(enPunto(e));
+    if (moviendo?.id === e.pointerId) return moverFicha(enPunto(e));
     if (trazo?.id !== e.pointerId) return;
-    trazo.fin = enPunto(e);
-    trazo.pendiente ||= requestAnimationFrame(() => { if (trazo) { trazo.pendiente = 0; pintarVivo(); } });
+    const p = { ...enPunto(e), t: ahora(e) };
+    if (!trazo.movido && distancia(trazo.ini, p) < 0.6) return;
+    trazo.movido = true;
+    if (ajustes.trazo === 'arrastrar') {
+      const pasos = e.getCoalescedEvents?.() || [];
+      (pasos.length ? pasos : [e]).forEach((x) => cortador.mover({ ...enPunto(x), t: ahora(x) }));
+    }
+    const previsto = e.getPredictedEvents?.()[0];
+    dibujarFlecha(trazo.ini, previsto ? enPunto(previsto) : p);
+    if (e.timeStamp - trazo.rotulo > 45) { trazo.rotulo = e.timeStamp; rotular(trazo.ini, p); }
   });
   svg.addEventListener('pointerup', (e) => {
+    if (segundos.has(e.pointerId)) {
+      const p = segundos.get(e.pointerId);
+      segundos.delete(e.pointerId);
+      return tocar(p);
+    }
     if (moviendo?.id === e.pointerId) { moviendo = null; guardar(); }
-    if (trazo?.id !== e.pointerId) return;
-    trazo.fin = enPunto(e);
-    soltarTrazo();
+    if (trazo?.id === e.pointerId) soltarTrazo({ ...enPunto(e), t: ahora(e) });
   });
-  svg.addEventListener('pointercancel', () => {
+  svg.addEventListener('pointercancel', (e) => {
+    segundos.delete(e.pointerId);
+    if (moviendo?.id === e.pointerId) moviendo = null;
+    if (trazo?.id !== e.pointerId) return;
+    cortador.parar();
     trazo = null;
-    moviendo = null;
-    pintarVivo();
-    pintarFichas();
+    limpiarVivo();
   });
 
   // ---------- formación propia ----------
@@ -258,7 +379,7 @@ export default function pista(app, { id }, ir) {
     const limite = (v, max) => Math.max(0.3, Math.min(max, v));
     const propia = (partido.formaciones[eq][claveFormacion(eq)] ||= {});
     propia[pos] = { u: limite(q.u, 8.7), d: limite(q.d, 8.9) };
-    pintarFichas(`${eq}${moviendo.j.dorsal}`);
+    pintarFichas();
   }
 
   // ---------- fin de punto ----------
@@ -284,7 +405,7 @@ export default function pista(app, { id }, ir) {
     estado = calcularEstado(partido);
     guardar();
     pintar();
-    if (estado.setTerminado) navigator.vibrate?.([40, 60, 40]);
+    if (estado.setTerminado && ajustes.vibrar) navigator.vibrate?.([40, 60, 40]);
   }
 
   const cambiarUltimo = (cambios) => {
@@ -308,7 +429,7 @@ export default function pista(app, { id }, ir) {
   function hojaCambio(eq) {
     let sale = null;
     const enCampo = estado.campo[eq].jugadores;
-    const fuera = partido.equipos[eq].jugadores.filter((j) => !enCampo.includes(j.dorsal) && j.rol !== 'Líbero').map((j) => j.dorsal);
+    const fuera = partido.equipos[eq].jugadores.filter((j) => !enCampo.includes(j.dorsal) && j.rol !== 'Líbero' && ![estado.campo[eq].libero, estado.campo[eq].liberoSaque].includes(j.dorsal)).map((j) => j.dorsal);
     const pintarHoja = (h) => {
       h.cuerpo.innerHTML = `<div class="campo"><span>Sale</span><div class="chips">${enCampo.map((d) => `<button class="chip ${d === sale ? 'si' : ''}" data-a="sale" data-v="${d}"><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`).join('')}</div></div>
         <div class="campo"><span>Entra</span>${fuera.length ? `<div class="chips">${fuera.map((d) => chipJugador(eq, d, sale ? '' : 'usado')).join('')}</div>` : '<p class="vacio">No queda nadie en el banquillo.</p>'}</div>`;
@@ -330,17 +451,18 @@ export default function pista(app, { id }, ir) {
 
   function hojaOpciones() {
     const fila = (eq) => {
-      const liberos = partido.equipos[eq].jugadores.filter((j) => j.rol === 'Líbero');
+      const liberos = posiblesLiberos(partido, eq, estado.campo[eq].jugadores);
       return `<section><h3><i class="punto-color" style="background:${partido.equipos[eq].color}"></i>${esc(partido.equipos[eq].nombre)}</h3>
         <div class="acciones"><button class="boton" data-a="rotar" data-eq="${eq}" data-s="-1">${icono('girarIzq')} Rotar atrás</button><button class="boton" data-a="rotar" data-eq="${eq}" data-s="1">${icono('girar')} Rotar</button>
         <button class="boton" data-a="saque" data-eq="${eq}" ${estado.saca === eq ? 'disabled' : ''}>${icono('balon')} Darle el saque</button></div>
-        ${liberos.length ? `<div class="chips"><small>Líbero</small>${liberos.map((j) => `<button class="chip ${estado.campo[eq].libero === j.dorsal ? 'si' : ''}" data-a="libero" data-eq="${eq}" data-v="${j.dorsal}"><b>${j.dorsal}</b> ${esc(nombreCorto(j))}</button>`).join('')}<button class="chip ${estado.campo[eq].libero ? '' : 'si'}" data-a="libero" data-eq="${eq}" data-v="0">Sin líbero</button></div>` : ''}</section>`;
+        ${liberos.length ? [['recepcion', 'Líbero al recibir', 'libero'], ['saque', 'Líbero al sacar', 'liberoSaque']].map(([c, texto, campo]) => `<div class="chips"><small>${texto}</small>${liberos.map((j) => `<button class="chip ${estado.campo[eq][campo] === j.dorsal ? 'si' : ''}" data-a="libero" data-eq="${eq}" data-c="${c}" data-v="${j.dorsal}"><b>${j.dorsal}</b> ${esc(nombreCorto(j))}</button>`).join('')}<button class="chip ${estado.campo[eq][campo] ? '' : 'si'}" data-a="libero" data-eq="${eq}" data-c="${c}" data-v="0">Ninguno</button></div>`).join('') : ''}</section>`;
     };
     abrirHoja({
       titulo: 'Opciones del partido', ancha: true,
       html: `<div class="acciones">
           <button class="boton" data-a="informe">${icono('informe')} Informe e historial</button>
           <button class="boton" data-a="exportar">${icono('enviar')} Exportar .dvw</button>
+          <button class="boton" data-a="ajustes">${icono('opciones')} Ajustes de la app</button>
           <button class="boton" data-a="girarVista">${icono('cambio')} Cambiar los equipos de lado</button>
           <button class="boton" data-a="ajustar" ${toques.length || estado.setTerminado ? 'disabled' : ''}>${icono('mover')} Colocar jugadores a mano</button>
         </div>${estado.setTerminado ? '' : `<div class="columnas">${fila('L')}${fila('V')}</div>`}`,
@@ -361,11 +483,12 @@ export default function pista(app, { id }, ir) {
     informe: () => ir('informe', { id, desdePista: true }),
     exportar: () => hojaExportar(partido),
     opciones: hojaOpciones,
+    ajustes: () => ir('ajustes', { id }),
     cambio({ eq }) { if (toques.length) aviso('Finaliza antes el punto', 'mal'); else hojaCambio(eq); },
     tiempo: ({ eq }) => evento({ t: 'tiempo', eq }),
     rotar: ({ eq, s }) => evento({ t: 'rotar', eq, sentido: Number(s) }),
     saque: ({ eq }) => evento({ t: 'saque', eq }),
-    libero: ({ eq, v }) => evento({ t: 'libero', eq, dorsal: Number(v) || null }),
+    libero: ({ eq, v, c }) => evento({ t: 'libero', eq, dorsal: Number(v) || null, cuando: c }),
     girarVista() {
       partido.vista = { girada: !partido.vista?.girada };
       guardar();

@@ -1,17 +1,16 @@
 import { indiceDV, rival, subzona, zona, zonaSaque } from './geometria.js';
-import { calcularEstado, colocar, enPista, jugadorDe, posicionColocador } from './partido.js';
+import { calcularEstado, colocar, enPista, inicioPartido, posicionColocador, reloj, segundosDe } from './partido.js';
 import { COMBINACIONES, valorar } from './jugada.js';
 
 const ROL_DV = { Líbero: 1, Receptor: 2, Opuesto: 3, Central: 4, Colocador: 5 };
 const SIGNO = { L: '*', V: 'a' };
 const LADO_COMBINACION = { X1: 'R', X2: 'L', X7: 'R', XC: 'R', CF: 'L', X5: 'R', V5: 'R', X9: 'R', X6: 'L', V6: 'L', X4: 'L', X8: 'L', V8: 'L', V0: 'R' };
 const LLAMADAS = { X1: 'K1', X2: 'K2', X7: 'K7', XC: 'KC' };
-const NOMBRES_LLAMADA = { K1: 'Corto delante', K2: 'Corto detras', K7: 'Alma', KC: 'Corto separado' };
+const NOMBRES_LLAMADA = { K1: 'Corto delante', K2: 'Corto detras', K7: 'Alma', KC: 'Corto separado', KE: 'No hay primer tiempo' };
 
 const dos = (n) => String(n).padStart(2, '0');
 const limpio = (s) => String(s ?? '').replace(/[;\r\n]+/g, ' ').trim();
 const horaTexto = (ms) => {
-  if (!ms) return '';
   const f = new Date(ms);
   return `${dos(f.getHours())}.${dos(f.getMinutes())}.${dos(f.getSeconds())}`;
 };
@@ -38,7 +37,8 @@ export function codigoToque(toques, i, valor) {
   if (t.f === 'B') Object.assign(c, { fin: zonaBloqueo(t.ini, t.eq), jugadores: previo?.bloqueadores ?? '~' });
   if (t.f === 'E') {
     const ataque = toques[i + 1]?.f === 'A' ? toques[i + 1] : null;
-    if (ataque) Object.assign(c, { comb: LLAMADAS[ataque.comb] || '~~', destino: COMBINACIONES[ataque.comb]?.destino || '~' });
+    const llamada = t.llamada === 'KE' ? LLAMADAS[ataque?.comb] || 'KE' : t.llamada || LLAMADAS[ataque?.comb];
+    Object.assign(c, { comb: llamada || '~~', destino: COMBINACIONES[ataque?.comb]?.destino || '~' });
   }
   if ((t.f === 'R' && previo?.f === 'S') || (t.f === 'D' && previo?.f === 'A')) {
     Object.assign(c, {
@@ -52,8 +52,11 @@ export function codigoToque(toques, i, valor) {
   return `${SIGNO[t.eq]}${dos(t.j)}${t.f}${t.tempo || 'H'}${valor}${cola}`;
 }
 
-export function codigosJugada(toques, gana, tolerancia) {
-  const v = valorar(toques, gana, tolerancia);
+// En pantalla los huecos vacíos se pueden esconder; en el archivo van siempre
+export const sinHuecos = (codigo) => codigo.replace(/~+/g, ' ');
+
+export function codigosJugada(toques, gana, criterio) {
+  const v = valorar(toques, gana, criterio);
   return toques.map((_, i) => codigoToque(toques, i, v[i]));
 }
 
@@ -89,15 +92,15 @@ function faseAtaque(toques, i, saca) {
 
 function lineasScout(partido) {
   const lineas = [];
-  const inicio = partido.eventos.flatMap((e) => e.toques || []).find((t) => t.hora)?.hora || partido.creado;
+  const inicio = inicioPartido(partido);
   let hora = inicio;
   const fila = (codigo, estado, { punto = '', ataque = '', coord = ['', '', ''], ms = hora } = {}) => {
     hora = ms || hora;
     const L = estado.campo.L;
     const V = estado.campo.V;
-    const segundos = Math.max(0, Math.round((hora - inicio) / 1000));
+    const segundos = segundosDe(inicio, hora);
     lineas.push([
-      codigo, punto, ataque, '', ...coord, horaTexto(hora), estado.set,
+      codigo, punto, ataque, '', ...coord, reloj(segundos, '.'), estado.set,
       posicionColocador(L), posicionColocador(V), 1, segundos, '', ...L.jugadores, ...V.jugadores, ''
     ].join(';'));
   };
@@ -134,7 +137,7 @@ function escribirPunto(partido, ev, antes, despues, fila, ms) {
   const { gana } = ev;
   const pierde = rival(gana);
   const toques = ev.toques.map((t) => (t.f === 'R' ? { ...t, linea: lineaRecepcion(partido, antes, t) } : t));
-  const v = valorar(toques, gana, partido.tolerancia);
+  const v = valorar(toques, gana, partido.criterio);
   const signoPunto = gana === antes.saca ? 'p' : 's';
   const terminal = (i) => i >= toques.length - 2 && ((v[i] === '#' && 'SAB'.includes(toques[i].f)) || v[i] === '=' || (v[i] === '/' && 'AB'.includes(toques[i].f)));
 
@@ -190,11 +193,11 @@ function lineasJugadores(partido, eq, desde) {
       const alineacion = sets[s]?.[eq];
       if (!alineacion) return '';
       const pos = alineacion.jugadores.indexOf(j.dorsal) + 1;
-      return pos || (alineacion.libero === j.dorsal || entradas[s]?.has(j.dorsal) ? '*' : '');
+      return pos || ([alineacion.libero, alineacion.liberoSaque].includes(j.dorsal) || entradas[s]?.has(j.dorsal) ? '*' : '');
     });
     const id = `${eq}${dos(j.dorsal)}-${limpio(j.apellidos || j.nombre).slice(0, 3).toUpperCase()}`;
     const especial = j.rol === 'Líbero' ? 'L' : '';
-    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre), j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[j.rol] || '', 'False', '', '', ''].join(';');
+    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre) || `Jugador ${j.dorsal}`, j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[j.rol] || '', 'False', '', '', ''].join(';');
   });
 }
 
@@ -208,7 +211,7 @@ export function generarDVW(partido) {
     const e = partido.equipos[eq];
     return `${limpio(e.nombre).replace(/\s/g, '').slice(0, 3).toUpperCase()};${limpio(e.nombre)};${final.sets[eq]};${limpio(e.entrenador)};;${colorDV(e.color)};`;
   };
-  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.1.1`, `${tipo}-VER: `, `${tipo}-NAM: `];
+  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.2.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
 
   return [
     '[3DATAVOLLEYSCOUT]', 'FILEFORMAT: 2.0', ...firma('GENERATOR'), ...firma('LASTCHANGE'),

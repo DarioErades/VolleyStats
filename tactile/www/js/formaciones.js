@@ -26,8 +26,8 @@ const RECEPCION = {
 };
 
 const ATAQUE = {
-  delante: { Receptor: [0.9, 2.5], Central: [4.4, 2.1], Opuesto: [8.2, 2.5], Colocador: [6.1, 0.9] },
-  detras: { Receptor: [4.5, 4.8], Central: [2.0, 5.8], Opuesto: [7.7, 4.6], Colocador: [6.1, 0.9] }
+  delante: { Receptor: [0.9, 2.5], Central: [4.4, 2.1], Opuesto: [8.2, 2.5], Colocador: [5.4, 0.9] },
+  detras: { Receptor: [4.5, 4.8], Central: [2.0, 5.8], Opuesto: [7.7, 4.6], Colocador: [5.4, 0.9] }
 };
 const DEFENSA = {
   delante: { Receptor: [1.5, 1.1], Central: [4.5, 1.1], Opuesto: [7.5, 1.1], Colocador: [7.5, 1.1] },

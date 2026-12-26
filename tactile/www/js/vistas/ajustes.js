@@ -1,0 +1,126 @@
+import * as almacen from '../almacen.js';
+import { compartirCopia } from '../archivos.js';
+import { MAPAS, SUBZONAS, ZONAS } from '../criterio.js';
+import { alTocar, aviso, claseValor, confirmar, icono } from '../ui.js';
+import { importarTodo } from './importar.js';
+
+const SECCIONES = [
+  ['anotar', 'Anotar', 'editar'], ['valorar', 'Valoraciones', 'informe'], ['pista', 'Pista y códigos', 'campo'],
+  ['partidos', 'Partidos nuevos', 'balon'], ['datos', 'Datos', 'guardar']
+];
+const SIMBOLOS = ['#', '+', '!', '-', '/'];
+const NOMBRES = { '#': 'perfecta', '+': 'positiva', '!': 'regular', '-': 'negativa', '/': 'se pasa la red' };
+
+let seccion = 'anotar';
+let mapaDe = 'recepcion';
+let brocha = '#';
+
+const iguales = (a, b) => Object.keys(a).every((k) => a[k] === b[k]);
+
+export default function ajustes(app, { id }, ir) {
+  const a = () => almacen.ajustes();
+
+  const opcion = (clave, titulo, opciones, ayuda = '') => `<div class="ajuste"><div><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ''}</div>
+    <div class="segmentos">${opciones.map(([v, t]) => `<button data-a="poner" data-clave="${clave}" data-v='${JSON.stringify(v)}' class="${a()[clave] === v ? 'si' : ''}">${t}</button>`).join('')}</div></div>`;
+  const interruptor = (clave, titulo, ayuda = '') => `<label class="ajuste"><div><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ''}</div>
+    <input type="checkbox" class="llave" data-clave="${clave}" ${a()[clave] ? 'checked' : ''}></label>`;
+  const grupo = (titulo, ...filas) => `<section class="grupo"><h2>${titulo}</h2>${filas.join('')}</section>`;
+
+  const editorMapa = () => {
+    const { criterio } = a();
+    const comun = mapaDe === 'defensa' && !criterio.defensa;
+    const mapa = criterio[mapaDe] || criterio.recepcion;
+    const filas = ZONAS.flatMap((zonas) => SUBZONAS.map((par) => zonas.flatMap((z) => par.map((s) => z + s))));
+    return `<div class="editor-mapa">
+      <div class="mapa-zonas ${comun ? 'apagado' : ''}"><i class="red-mapa">Red</i>${filas.flat().map((k) => `<button data-a="celda" data-k="${k}" class="${claseValor(mapa[k])}" ${comun ? 'disabled' : ''}><small>${k}</small>${mapa[k]}</button>`).join('')}</div>
+      <div class="mapa-lado">
+        <div class="segmentos"><button data-a="mapaDe" data-v="recepcion" class="${mapaDe === 'recepcion' ? 'si' : ''}">Recepción</button><button data-a="mapaDe" data-v="defensa" class="${mapaDe === 'defensa' ? 'si' : ''}">Defensa</button></div>
+        ${mapaDe === 'defensa' ? `<label class="interruptor"><input type="checkbox" data-comun ${comun ? 'checked' : ''}><span>Igual que la recepción</span></label>` : ''}
+        ${comun ? '' : `<p class="ayuda">Elige un símbolo y toca las subzonas donde quieres ponerlo.</p>
+        <div class="brochas">${SIMBOLOS.slice(0, 4).map((v) => `<button data-a="brocha" data-v="${v}" class="${claseValor(v)} ${v === brocha ? 'si' : ''}"><b>${v}</b> ${NOMBRES[v]}</button>`).join('')}</div>
+        <div class="campo"><span>Partir de un nivel</span><div class="segmentos">${Object.keys(MAPAS).map((n) => `<button data-a="nivel" data-v="${n}" class="${iguales(MAPAS[n], mapa) ? 'si' : ''}">${n}</button>`).join('')}</div></div>`}
+      </div></div>`;
+  };
+
+  const tabla = (clave, titulo, quien) => `<div class="ajuste alto"><div><b>${titulo}</b></div><div class="pares">${SIMBOLOS.map((v) => `<div><span>${quien} <b class="${claseValor(v)}">${v}</b></span>
+    <div class="segmentos">${['#', '+', '!', '/', '-'].map((s) => `<button data-a="par" data-clave="${clave}" data-de="${v}" data-v="${s}" class="${a().criterio[clave][v] === s ? 'si' : ''}">${s}</button>`).join('')}</div></div>`).join('')}</div></div>`;
+
+  const CONTENIDO = {
+    anotar: () => [
+      grupo('Trazos',
+        opcion('trazo', 'Cómo se separan los toques', [['soltar', 'Soltando el dedo'], ['arrastrar', 'Solo arrastrando']],
+          a().trazo === 'soltar' ? 'Cada vez que levantas el dedo termina un toque.' : 'No levantas el dedo en toda la jugada: hay toque donde cambias de dirección o te paras. Al levantarlo termina el punto.'),
+        a().trazo === 'arrastrar' ? opcion('pausa', 'Parada que cuenta como toque', [[150, 'Corta'], [250, 'Media'], [400, 'Larga']], 'Sirve para marcar un toque que sigue recto.') : '',
+        a().trazo === 'soltar' ? interruptor('finAutomatico', 'Abrir el fin del punto si un saque o un ataque cae fuera') : '',
+        interruptor('vibrar', 'Vibrar al anotar cada toque')),
+      grupo('Primer tiempo del central',
+        interruptor('central', 'Apuntar a qué entra el central', `Antes del ataque, un toque en la pista: K1 corta delante, K2 corta atrás o K7 alma. Si no tocas nada queda como que no ha entrado (KE).${a().trazo === 'arrastrar' ? ' Mientras falte el ataque puedes levantar el dedo sin que acabe el punto.' : ''}`),
+        a().central ? opcion('dobleClic', 'Se apunta con', [[false, 'Un clic'], [true, 'Doble clic']]) : '')
+    ],
+    valorar: () => [
+      grupo('Exigencia por zona', editorMapa()),
+      grupo('Lo que vale el otro toque', tabla('saque', 'Saque, según la recepción', 'Recepción'), tabla('ataque', 'Ataque, según la defensa', 'Defensa'),
+        '<p class="ayuda">El punto directo es siempre # y el fallo siempre =. Los cambios valen también para los partidos sin terminar.</p>'),
+      `<button class="boton" data-a="restablecerValor">${icono('girarIzq')} Volver a las valoraciones de serie</button>`
+    ],
+    pista: () => [
+      grupo('Pista',
+        opcion('rejilla', 'Zonas dibujadas', [['letras', 'Zonas y A B C D'], ['numeros', 'Solo zonas'], ['nada', 'Ninguna']], 'En recepción y defensa siempre salen los símbolos.'),
+        interruptor('nombres', 'Nombre debajo de cada jugador')),
+      grupo('Códigos', interruptor('ocultarHuecos', 'Ocultar los ~~ de los códigos', 'Solo en pantalla. El .dvw los lleva siempre porque Data Volley los necesita.'))
+    ],
+    partidos: () => [grupo('Formato de los partidos nuevos',
+      opcion('mejorDe', 'Al mejor de', [[3, '3 sets'], [5, '5 sets']]),
+      opcion('puntosSet', 'Puntos por set', [[15, '15'], [21, '21'], [25, '25']]),
+      opcion('puntosUltimo', 'Puntos del último set', [[15, '15'], [25, '25']]))],
+    datos: () => [grupo('Copia de seguridad',
+      `<div class="ajuste"><div><b>Guardar todo</b><small>Partidos, equipos y formaciones en un archivo.</small></div><button class="boton" data-a="copia">${icono('enviar')} Guardar copia</button></div>`,
+      `<div class="ajuste"><div><b>Importar</b><small>Una copia, un .dvw, un archivo de VolleyStats o una lista de dorsales.</small></div><button class="boton" data-a="importar">${icono('abrir')} Elegir archivo</button></div>`),
+    grupo('Ajustes', `<div class="ajuste"><div><b>Dejar todos los ajustes de serie</b><small>No borra partidos ni equipos.</small></div><button class="boton" data-a="restablecer">${icono('girarIzq')} Restablecer</button></div>`)]
+  };
+
+  const pintar = () => {
+    const altura = app.querySelector('main')?.scrollTop || 0;
+    app.innerHTML = `<header class="barra">
+        <button class="boton cuadrado" data-a="volver" aria-label="Volver">${icono('atras')}</button><h1>Ajustes</h1></header>
+      <div class="ajustes"><nav>${SECCIONES.map(([k, t, i]) => `<button data-a="seccion" data-v="${k}" class="${k === seccion ? 'si' : ''}">${icono(i)} ${t}</button>`).join('')}</nav>
+      <main>${CONTENIDO[seccion]().join('')}</main></div>`;
+    app.querySelector('main').scrollTop = altura;
+  };
+
+  const mapaCon = (cambios) => almacen.guardarCriterio({ [mapaDe]: { ...(a().criterio[mapaDe] || a().criterio.recepcion), ...cambios } });
+
+  app.onchange = ({ target }) => {
+    if (target.dataset.clave) almacen.guardarAjustes({ [target.dataset.clave]: target.checked });
+    if ('comun' in target.dataset) almacen.guardarCriterio({ defensa: target.checked ? null : { ...a().criterio.recepcion } });
+    pintar();
+  };
+
+  const acciones = {
+    seccion({ v }) { seccion = v; app.querySelector('main').scrollTop = 0; },
+    poner: ({ clave, v }) => almacen.guardarAjustes({ [clave]: JSON.parse(v) }),
+    mapaDe({ v }) { mapaDe = v; },
+    brocha({ v }) { brocha = v; },
+    celda: ({ k }) => mapaCon({ [k]: brocha }),
+    nivel: ({ v }) => mapaCon(MAPAS[v]),
+    par: ({ clave, de, v }) => almacen.guardarCriterio({ [clave]: { ...a().criterio[clave], [de]: v } }),
+    async restablecerValor() {
+      if (await confirmar({ titulo: 'Valoraciones de serie', texto: 'Se pierden los cambios que hayas hecho en las exigencias.', si: 'Restablecer' })) await almacen.restablecerCriterio();
+    },
+    async restablecer() {
+      if (await confirmar({ titulo: 'Ajustes de serie', texto: 'Todos los ajustes vuelven a su valor inicial, también las exigencias.', si: 'Restablecer' })) await almacen.restablecerAjustes();
+    },
+    copia: () => compartirCopia(almacen.partidos(), almacen.equipos()).catch(() => aviso('No se ha podido guardar la copia', 'mal')),
+    importar: importarTodo
+  };
+  const volver = () => (id ? ir('pista', { id }) : ir('inicio'));
+  pintar();
+  alTocar(app, async (accion, d) => {
+    if (accion === 'volver') return volver();
+    const hecho = acciones[accion]?.(d);
+    pintar();
+    await hecho;
+    if (app.classList.contains('vista-ajustes')) pintar();
+  });
+  return { volver, salir: () => { app.onchange = null; } };
+}

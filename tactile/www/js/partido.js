@@ -1,18 +1,19 @@
 import { rival } from './geometria.js';
-import { esDelantero, formacion, ordenDe, puestoDesdeColocador } from './formaciones.js';
+import { CRITERIO } from './criterio.js';
+import { esDelantero, formacion, ordenDe, puestoDesdeColocador, rolDePuesto } from './formaciones.js';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const ROLES_JUGADOR = ['Colocador', 'Receptor', 'Central', 'Opuesto', 'Líbero'];
 
-export function crearPartido({ local, visitante, fecha, torneo = '', fase = '', mejorDe = 5, tolerancia = 1 }) {
+export function crearPartido({ local, visitante, fecha, torneo = '', fase = '', mejorDe = 5, puntosSet = 25, puntosUltimo = 15, criterio = CRITERIO }) {
   const copiar = (e) => ({
     equipoId: e.id, nombre: e.nombre, color: e.color, entrenador: e.entrenador || '',
     jugadores: structuredClone(e.jugadores)
   });
   return {
     id: uid(), creado: Date.now(), modificado: Date.now(), fecha, torneo, fase, mejorDe,
-    tolerancia, puntosSet: 25, puntosUltimo: 15,
+    criterio: structuredClone(criterio), puntosSet, puntosUltimo,
     equipos: { L: copiar(local), V: copiar(visitante) },
     formaciones: { L: {}, V: {} },
     eventos: [], enCurso: []
@@ -22,15 +23,22 @@ export function crearPartido({ local, visitante, fecha, torneo = '', fase = '', 
 export const jugadorDe = (partido, eq, dorsal) =>
   partido.equipos[eq].jugadores.find((j) => j.dorsal === Number(dorsal));
 
+// Sin puestos asignados, cualquiera que no sea titular puede hacer de líbero
+export function posiblesLiberos(partido, eq, titulares) {
+  const { jugadores } = partido.equipos[eq];
+  const liberos = jugadores.filter((j) => j.rol === 'Líbero');
+  return liberos.length ? liberos : jugadores.filter((j) => !titulares.includes(j.dorsal));
+}
+
 export const nombreCorto = (j) => (j ? (j.apellidos || j.nombre || '').split(' ')[0] : '');
 
 const rotar = (a, sentido = 1) => (sentido > 0 ? [...a.slice(1), a[0]] : [a[5], ...a.slice(0, 5)]);
 
 export const posicionColocador = (campo) => Math.max(0, campo.jugadores.indexOf(campo.colocador)) + 1;
 
-function campoNuevo(partido, eq, { jugadores, libero, colocador }) {
+function campoNuevo(partido, eq, { jugadores, libero, liberoSaque, colocador }) {
   const deRol = jugadores.find((d) => jugadorDe(partido, eq, d)?.rol === 'Colocador');
-  return { jugadores: [...jugadores], libero: libero || null, colocador: colocador || deRol || jugadores[0] };
+  return { jugadores: [...jugadores], libero: libero || null, liberoSaque: (liberoSaque === undefined ? libero : liberoSaque) || null, colocador: colocador || deRol || jugadores[0] };
 }
 
 function aplicarCambio(partido, campo, { eq, sale, entra }) {
@@ -84,7 +92,8 @@ export function calcularEstado(partido, hasta = partido.eventos.length) {
     } else if (ev.t === 'tiempo') {
       e.tiempos[ev.eq]++;
     } else if (ev.t === 'libero') {
-      e.campo[ev.eq].libero = ev.dorsal;
+      if (ev.cuando !== 'saque') e.campo[ev.eq].libero = ev.dorsal;
+      if (ev.cuando !== 'recepcion') e.campo[ev.eq].liberoSaque = ev.dorsal;
     } else if (ev.t === 'rotar') {
       e.campo[ev.eq].jugadores = rotar(e.campo[ev.eq].jugadores, ev.sentido);
     } else if (ev.t === 'saque') {
@@ -105,15 +114,19 @@ export function ordenEquipo(partido, eq, campo) {
   return ordenDe(jugadorDe(partido, eq, siguiente)?.rol);
 }
 
-// Los seis que pisan la pista: el líbero entra solo por el central zaguero, menos cuando ese central saca
+// Los seis que pisan la pista: el líbero entra solo por el central zaguero, menos cuando ese central saca.
+// Hay uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando
 export function enPista(partido, eq, campo, sirve) {
   const orden = ordenEquipo(partido, eq, campo);
   const posCol = posicionColocador(campo);
+  const libero = sirve ? campo.liberoSaque : campo.libero;
   return campo.jugadores.map((dorsal, i) => {
     const pos = i + 1;
-    const central = esCentral(partido, eq, dorsal, puestoDesdeColocador(pos, posCol), orden);
-    const entraLibero = campo.libero && central && !esDelantero(pos) && !(sirve && pos === 1);
-    return { pos, dorsal: entraLibero ? campo.libero : dorsal, titular: dorsal, libero: Boolean(entraLibero) };
+    const puesto = puestoDesdeColocador(pos, posCol);
+    const central = esCentral(partido, eq, dorsal, puesto, orden);
+    const entraLibero = libero && central && !esDelantero(pos) && !(sirve && pos === 1);
+    return { pos, dorsal: entraLibero ? libero : dorsal, titular: dorsal,
+      rol: entraLibero ? 'Líbero' : jugadorDe(partido, eq, dorsal)?.rol || rolDePuesto(orden, puesto), libero: Boolean(entraLibero) };
   });
 }
 
@@ -124,6 +137,14 @@ export function colocar(partido, eq, campo, { fase, sirve = false, primerAtaque 
   const propia = partido.formaciones?.[eq]?.[`${fase}-${posColocador}`];
   return propia && !sirve ? { ...base, ...propia } : base;
 }
+
+export const inicioPartido = (partido, enCurso = []) =>
+  partido.eventos.find((e) => e.toques?.length)?.toques[0].hora || enCurso[0]?.hora || null;
+
+// Tiempo desde el primer saque, en segundos
+export const segundosDe = (inicio, hora) => (inicio && hora ? Math.max(0, Math.round((hora - inicio) / 1000)) : 0);
+export const reloj = (s, entre = ':') =>
+  [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(entre);
 
 export const tocaCambiarDeCampo = (estado, partido) =>
   estado.set === partido.mejorDe && Math.max(estado.puntos.L, estado.puntos.V) >= Math.ceil(partido.puntosUltimo / 2);
