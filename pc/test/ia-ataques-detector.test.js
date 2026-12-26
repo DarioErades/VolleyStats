@@ -6,7 +6,7 @@ import {
   proyectarPunto,
   zonaAPuntoPista
 } from '../src/utils/ia-pista-geometria.js';
-import { detectarAtaqueEnVentana, detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon } from '../src/utils/ia-ataques-detector.js';
+import { detectarAtaqueEnVentana, detectarAtaqueDesdeBalon, detectarSaqueDesdeBalon, trazasDeBalon } from '../src/utils/ia-ataques-detector.js';
 import { crearJugada } from './ayuda-vuelos.js';
 
 function pintarCirculo(buf, ancho, alto, cx, cy, radio, r, g, b) {
@@ -261,4 +261,18 @@ test('detectarSaqueDesdeBalon: saque rival (recepción) de lejos a cerca en 6 zo
 test('sin calibrar o sin balón devuelve detectado=false con motivo', () => {
   assert.match(detectarAtaqueDesdeBalon([], {}, {}).motivo, /calibrar/);
   assert.equal(detectarSaqueDesdeBalon([], {}, { HPistaAVideo: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).tipoResultado, 'saque');
+});
+
+test('un balón parado en la banda no tapa al que está en juego', () => {
+  const j = crearJugada([
+    { desde: [6, 10.5, 2.1], hasta: [1.5, 10.2, 2.9], duracion: 1.2 },
+    { desde: [1.5, 10.2, 2.9], hasta: [7, 3, 0.4], duracion: 0.6 }
+  ], { tInicio: 10 });
+  const parado = { u: 0.83, v: 0.55, score: 0.6 };
+  const dets = j.balon.map((p, i) => (i % 3
+    ? { ...p, otros: [parado] }
+    : { ...p, ...parado, otros: [{ u: p.u, v: p.v, score: 0.5 }] }));
+  const trazas = trazasDeBalon(dets, { fps: 30 });
+  assert.equal(trazas.length, 1);
+  assert.equal(trazas[0].filter((p) => !p.interpolado).length, j.balon.length);
 });

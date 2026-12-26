@@ -100,3 +100,15 @@ test('combinarDeteccionesEnsemble refuerza consenso y recupera detecciones únic
   assert.equal(out[1].consenso, false);
   assert.equal(out[2].visible, false);
 });
+
+test('guarda también los otros picos del mapa, del más claro al menos', () => {
+  const w = 128;
+  const h = 72;
+  const data = new Float32Array(w * h);
+  ponerPicoGauss(data, 0, w, h, 30, 20, 0.7);
+  ponerPicoGauss(data, 0, w, h, 100, 50, 0.9);
+  const [p] = decodificarSalidaVballNet(data, [1, 1, h, w], { seq: 1, umbral: 0.4 });
+  assert.ok(Math.abs(p.u - 100.5 / w) < 0.01);
+  assert.equal(p.otros.length, 1);
+  assert.ok(Math.abs(p.otros[0].u - 30.5 / w) < 0.01);
+});

@@ -761,81 +761,83 @@ export function filtrarOutliersBalon(detecciones) {
   });
 }
 
+export function quitarPuntosFijos(detecciones, { radio = 0.006, minimo = 8, duracion = 0.8 } = {}) {
+  return detecciones.filter((a) => {
+    const iguales = detecciones.filter((b) => Math.hypot(a.u - b.u, a.v - b.v) <= radio);
+    if (iguales.length < minimo) return true;
+    const tiempos = iguales.map((b) => b.t);
+    return Math.max(...tiempos) - Math.min(...tiempos) < duracion;
+  });
+}
+
+function costeDeEnlace(traza, punto, dtFrame, maxGap) {
+  const ult = traza[traza.length - 1];
+  const gap = punto.frame - ult.frame;
+  if (gap <= 0 || gap > maxGap) return Infinity;
+  const distUlt = Math.hypot(punto.u - ult.u, punto.v - ult.v);
+  let coste = distUlt <= Math.max(0.06, 0.13 * gap) ? distUlt : Infinity;
+  if (traza.length >= 2) {
+    const pen = traza[traza.length - 2];
+    const k = Math.max(dtFrame, punto.t - ult.t) / Math.max(dtFrame, ult.t - pen.t);
+    const distPred = Math.hypot(punto.u - ult.u - (ult.u - pen.u) * k, punto.v - ult.v - (ult.v - pen.v) * k);
+    if (distPred <= Math.max(0.055, 0.08 * gap)) coste = Math.min(coste, distPred * 0.85);
+  }
+  return coste;
+}
+
+function alargarTraza(traza, punto) {
+  const ult = traza[traza.length - 1];
+  const gap = punto.frame - ult.frame;
+  for (let k = 1; k < gap; k++) {
+    const alpha = k / gap;
+    traza.push({
+      frame: ult.frame + k,
+      t: ult.t + (punto.t - ult.t) * alpha,
+      u: ult.u + (punto.u - ult.u) * alpha,
+      v: ult.v + (punto.v - ult.v) * alpha,
+      score: (ult.score + punto.score) * 0.45,
+      radioNorm: ult.radioNorm + (punto.radioNorm - ult.radioNorm) * alpha,
+      interpolado: true
+    });
+  }
+  traza.push(punto);
+}
+
 export function construirTrayectoriasBalon(deteccionesFiltradas, { fps = 30, maxGap = 4 } = {}) {
-  const lista = (Array.isArray(deteccionesFiltradas) ? deteccionesFiltradas : [])
-    .slice()
-    .sort((a, b) => (a.frame ?? 0) - (b.frame ?? 0));
-  if (!lista.length) return [];
-
   const dtFrame = 1 / Math.max(1, fps);
-  const trazas = [];
-
-  for (const det of lista) {
+  const porFrame = new Map();
+  for (const det of Array.isArray(deteccionesFiltradas) ? deteccionesFiltradas : []) {
     const frame = det.frame ?? 0;
-    const t = Number.isFinite(det.t) ? det.t : frame * dtFrame;
-    const punto = {
+    if (!porFrame.has(frame)) porFrame.set(frame, []);
+    porFrame.get(frame).push({
       frame,
-      t,
+      t: Number.isFinite(det.t) ? det.t : frame * dtFrame,
       u: det.u,
       v: det.v,
       score: Number(det.score) || 0,
       radioNorm: Number(det.radioNorm) || 0,
       interpolado: false
-    };
+    });
+  }
 
-    let mejorTraza = null;
-    let mejorCoste = Infinity;
-
-    for (const traza of trazas) {
-      const ult = traza[traza.length - 1];
-      const gap = frame - ult.frame;
-      if (gap <= 0 || gap > maxGap) continue;
-
-      const distUlt = Math.hypot(punto.u - ult.u, punto.v - ult.v);
-      const limUlt = Math.max(0.06, 0.13 * gap);
-      let coste = distUlt;
-      let ok = distUlt <= limUlt;
-
-      if (traza.length >= 2) {
-        const pen = traza[traza.length - 2];
-        const dtPrev = Math.max(dtFrame, ult.t - pen.t);
-        const dt = Math.max(dtFrame, t - ult.t);
-        const predU = ult.u + ((ult.u - pen.u) / dtPrev) * dt;
-        const predV = ult.v + ((ult.v - pen.v) / dtPrev) * dt;
-        const distPred = Math.hypot(punto.u - predU, punto.v - predV);
-        if (distPred <= Math.max(0.055, 0.08 * gap)) {
-          ok = true;
-          coste = Math.min(coste, distPred * 0.85);
-        }
-      }
-
-      if (ok && coste < mejorCoste) {
-        mejorCoste = coste;
-        mejorTraza = traza;
+  const trazas = [];
+  for (const frame of [...porFrame.keys()].sort((a, b) => a - b)) {
+    const puntos = porFrame.get(frame);
+    const enlaces = [];
+    for (const punto of puntos) {
+      for (const traza of trazas) {
+        const coste = costeDeEnlace(traza, punto, dtFrame, maxGap);
+        if (coste < Infinity) enlaces.push({ punto, traza, coste });
       }
     }
-
-    if (mejorTraza) {
-      const ult = mejorTraza[mejorTraza.length - 1];
-      const gap = frame - ult.frame;
-      if (gap > 1 && gap <= maxGap) {
-        for (let k = 1; k < gap; k++) {
-          const alpha = k / gap;
-          mejorTraza.push({
-            frame: ult.frame + k,
-            t: ult.t + (t - ult.t) * alpha,
-            u: ult.u + (punto.u - ult.u) * alpha,
-            v: ult.v + (punto.v - ult.v) * alpha,
-            score: (ult.score + punto.score) * 0.45,
-            radioNorm: ult.radioNorm + (punto.radioNorm - ult.radioNorm) * alpha,
-            interpolado: true
-          });
-        }
-      }
-      mejorTraza.push(punto);
-    } else {
-      trazas.push([punto]);
+    enlaces.sort((a, b) => a.coste - b.coste);
+    const usados = new Set();
+    for (const { punto, traza } of enlaces) {
+      if (usados.has(punto) || usados.has(traza)) continue;
+      usados.add(punto).add(traza);
+      alargarTraza(traza, punto);
     }
+    for (const punto of puntos) if (!usados.has(punto)) trazas.push([punto]);
   }
 
   return trazas.filter((tr) => tr.filter((p) => !p.interpolado).length >= 3);
@@ -845,12 +847,12 @@ const MOTOR_BALON = 'vballnet-onnx';
 const CONFIANZA_MINIMA = 25;
 
 export function trazasDeBalon(detecciones, { fps = 30, tInicio = 0 } = {}) {
-  const normalizadas = (Array.isArray(detecciones) ? detecciones : []).map((d, i) => ({
-    ...d,
-    frame: d.frame ?? i,
-    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
-  }));
-  const filtradas = filtrarOutliersBalon(normalizadas);
+  const todas = (Array.isArray(detecciones) ? detecciones : []).flatMap((d, i) => {
+    const frame = d.frame ?? i;
+    const t = Number.isFinite(d.t) ? d.t : tInicio + frame / Math.max(1, fps);
+    return [d, ...(d.otros || [])].map((c) => ({ ...c, visible: d.visible, frame, t }));
+  });
+  const filtradas = quitarPuntosFijos(filtrarOutliersBalon(todas));
   return filtradas.length < 4 ? [] : construirTrayectoriasBalon(filtradas, { fps, maxGap: Math.round(fps / 3) });
 }
 

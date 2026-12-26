@@ -216,54 +216,96 @@ export async function descargarEnsemble(modelosDir, { onProgreso = () => {}, sig
   return obtenerEstadoEnsemble(modelosDir);
 }
 
+const candidatosDe = (det) => (det?.visible ? [det, ...(det.otros || [])] : []);
+
 export function combinarDeteccionesEnsemble(detsA, detsB, { distConsenso = 0.038, umbralSolo = 0.42 } = {}) {
   const n = Math.max(Array.isArray(detsA) ? detsA.length : 0, Array.isArray(detsB) ? detsB.length : 0);
   const salida = [];
   for (let i = 0; i < n; i++) {
     const a = detsA?.[i];
     const b = detsB?.[i];
-    const okA = Boolean(a && a.visible);
-    const okB = Boolean(b && b.visible);
     const frame = a?.frame ?? b?.frame ?? i;
     const t = Number.isFinite(a?.t) ? a.t : (Number.isFinite(b?.t) ? b.t : 0);
+    const deB = candidatosDe(b);
+    const juntos = [];
 
-    if (okA && okB) {
-      const dist = Math.hypot(a.u - b.u, a.v - b.v);
-      if (dist <= distConsenso) {
-        const wA = Math.max(0.1, a.score || 0.5);
-        const wB = Math.max(0.1, b.score || 0.5);
-        salida.push({
-          frame,
-          t,
-          visible: true,
-          u: (a.u * wA + b.u * wB) / (wA + wB),
-          v: (a.v * wA + b.v * wB) / (wA + wB),
-          score: Math.min(0.99, Math.max(a.score, b.score) + 0.18),
-          radioNorm: a.radioNorm || b.radioNorm || 0,
-          consenso: true
-        });
+    for (const p of candidatosDe(a)) {
+      const k = deB.findIndex((q) => Math.hypot(p.u - q.u, p.v - q.v) <= distConsenso);
+      if (k < 0) {
+        juntos.push({ u: p.u, v: p.v, score: p.score, radioNorm: p.radioNorm || 0, consenso: false });
         continue;
       }
-      const mejor = a.score >= b.score ? a : b;
-      salida.push({
-        frame,
-        t,
-        visible: mejor.score >= umbralSolo,
-        u: mejor.score >= umbralSolo ? mejor.u : 0,
-        v: mejor.score >= umbralSolo ? mejor.v : 0,
-        score: mejor.score * 0.85,
-        radioNorm: mejor.radioNorm || 0,
-        consenso: false
+      const [q] = deB.splice(k, 1);
+      const wA = Math.max(0.1, p.score || 0.5);
+      const wB = Math.max(0.1, q.score || 0.5);
+      juntos.push({
+        u: (p.u * wA + q.u * wB) / (wA + wB),
+        v: (p.v * wA + q.v * wB) / (wA + wB),
+        score: Math.min(0.99, Math.max(p.score, q.score) + 0.18),
+        radioNorm: p.radioNorm || q.radioNorm || 0,
+        consenso: true
       });
-    } else if (okA && a.score >= umbralSolo) {
-      salida.push({ frame, t, visible: true, u: a.u, v: a.v, score: a.score * 0.9, radioNorm: a.radioNorm || 0, consenso: false });
-    } else if (okB && b.score >= umbralSolo) {
-      salida.push({ frame, t, visible: true, u: b.u, v: b.v, score: b.score * 0.9, radioNorm: b.radioNorm || 0, consenso: false });
-    } else {
-      salida.push({ frame, t, visible: false, u: 0, v: 0, score: Math.max(a?.score || 0, b?.score || 0), radioNorm: 0, consenso: false });
     }
+    for (const q of deB) juntos.push({ u: q.u, v: q.v, score: q.score, radioNorm: q.radioNorm || 0, consenso: false });
+
+    const [mejor, ...otros] = juntos
+      .filter((c) => c.consenso || c.score >= umbralSolo)
+      .map((c) => (c.consenso ? c : { ...c, score: c.score * 0.9 }))
+      .sort((x, y) => (y.consenso - x.consenso) || (y.score - x.score));
+    salida.push(mejor
+      ? { frame, t, visible: true, ...mejor, otros }
+      : { frame, t, visible: false, u: 0, v: 0, score: Math.max(a?.score || 0, b?.score || 0), radioNorm: 0, consenso: false });
   }
   return salida;
+}
+
+const MAX_CANDIDATOS = 3;
+
+function buscarPicos(data, offset, ancho, alto, umbral, radio) {
+  const picos = [];
+  let maximo = 0;
+  for (let y = 0; y < alto; y++) {
+    const fila = offset + y * ancho;
+    for (let x = 0; x < ancho; x++) {
+      const val = data[fila + x];
+      if (val > maximo) maximo = val;
+      if (val < umbral) continue;
+      const cerca = picos.findIndex((p) => Math.abs(p.x - x) <= radio && Math.abs(p.y - y) <= radio);
+      if (cerca < 0) picos.push({ x, y, val });
+      else if (val > picos[cerca].val) picos[cerca] = { x, y, val };
+    }
+  }
+  picos.sort((a, b) => b.val - a.val);
+  const separados = [];
+  for (const p of picos) {
+    if (separados.length === MAX_CANDIDATOS) break;
+    if (separados.every((q) => Math.abs(p.x - q.x) > radio || Math.abs(p.y - q.y) > radio)) separados.push(p);
+  }
+  return { picos: separados, maximo };
+}
+
+function centrarPico(data, offset, ancho, alto, pico, umbral) {
+  const corte = Math.max(umbral * 0.6, pico.val * 0.5);
+  let sumW = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let y = Math.max(0, pico.y - 7); y <= Math.min(alto - 1, pico.y + 7); y++) {
+    for (let x = Math.max(0, pico.x - 7); x <= Math.min(ancho - 1, pico.x + 7); x++) {
+      const val = data[offset + y * ancho + x];
+      if (val < corte) continue;
+      sumW += val;
+      sumX += x * val;
+      sumY += y * val;
+    }
+  }
+  return sumW > 0 ? { cx: sumX / sumW, cy: sumY / sumW } : { cx: pico.x, cy: pico.y };
+}
+
+function comoDeteccion(candidatos, maximo) {
+  const [mejor, ...otros] = candidatos;
+  return mejor
+    ? { visible: true, ...mejor, otros }
+    : { visible: false, u: 0, v: 0, score: maximo, radioNorm: 0 };
 }
 
 export function decodificarSalidaVballNet(data, dims, {
@@ -274,109 +316,46 @@ export function decodificarSalidaVballNet(data, dims, {
   if (d.length !== 4) {
     throw new Error(`Formato de salida ONNX no soportado: [${d.join(', ')}]`);
   }
-  const canales = d[1];
-  const outH = d[2];
-  const outW = d[3];
+  const [, canales, outH, outW] = d;
+  const area = outH * outW;
   const salida = [];
 
   // modelos grid tipo VballNetGridV3: [1, seq*(3|4), gridRows, gridCols]
   if (outH <= 64 && outW <= 96) {
     const planes = Math.round(canales / Math.max(1, seq));
-    const gridArea = outH * outW;
     for (let f = 0; f < seq; f++) {
-      const base = f * planes * gridArea;
-      let maxIdx = 0;
-      let maxVal = -Infinity;
-      for (let i = 0; i < gridArea; i++) {
-        const val = data[base + i];
-        if (val > maxVal) {
-          maxVal = val;
-          maxIdx = i;
-        }
-      }
-      if (maxVal < umbral) {
-        salida.push({ visible: false, u: 0, v: 0, score: Math.max(0, maxVal), radioNorm: 0 });
-        continue;
-      }
-      const row = Math.floor(maxIdx / outW);
-      const col = maxIdx - row * outW;
-      const dx = data[base + gridArea + maxIdx];
-      const dy = data[base + 2 * gridArea + maxIdx];
-      const radioNorm = planes >= 4 ? clamp(data[base + 3 * gridArea + maxIdx], 0, 0.25) : 0;
-      salida.push({
-        visible: true,
-        u: clamp((col + dx) / outW, 0, 1),
-        v: clamp((row + dy) / outH, 0, 1),
-        score: clamp(maxVal, 0, 1),
-        radioNorm
-      });
+      const base = f * planes * area;
+      const { picos, maximo } = buscarPicos(data, base, outW, outH, umbral, 1);
+      salida.push(comoDeteccion(picos.map(({ x, y, val }) => {
+        const idx = y * outW + x;
+        return {
+          u: clamp((x + data[base + area + idx]) / outW, 0, 1),
+          v: clamp((y + data[base + 2 * area + idx]) / outH, 0, 1),
+          score: clamp(val, 0, 1),
+          radioNorm: planes >= 4 ? clamp(data[base + 3 * area + idx], 0, 0.25) : 0
+        };
+      }), maximo));
     }
     return salida;
   }
 
   // modelos heatmap tipo VballNetV4c: [1, seq o seq*2, alto, ancho]
-  const area = outH * outW;
   const planes = canales === seq * 2 ? 2 : 1;
   const seqReal = Math.min(seq, Math.floor(canales / planes));
-
   for (let f = 0; f < seqReal; f++) {
     const offset = f * area;
-    let maxVal = -Infinity;
-    let maxX = 0;
-    let maxY = 0;
-    for (let y = 0; y < outH; y++) {
-      const rowOff = offset + y * outW;
-      for (let x = 0; x < outW; x++) {
-        const val = data[rowOff + x];
-        if (val > maxVal) {
-          maxVal = val;
-          maxX = x;
-          maxY = y;
-        }
-      }
-    }
-    if (maxVal < umbral) {
-      salida.push({ visible: false, u: 0, v: 0, score: Math.max(0, maxVal), radioNorm: 0 });
-      continue;
-    }
-
-    const corte = Math.max(umbral * 0.6, maxVal * 0.5);
-    const x0 = Math.max(0, maxX - 7);
-    const x1 = Math.min(outW - 1, maxX + 7);
-    const y0 = Math.max(0, maxY - 7);
-    const y1 = Math.min(outH - 1, maxY + 7);
-    let sumW = 0;
-    let sumX = 0;
-    let sumY = 0;
-    for (let y = y0; y <= y1; y++) {
-      const rowOff = offset + y * outW;
-      for (let x = x0; x <= x1; x++) {
-        const val = data[rowOff + x];
-        if (val >= corte) {
-          sumW += val;
-          sumX += x * val;
-          sumY += y * val;
-        }
-      }
-    }
-    const cx = sumW > 0 ? sumX / sumW : maxX;
-    const cy = sumW > 0 ? sumY / sumW : maxY;
-    const u = clamp((cx + 0.5) / outW, 0, 1);
-    const v = clamp((cy + 0.5) / outH, 0, 1);
-    let radioNorm = 0;
-    if (planes === 2) {
-      const rOff = (seqReal + f) * area + Math.round(clamp(cy, 0, outH - 1)) * outW + Math.round(clamp(cx, 0, outW - 1));
-      radioNorm = clamp(Number(data[rOff]) || 0, 0, 0.25);
-    }
-    salida.push({
-      visible: true,
-      u,
-      v,
-      score: clamp(maxVal, 0, 1),
-      radioNorm
-    });
+    const { picos, maximo } = buscarPicos(data, offset, outW, outH, umbral, 8);
+    salida.push(comoDeteccion(picos.map((pico) => {
+      const { cx, cy } = centrarPico(data, offset, outW, outH, pico, umbral);
+      const rOff = (seqReal + f) * area + Math.round(cy) * outW + Math.round(cx);
+      return {
+        u: clamp((cx + 0.5) / outW, 0, 1),
+        v: clamp((cy + 0.5) / outH, 0, 1),
+        score: clamp(pico.val, 0, 1),
+        radioNorm: planes === 2 ? clamp(Number(data[rOff]) || 0, 0, 0.25) : 0
+      };
+    }), maximo));
   }
-
   return salida;
 }
 
@@ -496,7 +475,8 @@ export async function detectarBalonEnFramesGris(framesGris, {
           u: cand.u,
           v: cand.v,
           score: cand.score,
-          radioNorm: cand.radioNorm
+          radioNorm: cand.radioNorm,
+          otros: cand.otros || []
         };
         margenMejor[frameIdx] = distBorde;
       }
