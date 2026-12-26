@@ -67,6 +67,16 @@ python tablet/scripts/generar-iconos.py
 
 ---
 
+## Retransmisión
+
+En la alineación o en el menú del partido, **Retransmisión** vincula el partido con un marcador de [MarcadorVoley](https://github.com/DarioErades/MarcadorVoley). Desde ahí el marcador de la emisión sigue solo los puntos, los sets, el saque y los tiempos muertos, también al deshacer o corregir.
+
+- La dirección y el código (panel del marcador, «App de estadísticas») se escriben una vez por tablet.
+- Sin conexión se anota igual: al volver se envía el marcador del momento.
+- El vínculo dura 12 horas y es solo de esta tablet: no va en el partido, en las exportaciones ni en la nube.
+
+---
+
 ## Actualizaciones OTA (sin Google Play)
 
 La app comprueba e instala actualizaciones contra su propio servidor (`ota-server/`). Desde **Ajustes**, el botón «Buscar actualización» descarga e instala el APK nuevo mediante `Actualizador.java` y `ActualizadorPlugin.java`.
@@ -121,6 +131,8 @@ tablet/
 │       ├── stats.js         # Cálculo de estadísticas y exportación JSON
 │       ├── store.js         # Persistencia local
 │       ├── nube.js          # Sincronización con VolleyStats Nube
+│       ├── retransmision*.js    # Vínculo con el marcador de la emisión (núcleo y ui, iguales que en pc/src/utils)
+│       ├── partido-marcador.js  # Convierte el partido al formato del marcador
 │       ├── actualizador.js  # Puente con el plugin nativo OTA
 │       ├── ui.js            # Iconos, modales y toasts
 │       └── views/           # home · setup · lineup · live · report · settings
