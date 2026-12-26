@@ -11,6 +11,7 @@ import './styles/mode-selector.css';
 import './styles/scouting-pista.css';
 import './styles/tema-nuevo.css';
 import './styles/componentes.css';
+import './styles/estadisticas-video.css';
 
 import { router } from './router.js';
 import { renderModeSelector } from './pages/mode-selector.js';
@@ -57,7 +58,8 @@ async function initPlayaMode() {
     const sidebarNav = document.getElementById('sidebar-nav-items');
     sidebarNav.innerHTML = enlaceNav('dashboard', 'panel', 'Partidos')
         + enlaceNav('nuevo-partido', 'mas', 'Nuevo Partido')
-        + enlaceNav('jugadores', 'jugadores', 'Jugadores');
+        + enlaceNav('jugadores', 'jugadores', 'Jugadores')
+        + enlaceNav('estadisticas-video', 'ia', 'Vídeo con IA');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes';
 
@@ -69,7 +71,8 @@ async function initPlayaMode() {
         import('./pages/ia-playa.js').then(m => m.registerIaPlaya()),
         import('./pages/informe.js').then(m => m.registerInforme()),
         import('./pages/jugadores.js').then(m => m.registerJugadores()),
-        import('./pages/ajustes.js').then(m => m.registerAjustes())
+        import('./pages/ajustes.js').then(m => m.registerAjustes()),
+        import('./pages/estadisticas-video.js').then(m => m.registerEstadisticasVideo('playa'))
     ]);
 
     router.navigate('dashboard');
@@ -85,7 +88,8 @@ async function initPistaMode() {
     const sidebarNav = document.getElementById('sidebar-nav-items');
     sidebarNav.innerHTML = enlaceNav('dashboard-pista', 'panel', 'Partidos')
         + enlaceNav('nuevo-partido-pista', 'mas', 'Nuevo Partido')
-        + enlaceNav('equipos-pista', 'equipos', 'Equipos');
+        + enlaceNav('equipos-pista', 'equipos', 'Equipos')
+        + enlaceNav('estadisticas-video', 'ia', 'Vídeo con IA');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes-pista';
 
@@ -98,7 +102,8 @@ async function initPistaMode() {
         import('./pages/pista/ia-pista.js').then(m => m.registerIaPista()),
         import('./pages/pista/informe-pista.js').then(m => m.registerInformePista()),
         import('./pages/pista/ajustes-pista.js').then(m => m.registerAjustesPista()),
-        import('./pages/pista/estadisticas-equipo-pista.js').then(m => m.registerEstadisticasEquipoPista())
+        import('./pages/pista/estadisticas-equipo-pista.js').then(m => m.registerEstadisticasEquipoPista()),
+        import('./pages/estadisticas-video.js').then(m => m.registerEstadisticasVideo('pista'))
     ]);
 
     router.navigate('dashboard-pista');

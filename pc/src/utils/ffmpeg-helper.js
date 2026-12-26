@@ -62,7 +62,9 @@ export async function infoVideo(videoPath) {
   const salida = await leerPistas(videoPath);
   const tam = salida.match(/Stream #\d+:\d+.*: Video:.*?\b(\d{2,5})x(\d{2,5})\b/);
   const fps = salida.match(/: Video:.*?([\d.]+) fps/);
+  const duracion = salida.match(/Duration: (\d+):(\d+):([\d.]+)/);
   return {
+    duracion: duracion ? Number(duracion[1]) * 3600 + Number(duracion[2]) * 60 + Number(duracion[3]) : 0,
     audio: /Stream #\d+:\d+.*: Audio:/.test(salida),
     ancho: tam ? parseInt(tam[1], 10) : null,
     alto: tam ? parseInt(tam[2], 10) : null,

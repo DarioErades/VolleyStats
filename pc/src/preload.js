@@ -160,6 +160,20 @@ contextBridge.exposeInMainWorld('apiPista', {
   exportAccionesPistaCSV: (partidoId) => ipcRenderer.invoke('pista:acciones:exportCSV', partidoId),
 });
 
+contextBridge.exposeInMainWorld('apiEstadisticas', {
+  abrirVideo: (video) => ipcRenderer.invoke('estadisticas:video', video),
+  listar: (deporte) => ipcRenderer.invoke('estadisticas:listar', deporte),
+  crear: (datos) => ipcRenderer.invoke('estadisticas:crear', datos),
+  leer: (id) => ipcRenderer.invoke('estadisticas:leer', id),
+  analizar: (id) => ipcRenderer.invoke('estadisticas:analizar', id),
+  parar: () => ipcRenderer.invoke('estadisticas:parar'),
+  editar: (id, cambios) => ipcRenderer.invoke('estadisticas:editar', id, cambios),
+  eliminar: (id) => ipcRenderer.invoke('estadisticas:eliminar', id),
+  guardarPartido: (id) => ipcRenderer.invoke('estadisticas:guardarPartido', id),
+  onProgreso: (cb) => { ipcRenderer.removeAllListeners('estadisticas:progreso'); ipcRenderer.on('estadisticas:progreso', (_e, a) => cb(a)); },
+  onDescarga: (cb) => { ipcRenderer.removeAllListeners('estadisticas:descarga'); ipcRenderer.on('estadisticas:descarga', (_e, p) => cb(p)); }
+});
+
 contextBridge.exposeInMainWorld('apiNube', {
   estado: () => ipcRenderer.invoke('nube:estado'),
   login: (datos) => ipcRenderer.invoke('nube:login', datos),
