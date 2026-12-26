@@ -255,3 +255,6 @@ input, select, textarea, .form-input, [data-ui="nuevo"] .form-input { font-size:
     .con-video .rejilla-acciones button { font-size: 15px; padding: 2px; }
     .con-video .puntos-sueltos button { min-height: 44px; font-size: 13px; padding: 2px; }
 }
+.scout-retransmision:empty { display: none; }
+.scout-retransmision .retra-indicador { min-height: 44px; }
+@media (max-width: 480px) { .scout-retransmision .retra-indicador { flex-direction: column; gap: 2px; padding: 4px 8px; border-radius: 12px; font-size: 10.5px; } .scout-retransmision .retra-indicador span { min-width: 58px; text-align: center; } }
