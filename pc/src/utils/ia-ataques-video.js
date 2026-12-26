@@ -315,6 +315,7 @@ export async function analizarFuncionVideo({
   umbralRapida = 0.85,
   umbralAlta = 1.35,
   direccionModo = 'zonas',
+  deporte = 'pista',
   onProgreso = () => {},
   onProgresoModelo = () => {}
 }) {
@@ -360,24 +361,26 @@ export async function analizarFuncionVideo({
       const comun = {
         HPistaAVideo: j.tf.HPistaAVideo,
         relacionAspecto,
-        resultadoAccion: j.esRecepcion ? '+' : (j.accion.resultado || '+'),
+        deporte,
+        esRecepcion: j.alRecibir,
+        resultadoAccion: j.alRecibir ? '+' : (j.accion.resultado || '+'),
         ...referencia
       };
       const ventana = { fps, tInicio: j.tInicio };
       return j.esSaque
-        ? detectarSaqueDesdeBalon(dets, ventana, { ...comun, ladoSacador: j.ladoSacador, esRecepcion: j.esRecepcion })
+        ? detectarSaqueDesdeBalon(dets, ventana, { ...comun, ladoSacador: j.ladoGolpeo })
         : detectarAtaqueDesdeBalon(dets, ventana, {
           ...comun,
-          ladoEquipo: j.ladoEquipo,
+          ladoEquipo: j.ladoGolpeo,
           zonaOrigenConocida: Number(j.accion.zona_origen) || 0,
           direccionModo: modo === 'ataques_beta' ? direccionModo : 'zonas'
         });
     };
 
     const preguntarAGemini = async (j) => {
-      const { accion: a, tf, tInicio, duracion, tRef, ladoEquipo, ladoSacador, esRecepcion } = j;
+      const { accion: a, tf, tInicio, duracion, tRef, ladoEquipo, ladoGolpeo, esRecepcion } = j;
       const conMapa = modo === 'saques' || modo === 'ataques_beta';
-      const ladoMapa = modo === 'saques' ? ladoSacador : ladoEquipo;
+      const ladoMapa = modo === 'saques' ? ladoGolpeo : ladoEquipo;
       let mapaBuffer = null;
       if (conMapa && tf && typeof renderizarMapaPista === 'function') {
         mapaBuffer = await obtenerMapaPistaCacheado(cacheMapas, `${j.activa.indice}_${ladoMapa}`, async () => {
@@ -409,9 +412,9 @@ export async function analizarFuncionVideo({
           leer: (raw) => parsearRespuestaColocacionGemini(raw, { tInicio, duracion, umbralRapida, umbralAlta })
         }),
         saques: () => ({
-          prompt: construirPromptSaqueGemini({ ...comunPrompt, ...conZonas, ladoEquipo: ladoSacador, esRecepcion }),
+          prompt: construirPromptSaqueGemini({ ...comunPrompt, ...conZonas, ladoEquipo: ladoGolpeo, esRecepcion }),
           schema: SCHEMA_SAQUE,
-          leer: (raw) => parsearRespuestaSaqueGemini(raw, { tInicio, duracion, ...homografias, ladoEquipo: ladoSacador })
+          leer: (raw) => parsearRespuestaSaqueGemini(raw, { tInicio, duracion, ...homografias, ladoEquipo: ladoGolpeo })
         }),
         ataques_beta: () => ({
           prompt: construirPromptAtaqueGemini({
@@ -443,7 +446,7 @@ export async function analizarFuncionVideo({
     };
 
     const analizarAccion = async (j) => {
-      const { tInicio, duracion, esSaque, esRecepcion, tRef, tf } = j;
+      const { tInicio, duracion, esSaque, alRecibir, tRef, tf } = j;
       const balon = () => enTurno(() => rastrearBalon(modelos, videoPath, { tInicio, duracion, fps, fpsVideo: info.fps, esSaque, signal }));
       if (!usarGemini) {
         if (!tf) throw new Error('Calibración de pista no válida en este instante');
@@ -456,7 +459,7 @@ export async function analizarFuncionVideo({
       if (cancelado()) throw new Error('CANCELADO');
       if (!dets) return gemini;
       const local = tf
-        ? detectarConBalon(dets, j, referenciaDesdeGemini(gemini, { tReferencia: tRef, esRecepcion }))
+        ? detectarConBalon(dets, j, referenciaDesdeGemini(gemini, { tReferencia: tRef, esRecepcion: alRecibir }))
         : null;
       const det = afinarConBalon(gemini, local, trazasDeBalon(dets, { fps, tInicio }));
       return ajustarSalida(det, Boolean(det.afinado));
@@ -465,22 +468,24 @@ export async function analizarFuncionVideo({
     await ejecutarEnParalelo(lista, usarGemini ? CONCURRENCIA_GEMINI : 1, async (a, i) => {
       if (cancelado()) return;
       const esRecepcion = a.tipo_accion === 'recepcion';
+      const alRecibir = esRecepcion || a.tipo_accion === 'defensa';
       const esSaque = esRecepcion || a.tipo_accion === 'saque';
       const antes = Math.max(esSaque ? 6 : 0.5, Number(ventanaAntes) || 4.5);
       const despues = Math.max(esSaque ? 2.2 : 0.5, Number(ventanaDespues) || 1.0);
       const tRef = Math.max(0, Number(a.video_timestamp) || 0);
       const tInicio = Math.max(0, tRef - antes);
-      const ladoEquipo = ladoEquipoEnAccion(cfg, a.set_numero, a.marcador_pre_local, a.marcador_pre_rival);
+      const ladoEquipo = a.lado || ladoEquipoEnAccion(cfg, a.set_numero, a.marcador_pre_local, a.marcador_pre_rival);
       const activa = esquinasEnTiempo(cfg, tRef);
       const jugada = {
         accion: a,
         esRecepcion,
+        alRecibir,
         esSaque,
         tRef,
         tInicio,
         duracion: (tRef - tInicio) + despues,
         ladoEquipo,
-        ladoSacador: esRecepcion ? (ladoEquipo === 'cerca' ? 'lejos' : 'cerca') : ladoEquipo,
+        ladoGolpeo: alRecibir ? (ladoEquipo === 'cerca' ? 'lejos' : 'cerca') : ladoEquipo,
         activa,
         tf: activa ? tfPorIndice[activa.indice] : null
       };

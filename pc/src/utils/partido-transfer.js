@@ -24,7 +24,7 @@ const CAMPOS_ACCION_PISTA = [
 
 const CAMPOS_PARTIDO_PLAYA = [
   'fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado',
-  'video_tipo', 'video_url', 'resultado', 'notas', 'finalizado'
+  'video_tipo', 'video_url', 'resultado', 'notas', 'finalizado', 'ia_config'
 ];
 
 const CAMPOS_ACCION_PLAYA = [
@@ -362,10 +362,10 @@ export function importarPartidoPlaya(db, payload, { videoExiste = () => false } 
   const partidoId = db.prepare(`
     INSERT INTO partidos (
       fecha, torneo, fase, jugador1_nombre, jugador2_nombre, jugador1_lado,
-      video_tipo, video_url, resultado, notas, finalizado, carpeta_id
+      video_tipo, video_url, resultado, notas, finalizado, ia_config, carpeta_id
     ) VALUES (
       @fecha, @torneo, @fase, @jugador1_nombre, @jugador2_nombre, @jugador1_lado,
-      @video_tipo, @video_url, @resultado, @notas, @finalizado, NULL
+      @video_tipo, @video_url, @resultado, @notas, @finalizado, @ia_config, NULL
     )
   `).run({
     fecha: String(p.fecha || new Date().toISOString().slice(0, 10)),
@@ -378,7 +378,8 @@ export function importarPartidoPlaya(db, payload, { videoExiste = () => false } 
     video_url,
     resultado: String(p.resultado || ''),
     notas: String(p.notas || ''),
-    finalizado: p.finalizado ? 1 : 0
+    finalizado: p.finalizado ? 1 : 0,
+    ia_config: String(p.ia_config || '')
   }).lastInsertRowid;
 
   const insAcc = db.prepare(`

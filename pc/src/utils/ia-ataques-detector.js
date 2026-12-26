@@ -870,6 +870,7 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
   zonaOrigenConocida = 0,
   resultadoAccion = '+',
   direccionModo = 'zonas',
+  esRecepcion = false,
   tReferencia = 0,
   retraso = null
 } = {}) {
@@ -883,6 +884,7 @@ export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio =
     relacionAspecto,
     deporte,
     lado: ladoEquipo,
+    esRecepcion,
     zonaOrigenConocida,
     resultado: resultadoAccion,
     tReferencia,

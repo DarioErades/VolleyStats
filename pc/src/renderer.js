@@ -66,6 +66,7 @@ async function initPlayaMode() {
         import('./pages/dashboard.js').then(m => m.registerDashboard()),
         import('./pages/nuevo-partido.js').then(m => m.registerNuevoPartido()),
         import('./pages/scouting.js').then(m => m.registerScouting()),
+        import('./pages/ia-playa.js').then(m => m.registerIaPlaya()),
         import('./pages/informe.js').then(m => m.registerInforme()),
         import('./pages/jugadores.js').then(m => m.registerJugadores()),
         import('./pages/ajustes.js').then(m => m.registerAjustes())

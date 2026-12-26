@@ -149,10 +149,10 @@ ipcMain.handle('partidos:create', (_event, data) => {
 ipcMain.handle('partidos:update', (_event, id, data) => {
   const db = getDB();
   id = validId(id);
-  const safeData = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado', 'video_tipo', 'video_url', 'resultado', 'notas', 'carpeta_id', 'finalizado']);
+  const safeData = pick(data, ['fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado', 'video_tipo', 'video_url', 'resultado', 'notas', 'carpeta_id', 'finalizado', 'ia_config']);
   for (const key of Object.keys(safeData)) {
     if (['carpeta_id', 'finalizado'].includes(key)) continue;
-    safeData[key] = text(safeData[key], key === 'notas' ? LIMITS.notes : key === 'video_url' ? LIMITS.videoUrl : LIMITS.shortText);
+    safeData[key] = text(safeData[key], ['notas', 'ia_config'].includes(key) ? LIMITS.notes : key === 'video_url' ? LIMITS.videoUrl : LIMITS.shortText);
   }
   const campos = Object.keys(safeData);
   if (campos.length === 0) return;
@@ -353,7 +353,7 @@ const ytCache = new Map();
 const getYoutubeCacheDir = () => path.join(app.getPath('userData'), 'youtube_cache');
 const rutaYoutubeDescargado = (videoUrl) => path.join(getYoutubeCacheDir(), `${videoUrl.replace(/[^a-zA-Z0-9]/g, '_').slice(-60)}.mp4`);
 
-async function resolverVideoPath(partido, onProgress) {
+export async function resolverVideoPath(partido, onProgress) {
   if (partido.video_tipo === 'local') {
     if (!fs.existsSync(partido.video_url)) {
       throw new Error('El archivo de vídeo original no existe.');

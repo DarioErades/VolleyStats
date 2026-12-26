@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { initDatabase, initDatabasePista, flushAllDatabases } from './database.js';
 import './ipc-handlers.js';
 import './ipc-handlers-pista.js';
+import './ipc-handlers-ia-playa.js';
 import { iniciarNube, sincronizarAlSalir } from './nube.js';
 // pa manejar shortcuts en Windows al instalar/desinstalar
 if (started) {
