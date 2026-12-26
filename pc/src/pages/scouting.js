@@ -13,6 +13,7 @@ import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultado
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
 import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../utils/video-posicion.js';
 import { icono } from '../utils/iconos.js';
+import { htmlMenu } from '../utils/menu-desplegable.js';
 import { paraPlaya } from '../utils/partido-marcador.js';
 import { htmlSeccionRetransmision, montarEnPagina, retransmision } from './retransmision.js';
 
@@ -393,6 +394,7 @@ function renderScoutingUI(container) {
         <div class="scouting-layout con-modulos scouting-playa">
             <!-- cabecera del partido -->
             <div class="scouting-header">
+                <button class="btn btn-sm btn-secondary btn-volver-partidos" id="btn-volver" title="Volver a los partidos" aria-label="Volver a los partidos">${icono('volver')}</button>
                 <div class="partido-resumen">
                     <div class="partido-resumen-pareja" title="${escapeHtml(partido.jugador1_nombre)} / ${escapeHtml(partido.jugador2_nombre)}">${escapeHtml(partido.jugador1_nombre)} / ${escapeHtml(partido.jugador2_nombre)}</div>
                     <div class="partido-resumen-torneo" title="${escapeHtml(torneoFase)}">${escapeHtml(torneoFase)}</div>
@@ -410,15 +412,20 @@ function renderScoutingUI(container) {
                 </div>
                 <div class="scouting-botones">
                     <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar el set actual y pasar al siguiente">${icono('bandera')} Set</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido">${icono('notas')} Notas</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido">${icono('ajustes')} Ajustes</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido">${icono('guardar')} Guardar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">${icono('exportar')} Exportar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" ${(partido.video_tipo === 'local' || partido.video_tipo === 'youtube') ? '' : 'style="display:none;"'}>${icono('video')} Vídeos</button>
-                    ${hasVideo ? `<button class="btn btn-sm btn-secondary" id="btn-ia-playa" title="Direcciones y tiempos a partir del vídeo">${icono('ia')} IA</button>` : ''}
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe">${icono('grafico')} Informe</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-restablecer-paneles" title="Volver al tamaño y la posición originales de los paneles">${icono('restablecer')} Paneles</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-volver">${icono('volver')} Volver</button>
+                    ${htmlMenu({ icono: 'video', texto: 'Vídeo', grupos: [{ opciones: [
+                        { id: 'btn-generador-videos', icono: 'cinta', texto: 'Generar vídeos', ayuda: 'Resúmenes, puntos o jugadas sueltas', oculta: !['local', 'youtube'].includes(partido.video_tipo) },
+                        { id: 'btn-ia-playa', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y tiempos', oculta: !hasVideo }
+                    ] }] })}
+                    ${htmlMenu({ icono: 'balon', texto: 'Partido', grupos: [{ titulo: 'Datos del partido', opciones: [
+                        { id: 'btn-ajustes-partido', icono: 'ajustes', texto: 'Ajustes del partido', ayuda: 'Torneo, jugadores, vídeo y retransmisión' },
+                        { id: 'btn-notas-partido', icono: 'notas', texto: 'Notas' }
+                    ] }, { titulo: 'Archivo', opciones: [
+                        { id: 'btn-guardar-partido', icono: 'guardar', texto: 'Guardar ahora' },
+                        { id: 'btn-exportar-partido', icono: 'exportar', texto: 'Exportar', ayuda: 'Para seguir en otro ordenador' }
+                    ] }, { titulo: 'Pantalla', opciones: [
+                        { id: 'btn-restablecer-paneles', icono: 'restablecer', texto: 'Restablecer paneles', ayuda: 'A su tamaño y posición originales' }
+                    ] }] })}
                 </div>
             </div>
 

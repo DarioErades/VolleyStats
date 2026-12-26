@@ -6,6 +6,7 @@ import { calcularStatsPista } from '../../utils/stats-calculator-pista.js';
 import { getPrefs, savePrefs } from '../../utils/theme.js';
 import { applyScoreDelta } from '../../utils/scoring.js';
 import { resolverPunto, aplicarPunto, rotarAdelante, rotarAtras, giros, slotEnPosicion, desplazarRotacion, ganadorDeAccionEquipo, recalcularSet } from '../../utils/scoring-pista.js';
+import { filasListaCodigos, htmlFilasCodigos } from '../../utils/lista-codigos.js';
 import { siguientePunto, resumirRallies, vistaLocal, vistaRival, girosRivalEnSet, rendimientoPorRotacion, resumenSet } from '../../utils/rallies-pista.js';
 import { MODULOS_PISTA, ANCHO_MIN, normalizarDiseno, disenoPorDefecto, modulosDisponibles, esObligatorio, estaVisible, buscarModulo, moverModulo, anadirModulo, quitarModulo, cambiarModulo, cambiarAncho } from '../../utils/diseno-pista.js';
 import {
@@ -24,6 +25,7 @@ import { crearControladorIA } from '../../utils/ia-pista-ui.js';
 import { normalizarIaConfig, ladoEquipoEnAccion } from '../../utils/ia-pista-geometria.js';
 import { aplicarDesfasesAlGuardar } from '../../utils/ajustes-tiempo-pista.js';
 import { icono } from '../../utils/iconos.js';
+import { htmlMenu } from '../../utils/menu-desplegable.js';
 import { paraPista } from '../../utils/partido-marcador.js';
 import { htmlSeccionRetransmision, montarEnPagina, retransmision } from '../retransmision.js';
 
@@ -471,6 +473,7 @@ function renderScoutingUI(container) {
     container.innerHTML = `
         <div class="scouting-layout con-modulos ${!hasVideo ? 'no-video' : ''} ${partido.video_tipo === 'youtube' ? 'youtube-choice-active' : ''}">
             <div class="scouting-header">
+                <button class="btn btn-sm btn-secondary btn-volver-partidos" id="btn-volver" title="Volver a los partidos" aria-label="Volver a los partidos">${icono('volver')}</button>
                 <div class="match-info">
                     <div>
                         <div class="match-info-label">Torneo</div>
@@ -504,16 +507,24 @@ function renderScoutingUI(container) {
                     <div id="indicador-retransmision"></div>
                     </div></div>
                     <button class="btn btn-sm btn-primary" id="btn-finalizar-set" title="Finalizar set actual y pasar al siguiente">${icono('bandera')} Set</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver informe estadístico DataVolley">${icono('grafico')} Informe</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-notas-partido" title="Ver/Editar notas del partido">${icono('notas')} Notas</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-ajustes-partido" title="Ajustes del partido">${icono('ajustes')} Ajustes</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-generador-videos" title="Generar vídeo resúmenes">${icono('video')} Vídeo</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-guardar-partido" title="Guardar partido">${icono('guardar')} Guardar</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-exportar-partido" title="Exportar partido para continuar el scouting en otro PC">${icono('exportar')} Exportar</button>
-                    ${esModoAvanzado() ? `<button class="btn btn-sm btn-secondary" id="btn-ia-ataques" title="Detección IA de direcciones de ataque y ajuste de tiempos">${icono('ia')} IA</button>` : ''}
-                    <button class="btn btn-sm btn-secondary" id="btn-modulos" title="Elegir qué ventanas se ven">${icono('modulos')} Módulos</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-modo-toma" title="Pantalla completa solo con las ventanas (Alt+Intro)">${icono('ampliar')} Toma</button>
-                    <button class="btn btn-sm btn-secondary" id="btn-volver">${icono('volver')} Volver</button>
+                    <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver el informe del partido">${icono('grafico')} Informe</button>
+                    ${htmlMenu({ icono: 'video', texto: 'Vídeo', grupos: [{ opciones: [
+                        { id: 'btn-generador-videos', icono: 'cinta', texto: 'Generar vídeos', ayuda: 'Resúmenes, puntos o jugadas sueltas' },
+                        { id: 'btn-ia-ataques', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y ajuste de tiempos', oculta: !esModoAvanzado() }
+                    ] }] })}
+                    ${htmlMenu({ icono: 'modulos', texto: 'Ver', grupos: [{ titulo: 'Pantalla', opciones: [
+                        { id: 'btn-modulos', icono: 'modulos', texto: 'Ventanas', ayuda: 'Cuáles se ven y su distribución' },
+                        { id: 'btn-modo-toma', icono: 'ampliar', texto: 'Pantalla completa', ayuda: 'Solo las ventanas', atajo: 'Alt+Intro' }
+                    ] }, { titulo: 'Historial', opciones: [
+                        { id: 'btn-alternar-historial', icono: 'pergamino', texto: textoAlternarHistorial() }
+                    ] }] })}
+                    ${htmlMenu({ icono: 'balon', texto: 'Partido', grupos: [{ titulo: 'Datos del partido', opciones: [
+                        { id: 'btn-ajustes-partido', icono: 'ajustes', texto: 'Ajustes del partido', ayuda: 'Torneo, vídeo, modo, rival y retransmisión' },
+                        { id: 'btn-notas-partido', icono: 'notas', texto: 'Notas' }
+                    ] }, { titulo: 'Archivo', opciones: [
+                        { id: 'btn-guardar-partido', icono: 'guardar', texto: 'Guardar ahora' },
+                        { id: 'btn-exportar-partido', icono: 'exportar', texto: 'Exportar', ayuda: 'Para seguir en otro ordenador' }
+                    ] }] })}
                 </div>
             </div>
 
@@ -851,10 +862,15 @@ function setupDiseno() {
         }, () => cambiarDiseno(cambiarAncho(scoutingState.diseno, ancho)));
     });
 
-    document.getElementById('btn-modulos')?.addEventListener('click', (e) => abrirMenuModulos(e.currentTarget));
+    document.getElementById('btn-modulos')?.addEventListener('click', (e) => abrirMenuModulos(e.currentTarget.closest('.menu-desplegable').querySelector('.menu-boton')));
     document.getElementById('btn-ia-ataques')?.addEventListener('click', () => {
         limpiarShortcuts();
         router.navigate('ia-pista', { partidoId: scoutingState.partidoId });
+    });
+    document.getElementById('btn-alternar-historial')?.addEventListener('click', (e) => {
+        savePrefs({ historialPista: getPrefs().historialPista === 'datavolley' ? 'tarjetas' : 'datavolley' });
+        e.currentTarget.querySelector('b').textContent = textoAlternarHistorial();
+        refreshTimelineAndStats();
     });
     setupModoToma();
 
@@ -876,11 +892,11 @@ function resaltarAccionEnHistorial(accionId, { hacerScroll = true } = {}) {
     scoutingState.iaAccionResaltadaId = Number.isFinite(id) && id > 0 ? id : null;
     const cont = document.getElementById('timeline-items');
     if (!cont) return;
-    cont.querySelectorAll('.timeline-item.ia-revisando').forEach(el => el.classList.remove('ia-revisando'));
+    cont.querySelectorAll('.ia-revisando').forEach(el => el.classList.remove('ia-revisando'));
     cont.querySelectorAll('.rally-group.ia-rally-revisando').forEach(el => el.classList.remove('ia-rally-revisando'));
     if (!scoutingState.iaAccionResaltadaId) return;
 
-    const item = cont.querySelector(`.timeline-item[data-id="${scoutingState.iaAccionResaltadaId}"]`);
+    const item = cont.querySelector(`.timeline-item[data-id="${scoutingState.iaAccionResaltadaId}"], .lc-fila[data-id="${scoutingState.iaAccionResaltadaId}"]`);
     if (!item) return;
 
     if (hacerScroll) {
@@ -909,6 +925,12 @@ function abrirModuloIA() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+const GRUPOS_VENTANAS = [
+    ['Para anotar', ['video', 'marcador', 'campo', 'registro', 'historial', 'ultimas', 'notas']],
+    ['Estadísticas', ['estadisticas', 'estadisticasRival', 'puntos', 'resumenSet', 'rotaciones', 'reparto', 'mapaZonas', 'iaAtaques']],
+    ['Ayuda', ['ayuda', 'atajos']]
+];
+
 function abrirMenuModulos(boton) {
     document.getElementById('menu-modulos')?.remove();
     const modo = modoDiseno();
@@ -920,14 +942,15 @@ function abrirMenuModulos(boton) {
     menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
     const pintar = () => {
         menu.innerHTML = `
-            <div class="menu-modulos-titulo">Módulos visibles</div>
-            ${modulosDisponibles(modo).map(id => {
+            ${GRUPOS_VENTANAS.map(([titulo, ids]) => [titulo, ids.filter(id => modulosDisponibles(modo).includes(id))]).filter(([, ids]) => ids.length).map(([grupo, ids]) => `
+            <div class="menu-modulos-titulo">${grupo}</div>
+            ${ids.map(id => {
                 const { icono: dibujo, titulo } = tituloModulo(id);
                 const fijo = esObligatorio(id, modo);
                 return `<label class="menu-modulos-item ${fijo ? 'fijo' : ''}" title="${fijo ? 'Obligatorio en este modo' : ''}">
                     <input type="checkbox" data-modulo-menu="${id}" ${estaVisible(scoutingState.diseno, id) ? 'checked' : ''} ${fijo ? 'disabled' : ''}>
                     <span>${icono(dibujo)} ${escapeHtml(titulo)}</span></label>`;
-            }).join('')}
+            }).join('')}`).join('')}
             <p class="menu-modulos-nota">Arrastra la cabecera de una ventana para moverla, su borde inferior para cambiar la altura y la barra entre columnas para el ancho. Se guarda solo.</p>
             <button class="btn btn-sm btn-secondary" data-restablecer style="width:100%;">${icono('restablecer')} Diseño por defecto</button>`;
     };
@@ -4068,6 +4091,93 @@ function renderRallyTimeline(rally) {
     return `<div class="rally-group">${header}<div class="rally-actions">${items}</div></div>`;
 }
 
+// ---- Historial como la lista de códigos de Data Volley (Ajustes → Scouting) ----
+
+function colocadorInicial(set, equipo) {
+    const { rosterRival, rotacionesRival, roster, colocadorPorSet, rotacionesIniciales } = scoutingState;
+    const enPista = (equipo === 'rival' ? rotacionesRival?.[set]?.inicial ?? rotacionesRival?.[set] : rotacionesIniciales?.[set]) || {};
+    const fijado = equipo === 'rival' ? rotacionesRival?.[set]?.colocador : colocadorPorSet?.[set];
+    if (fijado != null) return Number(fijado);
+    const colocadores = (equipo === 'rival' ? rosterRival : roster).filter(j => /^colocador$/i.test((j.posicion || '').trim())).map(j => Number(j.dorsal));
+    const titulares = Object.values(enPista).map(Number).filter(d => colocadores.includes(d));
+    if (titulares.length === 1) return titulares[0];
+    return colocadores.length === 1 ? colocadores[0] : null;
+}
+
+const textoAlternarHistorial = () => (getPrefs().historialPista === 'datavolley' ? 'Ver por puntos' : 'Ver como lista de códigos');
+const claveFila = (f) => (f ? (f.id != null ? `a${f.id}` : f.ids ? `p${f.ids[0]}` : f.texto + f.set) : null);
+
+function pintarListaCodigos(container) {
+    const acciones = scoutingState.acciones || [];
+    const filas = filasListaCodigos(resumirRallies(acciones), acciones.filter(a => a.tipo_accion === 'fin_set'), {
+        rotaciones: !!scoutingState.partido.llevar_rotaciones,
+        colocador: colocadorInicial,
+        combinaciones: { ...COMBINACIONES_ATAQUE_DV, ...(getPrefs().combinacionesAtaqueDV || {}) }
+    });
+    const antes = scoutingState.listaCodigos;
+    const hayNuevas = !antes || acciones.length > antes.acciones;
+    const encontrada = hayNuevas ? -1 : filas.findIndex(f => claveFila(f) === antes.clave);
+    const elegida = encontrada >= 0 ? encontrada : hayNuevas ? filas.length - 1 : Math.min(antes.elegida, filas.length - 1);
+    const scroll = container.querySelector('.lc-filas')?.scrollTop;
+
+    container.innerHTML = `
+        <div class="lista-codigos">
+            <div class="lc-cabecera"><span class="lc-cuenta"></span><div class="lc-acciones"></div></div>
+            <div class="lc-columnas"><span>Código</span><span title="Set">S</span></div>
+            <div class="lc-filas" tabindex="0" role="group" aria-label="Lista de códigos">${htmlFilasCodigos(filas) || '<p class="lc-vacia">Aquí irán saliendo los códigos de cada punto.</p>'}</div>
+        </div>`;
+    const lista = container.querySelector('.lc-filas');
+    if (scroll) lista.scrollTop = scroll;
+
+    const elegir = (i, { ir = true } = {}) => {
+        const fila = filas[i];
+        scoutingState.listaCodigos = { clave: claveFila(fila), elegida: i, acciones: acciones.length };
+        lista.querySelector('.elegida')?.classList.remove('elegida');
+        const el = lista.children[i];
+        container.querySelector('.lc-cuenta').textContent = `${fila ? i + 1 : 0} / ${filas.length}`;
+        const barra = container.querySelector('.lc-acciones');
+        barra.innerHTML = fila ? botonesFilaCodigo(fila) : '';
+        vincularHistorial(barra);
+        if (!fila) return;
+        el.classList.add('elegida');
+        el.scrollIntoView({ block: 'nearest' });
+        if (ir && fila.tiempo) seekVideoTo(fila.tiempo);
+    };
+    lista.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-lc]');
+        if (el) elegir(Number(el.dataset.lc));
+    });
+    lista.addEventListener('dblclick', (e) => {
+        const fila = filas[e.target.closest('[data-lc]')?.dataset.lc];
+        if (fila?.id != null) abrirEdicionAccion(fila.id);
+    });
+    lista.addEventListener('keydown', (e) => {
+        const paso = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (!paso) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const i = scoutingState.listaCodigos.elegida + paso;
+        if (filas[i]) elegir(i);
+    });
+    elegir(elegida, { ir: false });
+}
+
+function botonesFilaCodigo(fila) {
+    const boton = (clase, datos, titulo, dibujo) => `<button class="modulo-btn ${clase}" ${datos} title="${titulo}" aria-label="${titulo}">${dibujo}</button>`;
+    if (fila.ids) {
+        const ids = `data-rally-ids="${fila.ids.join(',')}"`;
+        return boton(`btn-fav-rally ${fila.favorito ? 'is-fav' : ''}`, ids, fila.favorito ? 'Quitar el punto de favoritos' : 'Marcar el punto como favorito', `<span class="fav-star">${icono(fila.favorito ? 'estrellaLlena' : 'estrella')}</span>`)
+            + boton('btn-save-rally', `${ids} data-score="${fila.marcador}"`, 'Guardar vídeo de este punto', icono('guardar'))
+            + boton('btn-delete-rally', ids, 'Eliminar el punto y sus acciones', icono('eliminar'));
+    }
+    if (fila.id == null) return '';
+    const id = `data-action-id="${fila.id}"`;
+    return (esModoAvanzado() && fila.tipo === 'ataque' && fila.equipo !== 'rival' ? boton('btn-ia-ver-accion', id, 'Revisar la dirección sobre el vídeo', icono('objetivo')) : '')
+        + boton('btn-minus-second', id, 'Restar 1 segundo al tiempo de la acción', '−1s')
+        + boton('btn-edit-action', id, 'Editar la acción', icono('editar'))
+        + boton('btn-delete-action', id, 'Eliminar la acción', icono('eliminar'));
+}
+
 // ---- Edición de una acción ----
 const TIPOS_EDITABLES = Object.keys(TIPOS_ACCION_PISTA).filter(k => !['cambio', 'tiempo_muerto'].includes(k));
 const SOLO_TIEMPO = ['fin_set', 'cambio', 'tiempo_muerto'];
@@ -4143,16 +4253,7 @@ function abrirEdicionAccion(id) {
     scoutingState.wizardModalAbierto = true;
 }
 
-function refreshTimelineAndStats() {
-    retransmision.avisar(claveRetransmision());
-    // Timeline
-    const container = document.getElementById('timeline-items');
-    const timelineTitle = document.querySelector('.timeline-title');
-    if (timelineTitle) {
-        timelineTitle.textContent = `Historial (${scoutingState.acciones.length} acciones)`;
-    }
-    container.innerHTML = renderTimelinePista();
-
+function vincularHistorial(container) {
     // vincular eventos de eliminación de acción
     container.querySelectorAll('.btn-delete-action').forEach(btn => {
         btn.addEventListener('click', async (e) => {
@@ -4261,6 +4362,23 @@ function refreshTimelineAndStats() {
             refreshTimelineAndStats();
         });
     });
+}
+
+function refreshTimelineAndStats() {
+    retransmision.avisar(claveRetransmision());
+    // Timeline
+    const container = document.getElementById('timeline-items');
+    const timelineTitle = document.querySelector('.timeline-title');
+    if (timelineTitle) {
+        timelineTitle.textContent = `Historial (${scoutingState.acciones.length} acciones)`;
+    }
+    const comoLista = getPrefs().historialPista === 'datavolley';
+    container.closest('.modulo')?.classList.toggle('con-lista-codigos', comoLista);
+    if (comoLista) pintarListaCodigos(container);
+    else {
+        container.innerHTML = renderTimelinePista();
+        vincularHistorial(container);
+    }
 
     // Stats
     const tbody = document.getElementById('live-stats-tbody');
