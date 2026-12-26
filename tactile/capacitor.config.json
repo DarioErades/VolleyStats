@@ -1,0 +1,15 @@
+{
+  "appId": "es.darioerades.tactilestats",
+  "appName": "Tactile Stats",
+  "webDir": "www",
+  "backgroundColor": "#0f1d20",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}
