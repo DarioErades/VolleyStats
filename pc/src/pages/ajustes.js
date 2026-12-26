@@ -8,45 +8,15 @@ import { renderKeybindings, bindKeybindings } from '../utils/settings-ui.js';
 import { MODOS } from '../utils/modos-playa.js';
 import { version } from '../../package.json';
 import { icono } from '../utils/iconos.js';
+import { fila, tarjeta, opciones, interruptor, numero, velocidad, tarjetaLectura, htmlPaginaAjustes, enlazarPrefs, buscadorAtajos, enlazarBuscadorAtajos } from '../utils/ajustes-comunes.js';
 
 let seccionActual = 'apariencia';
 
-const fila = (titulo, ayuda, control) => `
-    <div class="setting-row">
-        <div>
-            <div class="setting-label">${titulo}</div>
-            <div class="setting-hint">${ayuda}</div>
-        </div>
-        ${control}
-    </div>`;
-
-const tarjeta = (titulo, contenido) => `<div class="card settings-card"><h3 class="settings-section-title">${titulo}</h3>${contenido}</div>`;
-
-// Controles ligados a una preferencia: se guardan solos (ver bindPrefs)
-const opciones = (prefs, pref, lista) => `
-    <div class="theme-toggle-group" role="group">
-        ${lista.map(([valor, etiqueta]) => `<button class="ajuste-opt ${prefs[pref] === valor ? 'active' : ''}" aria-pressed="${prefs[pref] === valor}" data-pref="${pref}" data-valor="${valor}">${etiqueta}</button>`).join('')}
-    </div>`;
-
-const interruptor = (prefs, pref, nombre) => `
-    <label class="toggle-switch">
-        <input type="checkbox" data-pref="${pref}" ${prefs[pref] ? 'checked' : ''} aria-label="${nombre}">
-        <span class="toggle-slider"></span>
-    </label>`;
-
-const numero = (prefs, pref, min, max, unidad, nombre) => `
-    <label class="ajuste-numero">
-        <input type="number" class="form-input" data-pref="${pref}" min="${min}" max="${max}" value="${prefs[pref]}" aria-label="${nombre}"> ${unidad}
-    </label>`;
-
 const SECCIONES = {
     apariencia: {
+        grupo: 'General',
         titulo: `${icono('paleta')} Apariencia`,
-        html: (prefs) => tarjeta('Tema', htmlSelectorTema('vóley playa')) + tarjeta('Lectura', [
-            fila('Tamaño de texto', 'Mejora la lectura en pantallas pequeñas o a distancia', opciones(prefs, 'fontScale', [['compact', 'Pequeño'], ['normal', 'Normal'], ['large', 'Grande']])),
-            fila('Densidad', 'Espaciado de la interfaz', opciones(prefs, 'density', [['normal', 'Normal'], ['compact', 'Compacta']])),
-            fila('Reducir animaciones', 'Una interfaz más estable durante el scouting', interruptor(prefs, 'reduceMotion', 'Reducir animaciones'))
-        ].join('')) + tarjeta('Vista previa', `
+        html: (prefs) => tarjeta('Tema', htmlSelectorTema('vóley playa')) + tarjetaLectura(prefs) + tarjeta('Vista previa', `
             <div class="preview-box">
                 <button class="btn btn-primary">Botón primario</button>
                 <button class="btn btn-secondary">Secundario</button>
@@ -54,7 +24,13 @@ const SECCIONES = {
                 <span class="text-accent" style="font-weight:700;">Texto de acento</span>
             </div>`)
     },
+    atajos: {
+        grupo: 'General',
+        titulo: `${icono('teclado')} Atajos`,
+        html: () => `${buscadorAtajos}${renderKeybindings('playa')}`
+    },
     scouting: {
+        grupo: 'Partido',
         titulo: `${icono('lista')} Scouting`,
         html: (prefs) => tarjeta('Modo de estadísticas', fila(
             'Simple o avanzado',
@@ -73,10 +49,11 @@ const SECCIONES = {
         ].join('')) + tarjeta('Paneles', fila('Tamaño y posición de los paneles', 'Vuelve a la distribución original, con y sin vídeo', `<button class="btn btn-secondary" id="btn-reset-paneles">${icono('restablecer')} Restablecer</button>`))
     },
     video: {
+        grupo: 'Partido',
         titulo: `${icono('video')} Vídeo`,
         html: (prefs) => tarjeta('Reproducción', [
             fila('Salto de vídeo', 'Lo que avanza o retrocede con el teclado', numero(prefs, 'videoSeekSeconds', 1, 60, 'segundos', 'Salto de vídeo')),
-            fila('Velocidad inicial', 'Se aplica al abrir un scouting', `<select class="form-input ajuste-select" data-pref="videoDefaultSpeed" aria-label="Velocidad inicial">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(prefs.videoDefaultSpeed) === v ? 'selected' : ''}>${v}×</option>`).join('')}</select>`)
+            fila('Velocidad inicial', 'Se aplica al abrir un scouting', velocidad(prefs))
         ].join('')) + tarjeta('Generador de vídeos', [
             fila('Margen antes', 'Cuánto empieza el corte antes de la jugada', numero(prefs, 'clipAntes', 0, 10, 'segundos', 'Margen antes')),
             fila('Margen después', 'Cuánto sigue el corte tras la jugada', numero(prefs, 'clipDespues', 0, 10, 'segundos', 'Margen después')),
@@ -84,11 +61,8 @@ const SECCIONES = {
             fila('Mostrar las acciones de cada punto', 'Una tarjeta con la secuencia de la jugada', interruptor(prefs, 'clipAcciones', 'Mostrar las acciones de cada punto'))
         ].join('')) + tarjeta('Vídeos de YouTube descargados', fila('Vaciar la caché', 'Libera espacio. Se comparte con pista, y se volverán a descargar cuando hagan falta', `<button class="btn btn-secondary" id="btn-clear-yt-cache">${icono('eliminar')} Vaciar</button>`))
     },
-    atajos: {
-        titulo: `${icono('teclado')} Atajos`,
-        html: () => `<input type="search" class="form-input ajustes-buscar" id="buscar-atajo" placeholder="Buscar un atajo…" aria-label="Buscar un atajo">${renderKeybindings('playa')}`
-    },
     datos: {
+        grupo: 'Datos',
         titulo: `${icono('guardar')} Datos`,
         html: (prefs) => tarjeta('Copias de seguridad de playa', [
             fila('Exportar copia de seguridad', `Guarda todos tus partidos y acciones en un archivo .db. ${prefs.ultimaCopiaPlaya ? `Última copia: ${escapeHtml(formatDate(prefs.ultimaCopiaPlaya))}` : 'Todavía no consta ninguna copia'}`, `<button class="btn btn-primary" id="btn-backup-db">${icono('exportar')} Exportar</button>`),
@@ -107,23 +81,10 @@ export function registerAjustes() {
 function renderPage(container) {
     const partido = router.anterior?.page === 'scouting' ? router.anterior.params : null;
 
-    container.innerHTML = `
-        <div class="ajustes-page">
-            <div class="page-header ajustes-cabecera">
-                <div>
-                    <h1 class="page-title">Ajustes</h1>
-                    <p class="page-subtitle">Vóley playa · los cambios se guardan solos</p>
-                </div>
-                ${partido ? `<button class="btn btn-primary" id="btn-volver-partido">${icono('volver')} Volver al partido</button>` : ''}
-            </div>
-            <div class="ajustes-cuerpo">
-                <nav class="ajustes-nav" aria-label="Secciones de ajustes">
-                    ${Object.entries(SECCIONES).map(([id, { titulo }]) => `<button data-seccion="${id}" class="${id === seccionActual ? 'active' : ''}" ${id === seccionActual ? 'aria-current="true"' : ''}>${titulo}</button>`).join('')}
-                </nav>
-                <div class="ajustes-seccion">${SECCIONES[seccionActual].html(getPrefs())}</div>
-            </div>
-        </div>
-    `;
+    container.innerHTML = htmlPaginaAjustes({
+        secciones: SECCIONES, actual: seccionActual, modalidad: 'Vóley playa',
+        volver: partido ? `<button class="btn btn-primary" id="btn-volver-partido">${icono('volver')} Volver al partido</button>` : ''
+    });
 
     container.querySelector('.ajustes-nav').addEventListener('click', (e) => {
         const boton = e.target.closest('[data-seccion]');
@@ -134,32 +95,9 @@ function renderPage(container) {
     });
     container.querySelector('#btn-volver-partido')?.addEventListener('click', () => router.navigate('scouting', partido));
 
-    bindPrefs(container);
+    enlazarPrefs(container);
     enlazarSelectorTema(container);
     bindAcciones(container);
-}
-
-function bindPrefs(container) {
-    container.querySelectorAll('button[data-pref]').forEach(btn => btn.addEventListener('click', () => {
-        savePrefs({ [btn.dataset.pref]: btn.dataset.valor });
-        btn.parentElement.querySelectorAll('button').forEach(b => {
-            b.classList.toggle('active', b === btn);
-            b.setAttribute('aria-pressed', String(b === btn));
-        });
-    }));
-    container.querySelectorAll('input[type="checkbox"][data-pref]').forEach(input => input.addEventListener('change', () => {
-        savePrefs({ [input.dataset.pref]: input.checked });
-    }));
-    container.querySelectorAll('select[data-pref]').forEach(select => select.addEventListener('change', () => {
-        savePrefs({ [select.dataset.pref]: Number(select.value) });
-    }));
-    container.querySelectorAll('input[type="number"][data-pref]').forEach(input => input.addEventListener('change', () => {
-        const { pref } = input.dataset;
-        // vacío o no válido: se queda como estaba
-        const valor = input.value === '' ? getPrefs()[pref] : Math.max(Number(input.min), Math.min(Number(input.max), Math.round(Number(input.value))));
-        input.value = valor;
-        savePrefs({ [pref]: valor });
-    }));
 }
 
 function bindAcciones(container) {
@@ -203,17 +141,5 @@ function bindAcciones(container) {
     });
 
     bindKeybindings(container, 'playa', () => renderPage(container));
-    container.querySelector('#buscar-atajo')?.addEventListener('input', (e) => filtrarAtajos(container, e.target.value));
-}
-
-const normalizar = (texto) => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-function filtrarAtajos(container, texto) {
-    const buscado = normalizar(texto.trim());
-    container.querySelectorAll('.keybinding-group').forEach(grupo => {
-        const filas = [...grupo.querySelectorAll('.keybinding-row')];
-        filas.forEach(f => { f.hidden = !normalizar(f.textContent).includes(buscado); });
-        grupo.hidden = filas.every(f => f.hidden);
-        if (buscado) grupo.open = true;
-    });
+    enlazarBuscadorAtajos(container);
 }
