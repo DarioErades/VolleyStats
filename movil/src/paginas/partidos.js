@@ -70,8 +70,10 @@ async function alTocar(e, contenido) {
 
 async function menu(partido, contenido) {
     const accion = await elegir(`${partido.jugador1_nombre} / ${partido.jugador2_nombre}`, [
+        { grupo: 'Abrir' },
         { valor: 'scouting', texto: 'Anotar' },
         { valor: 'informe', texto: 'Ver informe' },
+        { grupo: 'Organizar' },
         { valor: 'finalizar', texto: partido.finalizado ? 'Reabrir partido' : 'Marcar como finalizado' },
         { valor: 'carpeta', texto: 'Mover a una carpeta' },
         { valor: 'eliminar', texto: 'Eliminar', clase: 'peligro' }

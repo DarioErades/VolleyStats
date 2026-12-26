@@ -33,6 +33,9 @@ export function registrarAjustes() {
                     ${fila('Pasar solo al otro jugador', 'Tras una recepción o una colocación que no es error.', interruptor('pasarAlOtroJugador', 'Pasar solo al otro jugador'))}
                     ${fila('Avisar si el punto no empieza bien', 'Pregunta si el primer toque no es el saque o la recepción que toca.', interruptor('avisarPrimerToque', 'Avisar si el punto no empieza bien'))}
                     ${fila('Avisar cuando el set esté ganado', '', interruptor('avisarFinSet', 'Avisar cuando el set esté ganado'))}
+                </section>
+                <section class="card">
+                    <h2>Reglas del partido</h2>
                     ${fila('Saque al empezar cada set', '', opciones('saqueInicial', [['local', 'Nosotros'], ['rival', 'Rival']]))}
                     ${fila('Puntos por set', '', numero('puntosSet', 'Puntos por set'))}
                     ${fila('Puntos del tercer set', '', numero('puntosSetDecisivo', 'Puntos del tercer set'))}

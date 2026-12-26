@@ -75,6 +75,8 @@ input, select, textarea, .form-input, [data-ui="nuevo"] .form-input { font-size:
 .hoja-cerrar { flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--bg-hover); }
 .hoja-aviso { margin-bottom: 14px; line-height: 1.5; color: var(--text-secondary); }
 .hoja-opciones, .hoja-formulario { display: grid; gap: 10px; }
+.hoja-grupo { margin: 6px 4px -2px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.hoja-grupo:first-child { margin-top: 0; }
 .hoja-opcion { min-height: 54px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-hover); font-weight: 600; }
 .hoja-opcion.principal, .hoja-opcion.activo { background: var(--accent-primary); color: var(--sobre-acento); }
 .hoja-opcion.peligro, .texto-peligro { color: var(--accent-error) !important; }

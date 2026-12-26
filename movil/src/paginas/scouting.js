@@ -367,11 +367,14 @@ async function abrirMenu() {
     const { partido } = partida;
     const otro = partida.avanzado() ? 'simple' : 'avanzado';
     const que = await elegir('Partido', [
+        { grupo: 'Consultar' },
         { valor: 'informe', texto: 'Ver informe' },
         { valor: 'notas', texto: 'Notas del partido' },
-        { valor: 'retransmision', texto: 'Retransmisión' },
+        { grupo: 'Al anotar' },
         { valor: 'modo', texto: `Cambiar al modo ${MODOS[otro].toLowerCase()}` },
         ...(partido.video_tipo === 'local' && partido.video_url ? [{ valor: 'video', texto: 'Elegir otro archivo de vídeo' }] : []),
+        { grupo: 'Partido' },
+        { valor: 'retransmision', texto: 'Retransmisión' },
         { valor: 'finalizar', texto: 'Finalizar partido' }
     ]);
     if (que === 'informe') return router.navigate('informe', { partidoId: partido.id });
