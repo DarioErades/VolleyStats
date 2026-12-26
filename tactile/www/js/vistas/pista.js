@@ -32,7 +32,7 @@ export default function pista(app, { id }, ir) {
     <div class="zona-pista">
       <svg class="pista" viewBox="${VISTA.x} ${VISTA.y} ${VISTA.ancho} ${VISTA.alto}" preserveAspectRatio="xMidYMid meet" aria-label="Pista">
         ${suelo}<g id="rejilla"></g><g id="trazos"></g><g id="fichas"></g><g id="central"></g></svg>
-      <canvas class="vivo"></canvas><i class="aro" hidden></i><b class="globo" hidden></b>
+      <div class="vivo" hidden><i class="asta"></i><i class="punta"></i></div><i class="aro" hidden></i><b class="globo" hidden></b>
       <p class="guia" role="status"></p>
     </div>
     <footer class="jugada"></footer>`;
@@ -162,21 +162,18 @@ export default function pista(app, { id }, ir) {
   }
 
   // ---------- trazos ----------
-  // La flecha va en un lienzo aparte: así mover el dedo no obliga a redibujar la pista entera
-  const lienzo = $('.vivo');
-  const pincel = lienzo.getContext('2d');
+  // La flecha son dos capas sueltas que solo se mueven y giran: seguir al dedo no redibuja nada
+  const flecha = $('.vivo');
+  const asta = $('.asta');
+  const punta = $('.punta');
   const globo = $('.globo');
   const aro = $('.aro');
   let medida = null;
 
   function medir() {
     const caja = $('.zona-pista').getBoundingClientRect();
-    const escala = Math.min(window.devicePixelRatio || 1, 2);
-    const ancho = Math.round(caja.width * escala);
-    const alto = Math.round(caja.height * escala);
-    if (lienzo.width !== ancho || lienzo.height !== alto) { lienzo.width = ancho; lienzo.height = alto; }
     const m = svg.getScreenCTM();
-    medida = { caja, escala, m, inversa: m.inverse(), girado: girado() };
+    medida = { caja, m, inversa: m.inverse(), girado: girado() };
   }
   const aPantalla = (p) => {
     const q = aDibujo(p, medida.girado);
@@ -204,7 +201,7 @@ export default function pista(app, { id }, ir) {
   }
 
   function limpiarVivo() {
-    pincel.clearRect(0, 0, lienzo.width, lienzo.height);
+    flecha.hidden = true;
     globo.hidden = true;
     aro.hidden = true;
   }
@@ -212,27 +209,11 @@ export default function pista(app, { id }, ir) {
   function dibujarFlecha(ini, fin) {
     const a = aPantalla(pegarAlBalon(ini));
     const b = aPantalla(fin);
-    const k = medida.escala;
-    const grosor = 6 * k;
-    pincel.clearRect(0, 0, lienzo.width, lienzo.height);
-    pincel.lineCap = 'round';
-    pincel.strokeStyle = pincel.fillStyle = '#ffe27a';
-    pincel.lineWidth = grosor;
     const largo = Math.hypot(b.x - a.x, b.y - a.y);
-    if (largo > 16) {
-      const ux = (b.x - a.x) / largo;
-      const uy = (b.y - a.y) / largo;
-      const base = { x: (b.x - ux * 20) * k, y: (b.y - uy * 20) * k };
-      pincel.beginPath();
-      pincel.moveTo(a.x * k, a.y * k);
-      pincel.lineTo(base.x, base.y);
-      pincel.stroke();
-      pincel.beginPath();
-      pincel.moveTo(b.x * k, b.y * k);
-      pincel.lineTo(base.x - uy * 13 * k, base.y + ux * 13 * k);
-      pincel.lineTo(base.x + uy * 13 * k, base.y - ux * 13 * k);
-      pincel.fill();
-    }
+    const giro = Math.atan2(b.y - a.y, b.x - a.x);
+    asta.style.transform = `translate3d(${a.x}px, ${a.y}px, 0) rotate(${giro}rad) scaleX(${Math.max(0, largo - 16) / 100})`;
+    punta.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${giro}rad)`;
+    flecha.hidden = false;
     if (!globo.hidden) {
       const x = Math.max(90, Math.min(medida.caja.width - 90, b.x));
       globo.style.transform = `translate3d(${x}px, ${b.y > 110 ? b.y - 84 : b.y + 56}px, 0) translateX(-50%)`;
