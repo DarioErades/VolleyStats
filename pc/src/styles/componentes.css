@@ -510,3 +510,47 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .est-partido.atenuado { opacity: 0.4; }
 [data-ui="clasico"][data-theme="light"] .rally-group { background: var(--bg-hover); }
+
+/* ---------- Retransmisión (marcador de la emisión) ---------- */
+.retra { display: flex; flex-direction: column; gap: 14px; }
+.retra p { margin: 0; }
+.retra-nota { color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.retra-form { display: flex; flex-direction: column; gap: 14px; }
+.retra-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.retra-form input { width: 100%; }
+.retra-form input[name="codigo"] { text-transform: uppercase; letter-spacing: .08em; }
+.retra-form input[name="codigo"]::placeholder { text-transform: none; letter-spacing: normal; }
+.retra-lista { display: flex; flex-direction: column; gap: 8px; }
+.retra-opcion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 10px 14px;
+  text-align: left; border-radius: 11px; border: 1.5px solid var(--border); background: var(--bg-input); color: var(--text-primary); cursor: pointer;
+}
+.retra-opcion:hover { border-color: var(--accent-primary); }
+.retra-opcion[aria-checked="true"] { border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 14%, transparent); }
+.retra-opcion span, .retra-envio span { min-width: 0; overflow-wrap: anywhere; }
+.retra-opcion small, .retra-envio small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.retra-emision { display: inline-flex; align-items: center; gap: 5px; flex: none; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--accent-success); }
+.retra-aviso { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.45; background: color-mix(in srgb, var(--accent-warning) 13%, transparent); }
+.retra-aviso.mal { background: color-mix(in srgb, var(--accent-error) 14%, transparent); }
+.retra svg { flex: none; }
+.retra-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.retra-datos dt { font-size: 12.5px; color: var(--text-secondary); }
+.retra-datos dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.retra-envio { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-radius: 11px; border: 1px solid var(--border); }
+.retra-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.retra-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); }
+.retra-indicador {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-input); color: var(--text-primary); font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.retra-indicador svg { width: 16px; height: 16px; }
+.retra-indicador span { min-width: 62px; text-align: left; }
+.retra-indicador[data-envio="conectado"] svg, .retra-envio[data-envio="conectado"] svg { color: var(--accent-success); }
+.retra-indicador[data-envio="enviando"] svg, .retra-envio[data-envio="enviando"] svg { color: var(--accent-primary); }
+.retra-indicador[data-envio="sin conexión"], .retra-envio[data-envio="sin conexión"] { border-color: var(--accent-warning); border-style: dashed; }
+.retra-indicador[data-envio="error"], .retra-envio[data-envio="error"] { border-color: var(--accent-error); border-width: 2px; }
+#indicador-retransmision:empty { display: none; }
+.retra-seccion { padding-top: 14px; border-top: 1px solid var(--border); }
+.retra-seccion h4 { margin: 0 0 10px; }
+#modal-ajustes-partido .notes-modal-content { max-height: 92vh; }
+#modal-ajustes-partido .notes-modal-content > :nth-child(2) { overflow-y: auto; }

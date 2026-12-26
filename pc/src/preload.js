@@ -171,3 +171,10 @@ contextBridge.exposeInMainWorld('apiNube', {
   onEstado: (cb) => { ipcRenderer.removeAllListeners('nube:estado'); ipcRenderer.on('nube:estado', (_e, s) => cb(s)); },
   onCambios: (cb) => { ipcRenderer.removeAllListeners('nube:cambios'); ipcRenderer.on('nube:cambios', (_e, r) => cb(r)); }
 });
+
+contextBridge.exposeInMainWorld('apiRetransmision', {
+  estado: () => ipcRenderer.invoke('retransmision:estado'),
+  listar: () => ipcRenderer.invoke('retransmision:listar'),
+  conectar: (datos) => ipcRenderer.invoke('retransmision:conectar', datos),
+  enviar: (marcadorId, estado) => ipcRenderer.invoke('retransmision:enviar', marcadorId, estado)
+});
