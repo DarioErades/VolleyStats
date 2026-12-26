@@ -82,6 +82,7 @@ function evaluar(camara, grupo, vecinos, ctx) {
   const fueraX = Math.max(0, -fin[0], fin[0] - dep.ancho);
   const fueraY = Math.max(0, -fin[1], fin[1] - dep.largo);
   coste += cuadrado(Math.hypot(fueraX, fueraY) / (resultado === '=' ? 2.5 : 0.8));
+  if (bloqueado) coste += cuadrado(Math.max(0, duracion - 0.3) / 0.15);
   if (!esSaque && rapidez < 8) coste += cuadrado((8 - rapidez) / 3);
   if (tReferencia > 0) {
     const tToque = ctx.esRecepcion ? tFin : tIni;
@@ -110,6 +111,11 @@ function calcularConfianza(c, segundo, zonaDe) {
   const claridad = segundo ? 1 / (1 + Math.exp(-(segundo.coste - c.coste) / 2)) : 1;
   const encaje = Math.exp(-Math.max(0, c.coste - 2) / 14);
   return Math.round(clamp(100 * (0.25 + 0.75 * (dentro / total)) * claridad * encaje, 1, 99));
+}
+
+function recortarArco(arco, duracion) {
+  const puntos = arco.puntos.filter((p) => p.t <= arco.tIni + duracion);
+  return { ...arco, puntos, tFin: puntos.length ? puntos[puntos.length - 1].t : arco.tIni, toqueFin: false };
 }
 
 const aTrazo = (puntos) => puntos.map((p) => ({ t: redondear(p.t), u: p.u, v: p.v }));
@@ -150,6 +156,11 @@ export function detectarVuelo(trazas, {
         const antes = i > 0 && arcos[i].toqueIni ? arcos[i - 1] : null;
         const despues = arcos[j].toqueFin ? arcos[j + 1] : null;
         const c = evaluar(camara, arcos.slice(i, j + 1), { antes, despues }, ctx);
+        if (c) candidatos.push({ ...c, anterior: antes });
+      }
+      if (resultado === '/') {
+        const antes = i > 0 && arcos[i].toqueIni ? arcos[i - 1] : null;
+        const c = evaluar(camara, [recortarArco(arcos[i], 0.22)], { antes, despues: null }, ctx);
         if (c) candidatos.push({ ...c, anterior: antes });
       }
     }

@@ -4,12 +4,12 @@ import {
   Y_RED,
   proyectarPunto,
   puntoPistaAZona,
-  puntoPistaAZona6,
   puntoPistaACono,
   zonaAPuntoPista,
   escalaBalonEnImagen,
   corregirParalajeAltura
 } from './ia-pista-geometria.js';
+import { detectarVuelo } from './ia-vuelos.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -841,442 +841,114 @@ export function construirTrayectoriasBalon(deteccionesFiltradas, { fps = 30, max
   return trazas.filter((tr) => tr.filter((p) => !p.interpolado).length >= 3);
 }
 
-export function detectarContactosBalon(puntos) {
-  const n = Array.isArray(puntos) ? puntos.length : 0;
-  if (n < 5) return [];
+const MOTOR_BALON = 'vballnet-onnx';
+const CONFIANZA_MINIMA = 25;
 
-  const candidatos = [];
-  for (let i = 1; i < n - 1; i++) {
-    const i0 = Math.max(0, i - 3);
-    const i1 = Math.min(n - 1, i + 3);
-    const a = puntos[i0];
-    const b = puntos[i];
-    const c = puntos[i1];
-    const dt1 = Math.max(1e-3, b.t - a.t);
-    const dt2 = Math.max(1e-3, c.t - b.t);
-    const v1x = (b.u - a.u) / dt1;
-    const v1y = (b.v - a.v) / dt1;
-    const v2x = (c.u - b.u) / dt2;
-    const v2y = (c.v - b.v) / dt2;
-    const n1 = Math.hypot(v1x, v1y);
-    const n2 = Math.hypot(v2x, v2y);
-
-    const cosAng = (n1 > 1e-3 && n2 > 1e-3) ? clamp((v1x * v2x + v1y * v2y) / (n1 * n2), -1, 1) : 1;
-    const ang = Math.acos(cosAng);
-    const esAngulo = n1 > 0.05 && n2 > 0.05 && ang > (32 * Math.PI) / 180;
-    const esAcel = (n1 > 0.03 && n2 / n1 > 1.75) || (n2 > 0.03 && n1 / n2 > 2.0);
-    const esRebote = v1y > 0.12 && v2y < -0.05;
-
-    if (esAngulo || esAcel || esRebote) {
-      const fuerza = (ang / Math.PI)
-        + Math.min(2, Math.abs(Math.log(Math.max(0.05, n2) / Math.max(0.05, n1)))) * 0.6
-        + (esRebote ? 1.2 : 0);
-      candidatos.push({ indice: i, fuerza });
-    }
-  }
-
-  candidatos.sort((a, b) => b.fuerza - a.fuerza);
-  const elegidos = [];
-  for (const cand of candidatos) {
-    if (elegidos.some((e) => Math.abs(e - cand.indice) <= 2)) continue;
-    elegidos.push(cand.indice);
-  }
-  return elegidos.sort((a, b) => a - b);
+export function trazasDeBalon(detecciones, { fps = 30, tInicio = 0 } = {}) {
+  const normalizadas = (Array.isArray(detecciones) ? detecciones : []).map((d, i) => ({
+    ...d,
+    frame: d.frame ?? i,
+    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
+  }));
+  const filtradas = filtrarOutliersBalon(normalizadas);
+  return filtradas.length < 4 ? [] : construirTrayectoriasBalon(filtradas, { fps, maxGap: Math.round(fps / 3) });
 }
 
-function escalaVerticalEnPunto(HPistaAVideo, x, y) {
-  const xC = clamp(x, 0, ANCHO_PISTA);
-  const yC = clamp(y, 0, LARGO_PISTA);
-  const pBase = proyectarPunto(HPistaAVideo, xC, yC);
-  const pPaso = proyectarPunto(HPistaAVideo, xC, clamp(yC + 1, 0, LARGO_PISTA));
-  const pAtras = proyectarPunto(HPistaAVideo, xC, clamp(yC - 1, 0, LARGO_PISTA));
-  if (pBase && pPaso && Math.abs(pPaso.y - pBase.y) > 1e-5) return Math.abs(pPaso.y - pBase.y);
-  if (pBase && pAtras && Math.abs(pBase.y - pAtras.y) > 1e-5) return Math.abs(pBase.y - pAtras.y);
-  return 0;
+function noDetectado(motivo, extra = {}) {
+  return { detectado: false, motor: MOTOR_BALON, confianza: 0, ...extra, motivo };
 }
 
-function proyectarOrigenAlto(HPistaAVideo, HVideoAPista, u, v, alturaMetros = 2.8) {
-  const pRaw = proyectarPunto(HVideoAPista, u, v);
-  const fuera = !pRaw || pRaw.y < 0 || pRaw.y > LARGO_PISTA;
-  const xRef = pRaw && Number.isFinite(pRaw.x) ? clamp(pRaw.x, 0, ANCHO_PISTA) : 4.5;
-  const escalaY = fuera
-    ? escalaVerticalEnPunto(HPistaAVideo, xRef, Y_RED)
-    : escalaVerticalEnPunto(HPistaAVideo, xRef, pRaw.y);
-  const deltaV = clamp(alturaMetros * (escalaY > 0 ? escalaY * 0.72 : 0.048), 0, 0.28);
-  const vCorr = clamp(v + deltaV, 0, 0.999);
-  const pCorr = proyectarPunto(HVideoAPista, u, vCorr);
-  return { uCorr: u, vCorr, pista: pCorr || pRaw };
-}
-
-export function evaluarSegmentoBalon(seg, {
-  HVideoAPista,
+export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 0 } = {}, {
   HPistaAVideo,
+  relacionAspecto,
+  deporte = 'pista',
   ladoEquipo = 'cerca',
   zonaOrigenConocida = 0,
   resultadoAccion = '+',
   direccionModo = 'zonas',
   tReferencia = 0,
-  tieneQuiebreInicio = false,
-  tieneQuiebreFin = false
+  retraso = null
 } = {}) {
-  if (!Array.isArray(seg) || seg.length < 3) return null;
-  const reales = seg.filter((p) => !p.interpolado);
-  if (reales.length < 3) return null;
+  if (!HPistaAVideo) return noDetectado('Pista sin calibrar');
+  const trazas = trazasDeBalon(deteccionesBalon, { fps, tInicio });
+  if (!trazas.length) return noDetectado('No se ve el balón con claridad en este tramo');
 
-  const pIni = seg[0];
-  const pFin = seg[seg.length - 1];
-  const duracion = pFin.t - pIni.t;
-  if (duracion < 0.09 || duracion > 2.2) return null;
-
-  const esBloqueado = resultadoAccion === '/';
-  const hFin = (resultadoAccion === '#' || resultadoAccion === '=') ? 0.15 : (esBloqueado ? 2.1 : 0.70);
-  const finCorrImg = corregirParalajeAltura(HPistaAVideo, HVideoAPista, pFin.u, pFin.v, hFin);
-  const finCorrPista = proyectarPunto(HVideoAPista, finCorrImg.u, finCorrImg.v);
-  const finRawPista = proyectarPunto(HVideoAPista, pFin.u, pFin.v);
-  const enRango = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= -4 && p.x <= ANCHO_PISTA + 4 && p.y >= -4 && p.y <= LARGO_PISTA + 4;
-  const finPista = enRango(finCorrPista) ? finCorrPista : finRawPista;
-  if (!finPista || !Number.isFinite(finPista.x) || !Number.isFinite(finPista.y)) return null;
-
-  if (!esBloqueado) {
-    if (finPista.x < -3.5 || finPista.x > ANCHO_PISTA + 3.5) return null;
-    if (ladoEquipo === 'cerca') {
-      if (finPista.y > Y_RED + 1.2 || finPista.y < -3.5) return null;
-    } else {
-      if (finPista.y < Y_RED - 1.2 || finPista.y > LARGO_PISTA + 3.5) return null;
-    }
+  const vuelo = detectarVuelo(trazas, {
+    tipo: 'ataque',
+    HPistaAVideo,
+    relacionAspecto,
+    deporte,
+    lado: ladoEquipo,
+    zonaOrigenConocida,
+    resultado: resultadoAccion,
+    tReferencia,
+    retraso
+  });
+  if (!vuelo || vuelo.confianza < CONFIANZA_MINIMA) {
+    return noDetectado('Ningún vuelo del balón coincide con un ataque hacia campo rival', { confianza: vuelo?.confianza || 0 });
   }
 
-  const oriObj = proyectarOrigenAlto(HPistaAVideo, HVideoAPista, pIni.u, pIni.v, 2.8);
-  const oriPista = oriObj.pista;
-  if (!oriPista || !Number.isFinite(oriPista.x) || !Number.isFinite(oriPista.y)) return null;
-
-  const avanzaEnPista = ladoEquipo === 'cerca'
-    ? (oriPista.y - finPista.y)
-    : (finPista.y - oriPista.y);
-  const radioIni = Number(pIni.radioNorm) || 0;
-  const radioFin = Number(pFin.radioNorm) || 0;
-  const creceRadio = radioIni > 0.002 && radioFin > radioIni * 1.10;
-  const decreceRadio = radioIni > 0.002 && radioFin > 0 && radioFin < radioIni * 0.90;
-
-  if (!esBloqueado) {
-    const avanzaOk = avanzaEnPista >= 1.5
-      || (ladoEquipo === 'lejos' && (pFin.v - pIni.v) >= 0.05)
-      || (ladoEquipo === 'cerca' && decreceRadio);
-    if (!avanzaOk) return null;
-  }
-
-  const distPista = Math.hypot(finPista.x - oriPista.x, finPista.y - oriPista.y);
-  const velPista = distPista / duracion;
-  if (velPista < 3.5 || velPista > 50) return null;
-
-  const distImg = Math.hypot(pFin.u - pIni.u, pFin.v - pIni.v);
-  const velImg = distImg / duracion;
-  if (velImg < 0.07) return null;
-
-  const ts = seg.map((p) => p.t);
-  const us = seg.map((p) => p.u);
-  const vs = seg.map((p) => p.v);
-  const suaveU = r2Lineal(ts, us);
-  const { r2: suaveV, c2 } = ajusteCuadratico(ts, vs);
-  if (c2 < -0.45) return null;
-  const suavidad = 0.45 * suaveU + 0.55 * suaveV;
-  if (suavidad < 0.55) return null;
-
-  const scoreDireccion = clamp((Math.max(avanzaEnPista, 2.0) - 1.0) / 8.5, 0.25, 1);
-  const scoreDet = clamp(reales.reduce((a, p) => a + (Number(p.score) || 0), 0) / reales.length, 0.3, 1);
-  const scoreLong = clamp(reales.length / 9, 0.35, 1);
-  const scoreVel = clamp((velPista - 3.5) / 18, 0.25, 1);
-
-  let scoreOrigen = 0.5;
-  if (zonaOrigenConocida >= 1 && zonaOrigenConocida <= 9) {
-    const zPos = zonaAPuntoPista(zonaOrigenConocida, { mitad: 'propia', ladoEquipo });
-    if (zPos) {
-      const distX = Math.abs(oriPista.x - zPos.x);
-      const distY = Math.abs(oriPista.y - zPos.y);
-      scoreOrigen = Math.exp(-((distX * distX) / 9 + (distY * distY) / 49));
-    }
-  }
-
-  let factorTiempo = 0.9;
-  if (Number.isFinite(tReferencia) && tReferencia > 0) {
-    const tEsperado = tReferencia - 1.3;
-    const tMed = (pIni.t + pFin.t) / 2;
-    if (pIni.t > tReferencia + 0.35) {
-      factorTiempo = 0.25;
-    } else {
-      const diffT = tMed - tEsperado;
-      factorTiempo = 0.5 + 0.5 * Math.exp(-(diffT * diffT) / (2 * 2.2 * 2.2));
-    }
-  }
-
-  const dest = puntoPistaAZona(finPista.x, finPista.y, ladoEquipo, { mitadForzada: 'rival' });
-  const oriRes = puntoPistaAZona(oriPista.x, oriPista.y, ladoEquipo, { mitadForzada: 'propia' });
-
-  let penalFuera = 0;
-  if (dest.fueraDePista) {
-    penalFuera = resultadoAccion === '='
-      ? clamp((dest.margenFuera - 1.5) * 0.08, 0, 0.18)
-      : clamp(dest.margenFuera * 0.14, 0, 0.32);
-  }
-
-  const bonusQuiebreIni = tieneQuiebreInicio ? 0.10 : 0;
-  const bonusQuiebreFin = tieneQuiebreFin ? 0.06 : 0;
-  const bonusRadio = (ladoEquipo === 'lejos' && creceRadio) || (ladoEquipo === 'cerca' && decreceRadio) ? 0.05 : 0;
-
-  const bruto = (
-    suavidad * 0.26 +
-    scoreDireccion * 0.16 +
-    scoreDet * 0.14 +
-    scoreLong * 0.10 +
-    scoreVel * 0.08 +
-    scoreOrigen * 0.16 +
-    bonusQuiebreIni +
-    bonusQuiebreFin +
-    bonusRadio
-  ) * factorTiempo - penalFuera;
-
-  const confianza = Math.round(clamp(bruto * 102, 0, 99));
-  const zonaOriFinal = (zonaOrigenConocida >= 1 && zonaOrigenConocida <= 9) ? Number(zonaOrigenConocida) : oriRes.zona;
-  const conoDestino = direccionModo === 'conos'
-    ? puntoPistaACono(zonaOriFinal, finPista.x, finPista.y, ladoEquipo)
-    : 0;
-
-  const pDestinoImg = enRango(finCorrPista) ? finCorrImg : { u: pFin.u, v: pFin.v };
+  const { coste: _c, ...datos } = vuelo;
+  const zonaOrigen = Number(zonaOrigenConocida) || vuelo.zonaOrigen;
+  const conos = direccionModo === 'conos';
   return {
+    ...datos,
     detectado: true,
-    motor: 'vballnet-onnx',
-    confianza,
-    score: bruto,
-    zonaOrigen: zonaOriFinal,
-    zonaOrigenDetectada: oriRes.zona,
-    zonaDestino: direccionModo === 'conos' ? 0 : dest.zona,
+    motor: MOTOR_BALON,
+    zonaOrigen,
+    zonaOrigenDetectada: vuelo.zonaOrigen,
+    zonaDestino: conos ? 0 : vuelo.zonaDestino,
     subzonaDestino: '',
-    conoDestino,
-    tiempoGolpeo: Math.round(pIni.t * 100) / 100,
-    tiempoImpacto: Math.round(pFin.t * 100) / 100,
-    puntoOrigen: { u: oriObj.uCorr, v: oriObj.vCorr },
-    puntoGolpeo: { u: pIni.u, v: pIni.v },
-    puntoDestino: { u: pDestinoImg.u, v: pDestinoImg.v },
-    trayectoria: seg.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v })),
-    fueraDePista: dest.fueraDePista
+    conoDestino: conos ? puntoPistaACono(zonaOrigen, vuelo.destinoPista.x, vuelo.destinoPista.y, ladoEquipo) : 0,
+    puntoColocador: vuelo.trayectoriaColocacion[0]
+      ? { u: vuelo.trayectoriaColocacion[0].u, v: vuelo.trayectoriaColocacion[0].v }
+      : null,
+    motivo: ''
   };
 }
 
-export function detectarAtaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 0 } = {}, {
-  HVideoAPista,
-  HPistaAVideo,
-  ladoEquipo = 'cerca',
-  zonaOrigenConocida = 0,
-  resultadoAccion = '+',
-  direccionModo = 'zonas',
-  tReferencia = 0
-} = {}) {
-  if (!HVideoAPista || !HPistaAVideo) {
-    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'Pista sin calibrar' };
-  }
-
-  const normalizadas = (Array.isArray(deteccionesBalon) ? deteccionesBalon : []).map((d, i) => ({
-    ...d,
-    frame: d.frame ?? i,
-    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
-  }));
-
-  const filtradas = filtrarOutliersBalon(normalizadas);
-  if (filtradas.length < 3) {
-    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'VballNet no detectó el balón con claridad en este tramo' };
-  }
-
-  const trazas = construirTrayectoriasBalon(filtradas, { fps, maxGap: 10 });
-  if (!trazas.length) {
-    return { detectado: false, motor: 'vballnet-onnx', confianza: 0, motivo: 'No se encontró una trayectoria continua del balón' };
-  }
-
-  let mejor = null;
-  for (const puntos of trazas) {
-    const contactos = detectarContactosBalon(puntos);
-    const cortes = [0, ...contactos, puntos.length - 1];
-    const candidatosSeg = [];
-
-    for (let k = 0; k < cortes.length - 1; k++) {
-      const ini = cortes[k];
-      const fin = cortes[k + 1];
-      const segPrev = k > 0 ? puntos.slice(cortes[k - 1], ini + 1) : [];
-      candidatosSeg.push({
-        seg: puntos.slice(ini, fin + 1),
-        segColocacion: segPrev,
-        tieneQuiebreInicio: ini > 0,
-        tieneQuiebreFin: fin < puntos.length - 1
-      });
-      if (k + 2 < cortes.length) {
-        const fin2 = cortes[k + 2];
-        candidatosSeg.push({
-          seg: puntos.slice(ini, fin2 + 1),
-          segColocacion: segPrev,
-          tieneQuiebreInicio: ini > 0,
-          tieneQuiebreFin: fin2 < puntos.length - 1
-        });
-      }
-    }
-
-    for (const c of candidatosSeg) {
-      const ev = evaluarSegmentoBalon(c.seg, {
-        HVideoAPista,
-        HPistaAVideo,
-        ladoEquipo,
-        zonaOrigenConocida: Number(zonaOrigenConocida) || 0,
-        resultadoAccion,
-        direccionModo,
-        tReferencia,
-        tieneQuiebreInicio: c.tieneQuiebreInicio,
-        tieneQuiebreFin: c.tieneQuiebreFin
-      });
-      if (ev && (!mejor || ev.score > mejor.score)) {
-        const col = Array.isArray(c.segColocacion) && c.segColocacion.length >= 2
-          ? c.segColocacion.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v }))
-          : [];
-        mejor = {
-          ...ev,
-          trayectoriaColocacion: col,
-          tiempoColocacion: col.length >= 2 ? col[0].t : 0,
-          puntoColocador: col.length >= 2 ? { u: col[0].u, v: col[0].v } : null
-        };
-      }
-    }
-  }
-
-  if (!mejor || mejor.confianza < 25) {
-    return {
-      detectado: false,
-      motor: 'vballnet-onnx',
-      confianza: mejor?.confianza || 0,
-      motivo: 'Ningún vuelo del balón coincide con un ataque hacia campo rival'
-    };
-  }
-
-  const { score: _s, ...salida } = mejor;
-  return { ...salida, motivo: '' };
-}
-
 export function detectarSaqueDesdeBalon(deteccionesBalon, { fps = 30, tInicio = 0 } = {}, {
-  HVideoAPista,
   HPistaAVideo,
+  relacionAspecto,
+  deporte = 'pista',
   ladoSacador = 'cerca',
   esRecepcion = false,
-  tReferencia = 0
+  resultadoAccion = '+',
+  tReferencia = 0,
+  retraso = null
 } = {}) {
-  if (!HVideoAPista || !HPistaAVideo) {
-    return { detectado: false, motor: 'vballnet-onnx', tipoResultado: 'saque', confianza: 0, motivo: 'Pista sin calibrar' };
-  }
-  const normalizadas = (Array.isArray(deteccionesBalon) ? deteccionesBalon : []).map((d, i) => ({
-    ...d,
-    frame: d.frame ?? i,
-    t: Number.isFinite(d.t) ? d.t : (tInicio + (d.frame ?? i) / Math.max(1, fps))
-  }));
-  const filtradas = filtrarOutliersBalon(normalizadas);
-  if (filtradas.length < 4) {
-    return {
-      detectado: false,
-      motor: 'vballnet-onnx',
-      tipoResultado: 'saque',
-      confianza: 0,
-      motivo: 'VballNet no detectó el balón con claridad en este saque'
-    };
-  }
-  const trazas = construirTrayectoriasBalon(filtradas, { fps, maxGap: 10 });
-  let mejor = null;
+  const tipoResultado = 'saque';
+  if (!HPistaAVideo) return noDetectado('Pista sin calibrar', { tipoResultado });
+  const trazas = trazasDeBalon(deteccionesBalon, { fps, tInicio });
+  if (!trazas.length) return noDetectado('No se ve el balón con claridad en este saque', { tipoResultado });
 
-  for (const puntos of trazas) {
-    const contactos = detectarContactosBalon(puntos);
-    const cortes = [0, ...contactos, puntos.length - 1];
-    const cands = [];
-    for (let k = 0; k < cortes.length - 1; k++) {
-      for (let m = k + 1; m < cortes.length && m <= k + 4; m++) {
-        cands.push(puntos.slice(cortes[k], cortes[m] + 1));
-      }
-    }
-    if (cortes.length > 2) cands.push(puntos);
-
-    for (const seg of cands) {
-      const reales = seg.filter((p) => !p.interpolado);
-      if (reales.length < 4) continue;
-      const pIni = seg[0];
-      const pFin = seg[seg.length - 1];
-      const dur = pFin.t - pIni.t;
-      if (dur < 0.20 || dur > 3.6) continue;
-
-      const oriObj = proyectarOrigenAlto(HPistaAVideo, HVideoAPista, pIni.u, pIni.v, 2.2);
-      const finCorr = corregirParalajeAltura(HPistaAVideo, HVideoAPista, pFin.u, pFin.v, 0.9);
-      const finPista = proyectarPunto(HVideoAPista, finCorr.u, finCorr.v) || proyectarPunto(HVideoAPista, pFin.u, pFin.v);
-      const oriPista = oriObj.pista;
-      if (!oriPista || !finPista) continue;
-      if (finPista.x < -4.0 || finPista.x > ANCHO_PISTA + 4.0) continue;
-
-      if (ladoSacador === 'cerca') {
-        if (finPista.y > Y_RED + 1.8 || finPista.y < -4.0) continue;
-      } else {
-        if (finPista.y < Y_RED - 1.8 || finPista.y > LARGO_PISTA + 4.0) continue;
-      }
-
-      const avanza = ladoSacador === 'cerca' ? (oriPista.y - finPista.y) : (finPista.y - oriPista.y);
-      const avanzaImg = ladoSacador === 'lejos' ? (pFin.v - pIni.v) : (pIni.v - pFin.v);
-      if (avanza < 2.0 && avanzaImg < 0.06) continue;
-
-      const ts = seg.map((p) => p.t);
-      const suaveU = r2Lineal(ts, seg.map((p) => p.u));
-      const { r2: suaveV, c2 } = ajusteCuadratico(ts, seg.map((p) => p.v));
-      if (c2 < -0.5) continue;
-      const suavidad = 0.45 * suaveU + 0.55 * suaveV;
-      if (suavidad < 0.45) continue;
-
-      let factorT = 0.9;
-      if (Number.isFinite(tReferencia) && tReferencia > 0) {
-        const tEsp = esRecepcion ? (tReferencia - 1.5) : (tReferencia - 1.6);
-        const tComp = esRecepcion ? pFin.t : pIni.t;
-        const dt = tComp - tEsp;
-        factorT = 0.5 + 0.5 * Math.exp(-(dt * dt) / (2 * 3.0 * 3.0));
-      }
-
-      const scoreLong = clamp(reales.length / 16, 0.35, 1);
-      const scoreAv = clamp(Math.max(avanza, 3) / 14, 0.3, 1);
-      const scoreDet = clamp(reales.reduce((a, p) => a + (Number(p.score) || 0), 0) / reales.length, 0.3, 1);
-      const bruto = (suavidad * 0.34 + scoreAv * 0.26 + scoreLong * 0.24 + scoreDet * 0.16) * factorT;
-
-      if (!mejor || bruto > mejor.score) {
-        const zO = puntoPistaAZona6(oriPista.x, oriPista.y, ladoSacador, { mitadForzada: 'propia' });
-        const zD = puntoPistaAZona6(finPista.x, finPista.y, ladoSacador, { mitadForzada: 'rival' });
-        mejor = {
-          detectado: true,
-          motor: 'vballnet-onnx',
-          tipoResultado: 'saque',
-          score: bruto,
-          confianza: Math.round(clamp(bruto * 102, 0, 99)),
-          zonaOrigen: zO.zona,
-          zonaDestino: zD.zona,
-          subzonaDestino: '',
-          conoDestino: 0,
-          tiempoGolpeo: Math.round(pIni.t * 100) / 100,
-          tiempoImpacto: Math.round(pFin.t * 100) / 100,
-          puntoOrigen: { u: oriObj.uCorr, v: oriObj.vCorr },
-          puntoGolpeo: { u: pIni.u, v: pIni.v },
-          puntoDestino: { u: finCorr.u, v: finCorr.v },
-          trayectoria: seg.map((p) => ({ t: Math.round(p.t * 100) / 100, u: p.u, v: p.v })),
-          motivo: esRecepcion ? `Saque rival Z${zO.zona} → Z${zD.zona}` : `Saque Z${zO.zona} → Z${zD.zona}`
-        };
-      }
-    }
+  const vuelo = detectarVuelo(trazas, {
+    tipo: 'saque',
+    HPistaAVideo,
+    relacionAspecto,
+    deporte,
+    lado: ladoSacador,
+    esRecepcion,
+    resultado: resultadoAccion,
+    tReferencia,
+    retraso
+  });
+  if (!vuelo || vuelo.confianza < CONFIANZA_MINIMA) {
+    return noDetectado(
+      esRecepcion ? 'No se detectó el vuelo del saque rival hacia nuestro campo' : 'No se detectó el vuelo del saque hacia campo rival',
+      { tipoResultado, confianza: vuelo?.confianza || 0 }
+    );
   }
 
-  if (!mejor || mejor.confianza < 25) {
-    return {
-      detectado: false,
-      motor: 'vballnet-onnx',
-      tipoResultado: 'saque',
-      confianza: mejor?.confianza || 0,
-      motivo: esRecepcion
-        ? 'No se detectó el vuelo del saque rival hacia nuestro campo'
-        : 'No se detectó el vuelo del saque hacia campo rival'
-    };
-  }
-  const { score: _s, ...salida } = mejor;
-  return salida;
+  const { coste: _c, trayectoriaColocacion: _t, tiempoColocacion: _tc, ...datos } = vuelo;
+  const ruta = `Z${vuelo.zonaOrigen} → Z${vuelo.zonaDestino}`;
+  return {
+    ...datos,
+    detectado: true,
+    motor: MOTOR_BALON,
+    tipoResultado,
+    subzonaDestino: '',
+    conoDestino: 0,
+    motivo: esRecepcion ? `Saque rival ${ruta}` : `Saque ${ruta}`
+  };
 }
