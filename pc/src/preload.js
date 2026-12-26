@@ -53,6 +53,13 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('video:downloading', (_event, progress) => callback(progress));
   },
   clearYoutubeCache: () => ipcRenderer.invoke('video:clearYoutubeCache'),
+  // IA de direcciones y tiempos
+  analizarIA: (opciones) => ipcRenderer.invoke('ia:analizar', opciones),
+  cancelarIA: () => ipcRenderer.invoke('ia:cancelar'),
+  onIaProgreso: (callback) => {
+    ipcRenderer.removeAllListeners('ia:progreso');
+    ipcRenderer.on('ia:progreso', (_event, progress) => callback(progress));
+  },
   // copias de seguridad y exportacion
   backupDatabase: () => ipcRenderer.invoke('db:backup'),
   restoreDatabase: () => ipcRenderer.invoke('db:restore'),

@@ -310,6 +310,7 @@ export async function initDatabase() {
 
   // cómo queda la acción: «En sistema», «Buena»... (ver utils/modos-playa.js)
   applyMigration(5, [{ table: 'acciones', column: 'detalle', definition: "TEXT DEFAULT ''" }]);
+  applyMigration(6, [{ table: 'partidos', column: 'ia_config', definition: "TEXT DEFAULT ''" }]);
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_acciones_partido ON acciones(partido_id);
