@@ -54,7 +54,7 @@ python tablet/scripts/generar-iconos.py
    - **Cambios**, rotación manual y **deshacer** ilimitado.
    - Propuesta automática de cierre de set al llegar a 25 (15 en el decisivo) con diferencia de 2.
 4. **Vista de campo**: jugadores distribuidos en pista con sus acciones y columna aparte para líberos.
-5. **Informe en vivo**: resumen, tabla ordenable por jugador, tiempo de juego, side-out / break-point por rotación, historial filtrable por set y exportación a **PDF** mediante el diálogo nativo de impresión de Android (`ImprimirPlugin.java`).
+5. **Informe en vivo**: resumen, tabla ordenable por jugador, tiempo de juego, side-out / break-point por rotación, historial filtrable por set (con nombres o como lista de códigos de Data Volley, en `Ajustes → Historial de puntos`) y exportación a **PDF** mediante el diálogo nativo de impresión de Android (`ImprimirPlugin.java`).
 
 ---
 
@@ -79,7 +79,7 @@ En la alineación o en el menú del partido, **Retransmisión** vincula el parti
 
 ## Actualizaciones OTA (sin Google Play)
 
-La app comprueba e instala actualizaciones contra su propio servidor (`ota-server/`). Desde **Ajustes**, el botón «Buscar actualización» descarga e instala el APK nuevo mediante `Actualizador.java` y `ActualizadorPlugin.java`.
+La app comprueba e instala actualizaciones contra su propio servidor (`ota-server/`). Desde **Ajustes → Actualizaciones**, el botón «Buscar actualización» descarga e instala el APK nuevo mediante `Actualizador.java` y `ActualizadorPlugin.java`.
 
 ### Firma del APK de producción
 

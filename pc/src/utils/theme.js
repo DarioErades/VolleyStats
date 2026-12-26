@@ -64,6 +64,7 @@ const DEFAULT_PREFS = {
     clipAcciones: false,
     keybindings: {},
     playerSelectMode: 'dorsales', // 'dorsales' | 'posiciones' (solo pista)
+    historialPista: 'tarjetas', // 'tarjetas' | 'datavolley' (lista de códigos)
     sistemaCodigos: 'volleystats', // 'volleystats' | 'datavolley' (solo pista)
     direccionAtaqueDV: 'zonas', // 'zonas' | 'conos' (solo pista en modo DataVolley)
     subtiposPorDefectoDV: {},

@@ -1,9 +1,10 @@
 import { register, go } from '../nav.js';
-import { getMatch, saveMatch, getVistaLive, setVistaLive } from '../store.js';
+import { getMatch, saveMatch, getVistaLive, setVistaLive, getHistorial } from '../store.js';
 import * as E from '../engine.js';
 import { computeStats, describeEvent, exportPayload, resumenTiempoMuerto, pct, eff } from '../stats.js';
 import { alRecibirRemoto } from '../nube.js';
-import { icon, esc, toast, openSheet, confirmDlg, saveFile } from '../ui.js';
+import { icon, esc, toast, openSheet, confirmDlg, menuGrupos, saveFile } from '../ui.js';
+import { listaCodigosHtml } from '../historial-codigos.js';
 import { openReport } from './report.js';
 import { retransmision } from '../retransmision.js';
 import { hojaRetransmision, indicadorRetransmision } from './retransmision.js';
@@ -98,7 +99,7 @@ function draw() {
         </div>
         <div class="card">
           <div class="section-title" style="margin:0 0 10px">Últimas acciones</div>
-          <div class="hist">${last.length ? last.map(histRow).join('') : '<span class="muted" style="font-size:13px">Aún no hay acciones.</span>'}</div>
+          ${(getHistorial() === 'datavolley' && listaCodigosHtml(m, L.set, 12)) || `<div class="hist">${last.length ? last.map(histRow).join('') : '<span class="muted" style="font-size:13px">Aún no hay acciones.</span>'}</div>`}
         </div>
       </aside>
     </main>
@@ -546,40 +547,46 @@ function subSheet(slotFijo = null) {
   });
 }
 
-function menuSheet() {
-  openSheet({
-    title: 'Partido',
-    html: `<div class="menu-list">
-      <button class="btn" data-m="modo">${icon('flag', 22)} Modo de registro: ${m.modo === 'simple' ? 'Simple → cambiar a Complejo' : 'Complejo → cambiar a Simple'}</button>
-      <button class="btn" data-m="serve">${icon('ball', 22)} Cambiar quién saca</button>
-      <button class="btn" data-m="retransmision">${icon('tv', 22)} Retransmisión</button>
-      <button class="btn" data-m="endset">${icon('flag', 22)} Terminar el set ahora</button>
-      <button class="btn" data-m="export">${icon('download', 22)} Exportar partido</button>
-      <button class="btn" data-m="home">${icon('home', 22)} Salir al inicio</button>
-    </div>`,
-    onMount: (ov, api) => {
-      ov.addEventListener('click', async (e) => {
-        const a = e.target.closest('[data-m]')?.dataset.m;
-        if (!a) return;
-        api.close();
-        if (a === 'modo') {
-          const nuevo = E.toggleModo(m);
-          open = null;
-          saveMatch(m);
-          draw();
-          toast(`Modo de registro: ${nuevo === 'simple' ? 'Simple' : 'Complejo'}`, 'good');
-        }
-        if (a === 'serve') { E.toggleServe(m); saveMatch(m); draw(); }
-        if (a === 'retransmision') hojaRetransmision(m);
-        if (a === 'home') go('home');
-        if (a === 'endset' && await confirmDlg({ title: `Terminar el set ${m.live.set}`, msg: `Marcador ${m.live.score.l} – ${m.live.score.r}.`, ok: 'Terminar set' })) closeSet();
-        if (a === 'export') {
-          const name = `partido_${m.team}_vs_${m.rival}_${m.date}.json`.replace(/[^\w.-]+/g, '_');
-          try { await saveFile(name, JSON.stringify(exportPayload(m), null, 2)); toast('Partido exportado', 'good'); } catch (err) { toast('No se pudo exportar', 'bad'); }
-        }
-      });
-    }
-  });
+async function menuSheet() {
+  const simple = m.modo === 'simple';
+  const campo = getVistaLive() === 'campo';
+  const a = await menuGrupos('Partido', [
+    { titulo: 'Set', opciones: [
+      { id: 'serve', icono: 'ball', texto: 'Cambiar quién saca', detalle: m.live.serving === 'local' ? 'Ahora sacamos nosotros' : 'Ahora saca el rival' },
+      { id: 'endset', icono: 'flag', texto: 'Terminar el set ahora', detalle: `Set ${m.live.set}, ${m.live.score.l} – ${m.live.score.r}` }
+    ] },
+    { titulo: 'Cómo anotar', opciones: [
+      { id: 'modo', icono: 'list', texto: `Pasar al modo ${simple ? 'complejo' : 'simple'}`, detalle: simple ? 'Se anotan todas las acciones' : 'Solo la acción que acaba el punto' },
+      { id: 'vista', icono: 'court', texto: campo ? 'Ver a los jugadores en filas' : 'Ver a los jugadores en el campo' }
+    ] },
+    { titulo: 'Compartir', opciones: [
+      { id: 'retransmision', icono: 'tv', texto: 'Retransmisión', detalle: 'Marcador en directo' },
+      { id: 'export', icono: 'download', texto: 'Exportar partido', detalle: 'Archivo para la app del PC' }
+    ] },
+    { opciones: [{ id: 'home', icono: 'home', texto: 'Salir al inicio', detalle: 'El partido queda guardado' }] }
+  ]);
+  if (a === 'modo') {
+    const nuevo = E.toggleModo(m);
+    open = null;
+    saveMatch(m);
+    draw();
+    toast(`Modo de registro: ${nuevo === 'simple' ? 'Simple' : 'Complejo'}`, 'good');
+  }
+  if (a === 'vista') cambiarVista();
+  if (a === 'serve') { E.toggleServe(m); saveMatch(m); draw(); }
+  if (a === 'retransmision') hojaRetransmision(m);
+  if (a === 'home') go('home');
+  if (a === 'endset' && await confirmDlg({ title: `Terminar el set ${m.live.set}`, msg: `Marcador ${m.live.score.l} – ${m.live.score.r}.`, ok: 'Terminar set' })) closeSet();
+  if (a === 'export') {
+    const name = `partido_${m.team}_vs_${m.rival}_${m.date}.json`.replace(/[^\w.-]+/g, '_');
+    try { await saveFile(name, JSON.stringify(exportPayload(m), null, 2)); toast('Partido exportado', 'good'); } catch { toast('No se pudo exportar', 'bad'); }
+  }
+}
+
+function cambiarVista() {
+  setVistaLive(getVistaLive() === 'campo' ? 'filas' : 'campo');
+  open = null;
+  draw();
 }
 
 async function onClick(e) {
@@ -595,7 +602,7 @@ async function onClick(e) {
   const pid = t.closest('[data-pid]')?.dataset.pid;
 
   if (act === 'home') return go('home');
-  if (act === 'vista') { setVistaLive(getVistaLive() === 'campo' ? 'filas' : 'campo'); open = null; return draw(); }
+  if (act === 'vista') return cambiarVista();
   if (act === 'alcance') { alcanceStats = alcanceStats === 'set' ? 'partido' : 'set'; return draw(); }
   if (act === 'libero') return liberoSheet();
   if (act === 'skill') { open = { pid, skill: t.dataset.skill }; return draw(); }

@@ -11,6 +11,8 @@ import './styles/mode-selector.css';
 import './styles/scouting-pista.css';
 import './styles/tema-nuevo.css';
 import './styles/componentes.css';
+import './styles/lista-codigos.css';
+import './styles/menus.css';
 
 import { router } from './router.js';
 import { renderModeSelector } from './pages/mode-selector.js';
@@ -18,6 +20,7 @@ import { initTheme, setActiveThemeMode, getPrefs, savePrefs } from './utils/them
 import { actionForKey } from './utils/keybindings.js';
 import { showToast } from './utils/helpers.js';
 import { icono } from './utils/iconos.js';
+import { activarMenus } from './utils/menu-desplegable.js';
 import { version } from '../package.json';
 
 window.showToast = showToast;
@@ -35,15 +38,17 @@ for (const nombre of ['confirm', 'alert']) {
 
 // aplicamos el tema guardado
 initTheme();
+activarMenus();
 
 // estado global del modo actual
 let currentMode = null;
 
 const enlaceNav = (pagina, nombreIcono, etiqueta) => `<li><a href="#" data-page="${pagina}" class="nav-link" title="${etiqueta}"><span class="nav-icon">${icono(nombreIcono, 18)}</span> <span class="nav-label">${etiqueta}</span></a></li>`;
+const grupoNav = (titulo) => `<li class="nav-grupo"><span>${titulo}</span></li>`;
 
 document.getElementById('version-app').textContent = `v${version}`;
 document.getElementById('btn-toggle-sidebar').innerHTML = icono('menu', 18);
-document.getElementById('btn-cambiar-modo').insertAdjacentHTML('afterbegin', icono('volver', 15));
+document.getElementById('btn-cambiar-modo').insertAdjacentHTML('afterbegin', icono('alternar', 18));
 document.querySelector('#settings-link .nav-icon').innerHTML = icono('ajustes', 18);
 document.getElementById('sidebar').classList.toggle('collapsed', Boolean(getPrefs().sidebarColapsada));
 
@@ -55,8 +60,8 @@ async function initPlayaMode() {
 
     // sidebar de playa
     const sidebarNav = document.getElementById('sidebar-nav-items');
-    sidebarNav.innerHTML = enlaceNav('dashboard', 'panel', 'Partidos')
-        + enlaceNav('nuevo-partido', 'mas', 'Nuevo Partido')
+    sidebarNav.innerHTML = grupoNav('Vóley playa') + enlaceNav('dashboard', 'panel', 'Partidos')
+        + enlaceNav('nuevo-partido', 'mas', 'Nuevo partido')
         + enlaceNav('jugadores', 'jugadores', 'Jugadores');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes';
@@ -83,8 +88,8 @@ async function initPistaMode() {
 
     // sidebar de pista
     const sidebarNav = document.getElementById('sidebar-nav-items');
-    sidebarNav.innerHTML = enlaceNav('dashboard-pista', 'panel', 'Partidos')
-        + enlaceNav('nuevo-partido-pista', 'mas', 'Nuevo Partido')
+    sidebarNav.innerHTML = grupoNav('Vóley pista') + enlaceNav('dashboard-pista', 'panel', 'Partidos')
+        + enlaceNav('nuevo-partido-pista', 'mas', 'Nuevo partido')
         + enlaceNav('equipos-pista', 'equipos', 'Equipos');
     const settingsLink = document.getElementById('settings-link');
     if (settingsLink) settingsLink.dataset.page = 'ajustes-pista';

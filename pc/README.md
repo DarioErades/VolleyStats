@@ -23,6 +23,7 @@ Aplicación de escritorio multiplataforma para scouting, análisis táctico, ví
 
 ### Retransmisión
 - En **Ajustes** del partido, en pista y en playa, se vincula con un marcador de [MarcadorVoley](https://github.com/DarioErades/MarcadorVoley) y la emisión sigue sola el resultado. En playa los tiempos muertos se siguen poniendo a mano en el marcador.
+- **Historial como lista de códigos**: en **Ajustes → Scouting** se elige si el historial de pista sale por puntos o como la lista de códigos de Data Volley (`*` nosotros, `a` rival, `*p01:00` punto y marcador, set a la derecha).
 - El vínculo dura 12 horas y es solo de este ordenador. El código se guarda cifrado y las peticiones salen del proceso principal.
 
 ---

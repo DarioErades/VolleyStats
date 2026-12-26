@@ -71,6 +71,7 @@ function volcarIdb() {
       ultimoModo: db.ultimoModo || 'complejo',
       ultimoEquipoId: db.ultimoEquipoId || '',
       vistaLive: db.vistaLive || 'filas',
+      historial: db.historial || 'tarjetas',
       nube: db.nube || {},
       borrados: db.borrados || [],
       retransmision: db.retransmision || {}
@@ -241,5 +242,11 @@ export function setUltimoEquipo(id) {
 export const getVistaLive = () => (db.vistaLive === 'campo' ? 'campo' : 'filas');
 export function setVistaLive(v) {
   db.vistaLive = v === 'campo' ? 'campo' : 'filas';
+  escribir();
+}
+
+export const getHistorial = () => (db.historial === 'datavolley' ? 'datavolley' : 'tarjetas');
+export function setHistorial(v) {
+  db.historial = v === 'datavolley' ? 'datavolley' : 'tarjetas';
   escribir();
 }

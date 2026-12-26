@@ -1,12 +1,53 @@
 import { register, go } from '../nav.js';
 import { icon, esc, toast, saveFile } from '../ui.js';
-import { listMatches, listTeams } from '../store.js';
+import { listMatches, listTeams, getHistorial, setHistorial } from '../store.js';
 import { exportTodo } from '../stats.js';
+import { filasListaCodigos, htmlFilasCodigos } from '../lista-codigos.js';
 import { TEMAS, temaActual, aplicarTema } from '../tema.js';
 import { suscribir, comprobarActualizacion, descargarEInstalar } from '../actualizador.js';
 import { suscribirNube, estadoNube, vincularConCodigo, vincularConCuenta, elegirClub, desvincular, sincronizar } from '../nube.js';
 
 let modoVinculo = 'codigo';
+let seccion = 'aspecto';
+const SECCIONES = [
+  { titulo: 'General', opciones: [['aspecto', 'sol', 'Aspecto'], ['version', 'rotR', 'Actualizaciones']] },
+  { titulo: 'Partido', opciones: [['historial', 'list', 'Historial de puntos']] },
+  { titulo: 'Datos', opciones: [['nube', 'upload', 'Nube'], ['datos', 'download', 'Exportar datos']] }
+];
+
+const MUESTRA_CODIGOS = filasListaCodigos([
+  { set: 1, cerrado: true, ganador: 'local', saqueInicio: 'rival', rotacion: 1, marcador: { local: 1, rival: 0 }, acciones: [
+    { id: 1, tipo_accion: 'recepcion', dorsal: 8, resultado: '#' },
+    { id: 2, tipo_accion: 'ataque', dorsal: 11, resultado: '#' }
+  ] },
+  { set: 1, cerrado: true, ganador: 'rival', saqueInicio: 'local', rotacion: 6, marcador: { local: 1, rival: 1 }, acciones: [
+    { id: 3, tipo_accion: 'saque', dorsal: 7, resultado: '=' }
+  ] }
+], [], { colocador: (set, equipo) => (equipo === 'local' ? 6 : null) });
+
+const LEYENDA = [
+  ['* y a', 'Nuestro equipo y el rival'],
+  ['*08RH#', 'Dorsal 08, recepción, tipo de balón y valoración'],
+  ['S R E A B D', 'Saque, recepción, colocación, ataque, bloqueo y defensa'],
+  ['# + ! - / =', 'De perfecta o punto a error'],
+  ['*p01:00', 'Punto nuestro y cómo queda el marcador'],
+  ['*z6', 'Zona del colocador al rotar'],
+  ['*P06', 'Colocador que empieza el set'],
+  ['1', 'A la derecha, el número de set']
+];
+
+function historialHtml(actual) {
+  const opcion = (id, titulo, texto, muestra) => `<button class="hist-op${id === actual ? ' on' : ''}" data-act="historial" data-valor="${id}" aria-pressed="${id === actual}">
+      <span class="hist-op-txt"><b>${titulo}</b><small class="muted">${texto}</small></span>${muestra}
+    </button>`;
+  return `${opcion('tarjetas', 'Con nombres', 'Una línea por acción, la última arriba.', `<span class="hist">
+      <span class="h"><span class="tone bad"></span><b>7 Ana</b> <span class="muted">Saque fallado</span><span class="sc num">1 – 1</span></span>
+      <span class="h"><span class="tone good"></span><b>11 Eva</b> <span class="muted">Punto de ataque</span><span class="sc num">1 – 0</span></span>
+      <span class="h"><span class="tone good"></span><b>8 Sara</b> <span class="muted">Recepción perfecta</span><span class="sc num">0 – 0</span></span></span>`)}
+    ${opcion('datavolley', 'Lista de códigos', 'Como en Data Volley, la última abajo.', `<span class="lista-codigos"><span class="lc-filas">${htmlFilasCodigos(MUESTRA_CODIGOS)}</span></span>`)}
+    <div class="card caja leyenda-codigos">${LEYENDA.map(([codigo, texto]) => `<code>${codigo}</code><span>${texto}</span>`).join('')}</div>`;
+}
+
 function cuando(t) {
   if (!t) return 'nunca';
   const s = (Date.now() - t) / 1000;
@@ -63,31 +104,56 @@ function mount(root) {
       <button class="icon-btn" data-act="back" aria-label="Volver">${icon('back')}</button>
       <h1>Ajustes</h1>
     </div>
-    <div class="screen-body">
-      <div class="section-title">Tema</div>
-      <div class="tema-grid" id="temas">${temasHtml(temaActual())}</div>
-      <div class="section-title" style="margin-top:24px">Nube</div>
-      <div class="card" style="padding:4px 18px 18px" id="nube"></div>
-      <div class="section-title" style="margin-top:24px">Datos</div>
-      <div class="card" style="padding:4px 18px 18px">
-        <p class="muted">Genera un solo archivo con todos los partidos y equipos de esta tablet para importarlo en la app de escritorio y sacar estadísticas conjuntas del equipo.</p>
-        <p class="muted" id="exp-info"></p>
-        <div class="row">
-          <button class="btn primary" data-act="exportar-todo">${icon('download', 20)} Exportar todos los partidos</button>
-        </div>
-      </div>
-      <div class="section-title" style="margin-top:24px">Actualizaciones</div>
-      <div class="card" style="padding:4px 18px 18px">
-        <p class="muted" id="act-info">Versión instalada: …</p>
-        <p id="act-estado">${textoFase({ fase: 'inicial' })}</p>
-        <p class="muted" id="act-notas" style="display:none"></p>
-        <div class="row">
-          <button class="btn primary" data-act="buscar">${icon('download', 20)} Buscar actualización</button>
-          <button class="btn primary" data-act="instalar" style="display:none">${icon('download', 20)} Descargar e instalar</button>
-        </div>
+    <div class="screen-body ajustes">
+      <nav class="ajustes-nav" aria-label="Secciones de ajustes">
+        ${SECCIONES.map((g) => `<div class="section-title">${g.titulo}</div>${g.opciones.map(([id, icono, texto]) => `<button data-act="seccion" data-seccion="${id}">${icon(icono, 20)} ${texto}</button>`).join('')}`).join('')}
+      </nav>
+      <div class="ajustes-panel">
+        <section data-panel="aspecto">
+          <h2>Aspecto</h2>
+          <div class="tema-grid" id="temas">${temasHtml(temaActual())}</div>
+        </section>
+        <section data-panel="historial">
+          <h2>Historial de puntos</h2>
+          <p class="muted">Cómo se ven las acciones al anotar y en el historial del informe.</p>
+          <div class="hist-opciones" id="historial">${historialHtml(getHistorial())}</div>
+        </section>
+        <section data-panel="nube">
+          <h2>Nube</h2>
+          <div class="card caja" id="nube"></div>
+        </section>
+        <section data-panel="datos">
+          <h2>Exportar datos</h2>
+          <div class="card caja">
+            <p class="muted">Genera un solo archivo con todos los partidos y equipos de esta tablet para importarlo en la app de escritorio y sacar estadísticas conjuntas del equipo.</p>
+            <p class="muted" id="exp-info"></p>
+            <div class="row">
+              <button class="btn primary" data-act="exportar-todo">${icon('download', 20)} Exportar todos los partidos</button>
+            </div>
+          </div>
+        </section>
+        <section data-panel="version">
+          <h2>Actualizaciones</h2>
+          <div class="card caja">
+            <p class="muted" id="act-info">Versión instalada: …</p>
+            <p id="act-estado">${textoFase({ fase: 'inicial' })}</p>
+            <p class="muted" id="act-notas" style="display:none"></p>
+            <div class="row">
+              <button class="btn primary" data-act="buscar">${icon('download', 20)} Buscar actualización</button>
+              <button class="btn primary" data-act="instalar" style="display:none">${icon('download', 20)} Descargar e instalar</button>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>`;
+
+  const verSeccion = (id) => {
+    seccion = id;
+    root.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== id; });
+    root.querySelectorAll('[data-seccion]').forEach((b) => b.classList.toggle('on', b.dataset.seccion === id));
+  };
+  verSeccion(seccion);
 
   const n = listMatches().length;
   root.querySelector('#exp-info').textContent = `${n} partido${n === 1 ? '' : 's'} · ${listTeams().length} equipo(s) guardado(s)`;
@@ -122,6 +188,12 @@ function mount(root) {
     const t = e.target.closest('[data-act]');
     if (!t) return;
     if (t.dataset.act === 'back') { quitar(); quitarNube(); return go('home'); }
+    if (t.dataset.act === 'seccion') return verSeccion(t.dataset.seccion);
+    if (t.dataset.act === 'historial') {
+      setHistorial(t.dataset.valor);
+      root.querySelector('#historial').innerHTML = historialHtml(t.dataset.valor);
+      return;
+    }
     if (t.dataset.act === 'modo-vinculo') {
       modoVinculo = t.dataset.modo;
       root.querySelector('#nube').innerHTML = nubeHtml(estadoNube());
