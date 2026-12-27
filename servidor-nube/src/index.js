@@ -6,8 +6,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { abrirDB, siguienteSeq, enTransaccion } from './db.js';
-import { hashPassword, comprobarPassword, nuevoToken, hashToken, codigoAleatorio, limitar } from './auth.js';
+import { hashPassword, comprobarPassword, nuevoToken, hashToken, codigoAleatorio, limitar, superado } from './auth.js';
 import { partidoDesdeEscritorio, partidoDesdeTablet, equipoNormalizado, UID_VALIDO } from './documentos.js';
+import { crearDirecto } from './directo.js';
 import { cambiarDorsalPartido, unificarNombresPartido, completaNombre, sinBajas, mejorNombre, nombreCompleto, nombresCompatibles, sugerirDuplicados } from './jugadores.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -673,11 +674,42 @@ ruta('DELETE', '/api/clubs/:id/partidos/:uid', (req, { id, uid }) => {
   return { ok: true };
 });
 
+// ---------- partidos en directo ----------
+const directo = crearDirecto({ db, fallo, ahora });
+const uidDirecto = (uid) => (UID_VALIDO.test(uid) ? uid : fallo(400, 'Partido no válido'));
+
+// Solo cuentan los fallos: una pantalla que se reconecta con su código bueno no se bloquea nunca
+function clubPorCodigo(req, codigo) {
+  const clave = `directo:${ipDe(req)}`;
+  if (superado(clave, 30)) fallo(429, 'Demasiados intentos, espera unos minutos');
+  try { return directo.clubDe(codigo); } catch (e) { limitar(clave, 30); throw e; }
+}
+
+ruta('GET', '/api/clubs/:id/directo', (req, { id }) => {
+  const m = miembro(usuarioDe(req), id);
+  return { codigo: directo.codigoDe(m.id), partidos: directo.lista(m.id) };
+});
+
+ruta('POST', '/api/clubs/:id/directo/codigo', (req, { id }) => ({ codigo: directo.codigoDe(miembro(usuarioDe(req), id, true).id, true) }));
+
+ruta('POST', '/api/clubs/:id/directo/:uid', async (req, { id, uid }) => {
+  const m = miembro(usuarioDe(req), id);
+  const c = await leerCuerpo(req, 6 * 1024 * 1024);
+  return directo.publicar(m.id, uidDirecto(uid), c);
+});
+
+ruta('DELETE', '/api/clubs/:id/directo/:uid', (req, { id, uid }) => directo.borrar(miembro(usuarioDe(req), id, true).id, uidDirecto(uid)));
+
+ruta('GET', '/api/directo/:codigo/flujo', (req, { codigo }, _url, res) => directo.abrirFlujo(req, res, clubPorCodigo(req, codigo)));
+
+ruta('GET', '/api/directo/:codigo/partidos/:uid', (req, { codigo, uid }) => directo.partido(clubPorCodigo(req, codigo).id, uidDirecto(uid)));
+
 // ---------- estáticos ----------
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 function estatico(req, res, pathname) {
   let ruta = path.normalize(path.join(WEB, decodeURIComponent(pathname)));
   if (!ruta.startsWith(WEB)) return enviar(req, res, 404, 'No encontrado', 'text/plain');
+  if (pathname.replace(/\/$/, '') === '/directo') ruta = path.join(WEB, 'directo', 'index.html');
   if (!fs.existsSync(ruta) || fs.statSync(ruta).isDirectory()) ruta = path.join(WEB, 'index.html');
   const ext = path.extname(ruta);
   res._extra = { 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' };
@@ -717,6 +749,7 @@ const servidor = http.createServer(async (req, res) => {
 
 servidor.listen(PUERTO, () => console.log(`VolleyStats Nube escuchando en :${PUERTO}`));
 const cerrar = () => {
+  directo.cerrar();
   servidor.close(() => {
     try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* noop */ }
     db.close();

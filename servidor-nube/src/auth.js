@@ -30,4 +30,8 @@ export function limitar(clave, max = 20, ventanaMs = 15 * 60 * 1000) {
   x.n++;
   return x.n <= max;
 }
+export function superado(clave, max) {
+  const x = intentos.get(clave);
+  return Boolean(x && x.reset >= Date.now() && x.n >= max);
+}
 setInterval(() => { const ahora = Date.now(); for (const [k, v] of intentos) if (v.reset < ahora) intentos.delete(k); }, 60_000).unref();
