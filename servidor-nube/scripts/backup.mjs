@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const rutaDb = process.env.DB_PATH || path.join(raiz, 'datos', 'nube.db');
+const rutaDb = process.env.DB_PATH || path.join(process.env.DATOS || path.join(raiz, 'datos'), 'nube.db');
 const dirBackups = process.env.BACKUP_DIR || path.join(path.dirname(rutaDb), 'backups');
 const maxCopias = Number(process.env.BACKUP_MAX) || 10;
 

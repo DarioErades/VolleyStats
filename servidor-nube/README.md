@@ -9,6 +9,7 @@ Servidor de sincronización multi-dispositivo y portal web de estadísticas de *
 - **Cuentas y clubes**: registro e inicio de sesión con tokens hasheados, gestión de clubes con código de invitación y control de roles (`admin` / `miembro`).
 - **Sincronización incremental (`seq`)**: recibe y distribuye equipos y partidos desde [**VolleyStats PC**](../pc/README.md) y [**VolleyStats Tablet**](../tablet/README.md) con compresión `gzip`.
 - **Normalización de equipos y jugadores**: unifica automáticamente el mismo equipo creado en distintos dispositivos, permite cambiar dorsales en histórico y detecta/fusiona jugadores duplicados.
+- **Directo para el entrenador (`/directo`)**: el partido que se anota en [**Tactile Stats**](../tactile/README.md) se ve en otra tablet mientras se juega, con todas las estadísticas y filtros.
 - **Portal web de estadísticas (`web/`)**:
   - Resumen de temporada y filtros por equipo, rival o competición.
   - Listado y detalle de partidos con evolución del marcador.
@@ -17,9 +18,21 @@ Servidor de sincronización multi-dispositivo y portal web de estadísticas de *
 
 ---
 
+## Directo para el entrenador
+
+1. En la web, **Club y dispositivos → Generar código**.
+2. En Tactile Stats, **Ajustes → Directo → Vincular** y se escribe ese código.
+3. La tablet del entrenador escanea el QR que aparece (o entra en `/directo` y escribe el código de 8 caracteres). No necesita cuenta y solo hace falta la primera vez.
+
+La tablet envía solo lo que cambia en cada toque y el servidor lo reparte por SSE. Sin conexión se sigue anotando y al volver se pone al día. Los filtros (set, jugador, fundamento, valoración, rotación, fase, momento, zonas, tipo de ataque...) se combinan entre sí y valen para todas las pestañas.
+
+Quien tenga el código ve los partidos en directo del club; se cambia en **Club y dispositivos** y el anterior deja de valer al momento.
+
+---
+
 ## Módulos compartidos con escritorio
 
-Para garantizar que la web muestre exactamente las mismas métricas que la app de escritorio, el script [`scripts/copiar-lib.mjs`](scripts/copiar-lib.mjs) copia los 6 módulos de cálculo desde `../pc/src/utils/` hacia `web/lib/` (carpeta generada e ignorada por Git):
+Para garantizar que la web muestre exactamente las mismas métricas que la app de escritorio, el script [`scripts/copiar-lib.mjs`](scripts/copiar-lib.mjs) copia los módulos de cálculo desde `../pc/src/utils/` y, para el directo, los de `../tactile/www/js/` hacia `web/lib/` (carpeta generada e ignorada por Git):
 
 ```bash
 cd servidor-nube
@@ -82,16 +95,18 @@ servidor-nube/
 ├── docker-compose.yml
 ├── desplegar.sh
 ├── scripts/
-│   └── copiar-lib.mjs       # Copia módulos de cálculo desde pc/src/utils/
+│   └── copiar-lib.mjs       # Copia módulos de cálculo desde pc/ y tactile/
 ├── src/
 │   ├── index.js             # Servidor HTTP, rutas API y estáticos
 │   ├── db.js                # Inicialización y transacciones SQLite (node:sqlite)
 │   ├── auth.js              # Hashing de contraseñas, tokens y rate limiting
+│   ├── directo.js           # Partidos en directo: recepción, reparto por SSE y código de acceso
 │   ├── documentos.js        # Normalización de partidos y equipos (PC y Tablet)
 │   └── jugadores.js         # Fusión de duplicados y cambios de dorsal
 ├── web/
 │   ├── index.html
 │   ├── css/app.css
+│   ├── directo/             # Web del entrenador (filtros, vistas y conexión)
 │   └── js/                  # Cliente API, gráficas y vistas (resumen, partidos, jugadores, comparar...)
 └── test/                    # Tests de API y normalización de jugadores
 ```
