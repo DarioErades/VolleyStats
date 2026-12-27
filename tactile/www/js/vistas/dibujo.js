@@ -16,10 +16,18 @@ export const deDibujo = (p, girado) => {
   return girado ? girar(q) : q;
 };
 
-export const suelo = `
+const TEXTURAS = {
+  liso: '',
+  parque: '<pattern id="textura" width="480" height="120" patternUnits="userSpaceOnUse"><path d="M0 0H480M0 30H480M0 60H480M0 90H480M120 0V30M360 30V60M220 60V90M460 90V120" stroke="#000" stroke-width="2.5" opacity=".17"/><path d="M120 0H480V30H120ZM0 60H220V90H0Z" fill="#fff" opacity=".07"/><path d="M0 30H360V60H0Z" fill="#000" opacity=".05"/></pattern>',
+  arena: '<pattern id="textura" width="130" height="110" patternUnits="userSpaceOnUse"><path d="M12 14h.1M48 32h.1M95 12h.1M118 50h.1M70 66h.1M22 74h.1M104 92h.1M52 100h.1" stroke="#6b4a1c" stroke-width="6" stroke-linecap="round" opacity=".28"/><path d="M30 50h.1M80 38h.1M112 24h.1M10 98h.1M84 86h.1" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".4"/></pattern>',
+  franjas: '<pattern id="textura" width="300" height="900" patternUnits="userSpaceOnUse"><path d="M0 0H150V900H0Z" fill="#fff" opacity=".09"/></pattern>'
+};
+
+export const suelo = (textura = 'liso') => `${TEXTURAS[textura] ? `<defs>${TEXTURAS[textura]}</defs>` : ''}
   <rect class="libre" x="-340" y="-165" width="2480" height="1230"/>
   <rect class="zaguera" width="1800" height="900"/>
   <rect class="ataque" x="600" width="600" height="900"/>
+  ${TEXTURAS[textura] ? '<rect width="1800" height="900" fill="url(#textura)"/>' : ''}
   <g class="lineas"><rect width="1800" height="900"/><path d="M600 0v900M1200 0v900"/><path class="corta" d="M600 -110v110M1200 -110v110M600 900v110M1200 900v110"/></g>
   <g class="red"><path d="M900 -60v1020"/><circle cx="900" cy="-60" r="14"/><circle cx="900" cy="960" r="14"/></g>`;
 
@@ -55,18 +63,25 @@ export const marcasCentral = (sitios, girado) => sitios.map(({ llamada, p, si })
   return `<g class="central ${si ? 'si' : ''}" transform="translate(${x} ${y})"><rect x="-46" y="-34" width="92" height="68" rx="14"/><text y="13">${llamada}</text></g>`;
 }).join('');
 
-export function fichas(partido, sitio, { girado, saca, conBalon, resaltado, nombres = true }) {
+const FORMAS = {
+  circulo: '<circle class="disco" r="46"',
+  cuadrado: '<rect class="disco" x="-43" y="-43" width="86" height="86" rx="18"',
+  hexagono: '<path class="disco" d="M0 -51L45 -26V26L0 51L-45 26V-26Z"',
+  camiseta: '<path class="disco" d="M-19 -46Q0 -32 19 -46L56 -28L46 2L34 -3V46H-34V-3L-46 2L-56 -28Z"'
+};
+
+export function fichas(partido, sitio, { girado, saca, conBalon, resaltado, nombres = true, forma = 'circulo', tamano = 1 }) {
   return ['L', 'V'].flatMap((eq) => sitio[eq].map((j) => {
     const { x, y } = aDibujo(j.p, girado);
     const color = partido.equipos[eq].color;
     const clases = ['ficha', j.libero && 'libero', j.colocador && 'colocador', !j.delantero && 'zaguero', resaltado === `${eq}${j.dorsal}` && 'resaltada'].filter(Boolean).join(' ');
     return {
       clave: `${eq}${j.pos}`, clases, x, y,
-      html: `<circle class="halo" r="66"/><circle class="disco" r="46" fill="${j.libero ? tinta(color) : color}" stroke="${j.libero ? color : tinta(color)}"/>
+      html: `<g transform="scale(${tamano})"><circle class="halo" r="66"/>${FORMAS[forma]} fill="${j.libero ? tinta(color) : color}" stroke="${j.libero ? color : tinta(color)}"/>
         <text class="numero" y="17" fill="${j.libero ? color : tinta(color)}">${j.dorsal}</text>
         ${nombres ? `<text class="nombre" y="78">${esc(nombreCorto(jugadorDe(partido, eq, j.dorsal)))}</text>` : ''}
         ${j.colocador ? `<g class="marca-c" transform="translate(36 -36)"><circle r="17"/><text y="8">C</text></g>` : ''}
-        ${conBalon && saca === eq && j.pos === 1 ? '<g class="balon" transform="translate(-40 -38)"><circle r="19"/><path d="M-17 -7Q0 4 17 -7M-17 8Q0 -2 17 8"/></g>' : ''}`
+        ${conBalon && saca === eq && j.pos === 1 ? '<g class="balon" transform="translate(-40 -38)"><circle r="19"/><path d="M-17 -7Q0 4 17 -7M-17 8Q0 -2 17 8"/></g>' : ''}</g>`
     };
   }));
 }

@@ -2,14 +2,30 @@ import * as almacen from '../almacen.js';
 import { compartirCopia } from '../archivos.js';
 import { MAPAS, SUBZONAS, ZONAS } from '../criterio.js';
 import { alTocar, aviso, claseValor, confirmar, icono } from '../ui.js';
+import { aplicarTema, estilo, FORMAS, NOMBRES_APP, PARTES, TEMAS, TEXTURAS } from '../tema.js';
+import { dePista } from '../geometria.js';
+import { fichas, suelo, trazos, VISTA } from './dibujo.js';
 import { importarTodo } from './importar.js';
 
 const SECCIONES = [
   ['anotar', 'Anotar', 'editar'], ['valorar', 'Valoraciones', 'informe'], ['pista', 'Pista y códigos', 'campo'],
-  ['partidos', 'Partidos nuevos', 'balon'], ['datos', 'Datos', 'guardar']
+  ['temas', 'Temas', 'tema'], ['partidos', 'Partidos nuevos', 'balon'], ['datos', 'Datos', 'guardar']
 ];
 const SIMBOLOS = ['#', '+', '!', '-', '/'];
 const NOMBRES = { '#': 'perfecta', '+': 'positiva', '!': 'regular', '-': 'negativa', '/': 'se pasa la red' };
+
+// Media jugada inventada para ver cómo queda el tema
+const MUESTRA = {
+  partido: { equipos: { L: { color: '#f4f1ea', jugadores: [] }, V: { color: '#ffc933', jugadores: [] } } },
+  sitio: Object.fromEntries(['L', 'V'].map((eq) => [eq, [[1, 7.4, 6.2], [2, 7.5, 1.4], [3, 4.5, 1.4], [4, 1.5, 1.4], [5, 1.7, 6.2], [6, 4.5, 7.4]].map(([pos, u, d]) => ({
+    pos, dorsal: pos * 2 + (eq === 'V' ? 5 : 1), delantero: pos > 1 && pos < 5, colocador: pos === 1, libero: pos === 5, p: dePista({ u, d }, eq)
+  }))])),
+  toques: [
+    { eq: 'V', f: 'D', ini: dePista({ u: 1.7, d: 6.2 }, 'V'), fin: dePista({ u: 1.5, d: 1.4 }, 'V') },
+    { eq: 'V', f: 'A', ini: dePista({ u: 1.5, d: 1.4 }, 'V'), fin: dePista({ u: 4.5, d: 7.4 }, 'L') }
+  ]
+};
+const caja = `viewBox="${VISTA.x} ${VISTA.y} ${VISTA.ancho} ${VISTA.alto}"`;
 
 let seccion = 'anotar';
 let mapaDe = 'recepcion';
@@ -73,6 +89,27 @@ export default function ajustes(app, { id }, ir) {
         interruptor('nombres', 'Nombre debajo de cada jugador')),
       grupo('Códigos', interruptor('ocultarHuecos', 'Ocultar los ~~ de los códigos', 'Solo en pantalla. El .dvw los lleva siempre porque Data Volley los necesita.'))
     ],
+    temas: () => {
+      const { tema, temaPropio } = a();
+      const lista = [...Object.entries(TEMAS), ...(temaPropio ? [['propio', temaPropio]] : [])];
+      const fila = (titulo, html) => `<div class="campo"><span>${titulo}</span>${html}</div>`;
+      const elegir = (clave, opciones) => `<div class="segmentos">${opciones.map(([v, t]) => `<button data-a="retocar" data-clave="${clave}" data-v='${JSON.stringify(v)}' class="${tema[clave] === v ? 'si' : ''}">${t}</button>`).join('')}</div>`;
+      const colores = (clave, muestras) => `<div class="muestras">${muestras.map((c) => `<button data-a="retocar" data-clave="${clave}" data-v='"${c}"' style="background:${c}" class="${tema[clave] === c ? 'si' : ''}" aria-label="${PARTES[clave][0]} ${c}"></button>`).join('')}
+        <label class="otro ${muestras.includes(tema[clave]) ? '' : 'si'}" style="${muestras.includes(tema[clave]) ? '' : `background:${tema[clave]}`}">Otro<input type="color" data-color="${clave}" value="${tema[clave]}"></label></div>`;
+      const dibujo = fichas(MUESTRA.partido, MUESTRA.sitio, { girado: false, nombres: false, forma: tema.forma, tamano: tema.tamano })
+        .map((f) => `<g class="${f.clases}" transform="translate(${f.x} ${f.y})">${f.html}</g>`).join('');
+      return [
+        grupo('Elige un tema', `<div class="temas">${lista.map(([k, t]) => `<button data-a="tema" data-v="${k}" class="${tema.id === k ? 'si' : ''}"><svg ${caja} style="${estilo(t)}">${suelo()}<circle cx="450" cy="450" r="95" fill="#f4f1ea"/><circle cx="1350" cy="450" r="95" fill="#ffc933"/><circle cx="900" cy="250" r="60" fill="${t.balon}"/></svg><span>${t.nombre}</span></button>`).join('')}</div>`),
+        grupo('A tu gusto', `<div class="taller"><div class="retoques">
+            ${Object.entries(PARTES).map(([k, [titulo, muestras]]) => fila(titulo, colores(k, muestras))).join('')}
+            ${fila('Fondo de la app', elegir('app', Object.entries(NOMBRES_APP)))}
+            ${fila('Textura del suelo', elegir('textura', Object.entries(TEXTURAS)))}
+            ${fila('Forma de los jugadores', elegir('forma', Object.entries(FORMAS)))}
+            ${fila('Tamaño de los jugadores', elegir('tamano', [[0.85, 'Pequeño'], [1, 'Normal'], [1.2, 'Grande']]))}
+            ${fila('Grosor de las flechas', elegir('grosor', [[0.65, 'Fino'], [1, 'Normal'], [1.5, 'Grueso']]))}
+          </div><svg class="pista-muestra" ${caja}>${suelo(tema.textura)}${trazos(MUESTRA.toques, false, false)}${dibujo}</svg></div>`)
+      ];
+    },
     partidos: () => [grupo('Formato de los partidos nuevos',
       opcion('mejorDe', 'Al mejor de', [[3, '3 sets'], [5, '5 sets']]),
       opcion('puntosSet', 'Puntos por set', [[15, '15'], [21, '21'], [25, '25']]),
@@ -84,6 +121,7 @@ export default function ajustes(app, { id }, ir) {
   };
 
   const pintar = () => {
+    aplicarTema(a().tema);
     const altura = app.querySelector('main')?.scrollTop || 0;
     app.innerHTML = `<header class="barra">
         <button class="boton cuadrado" data-a="volver" aria-label="Volver">${icono('atras')}</button><h1>Ajustes</h1></header>
@@ -94,7 +132,14 @@ export default function ajustes(app, { id }, ir) {
 
   const mapaCon = (cambios) => almacen.guardarCriterio({ [mapaDe]: { ...(a().criterio[mapaDe] || a().criterio.recepcion), ...cambios } });
 
+  // Al retocar un tema se guarda aparte como «Mi tema», y los de serie no cambian
+  const retocar = (clave, valor) => {
+    const tema = { ...a().tema, [clave]: valor, id: 'propio', nombre: 'Mi tema' };
+    return almacen.guardarAjustes({ tema, temaPropio: { ...tema } });
+  };
+
   app.onchange = ({ target }) => {
+    if (target.dataset.color) retocar(target.dataset.color, target.value);
     if (target.dataset.clave) almacen.guardarAjustes({ [target.dataset.clave]: target.checked });
     if ('comun' in target.dataset) almacen.guardarCriterio({ defensa: target.checked ? null : { ...a().criterio.recepcion } });
     pintar();
@@ -103,6 +148,8 @@ export default function ajustes(app, { id }, ir) {
   const acciones = {
     seccion({ v }) { seccion = v; app.querySelector('main').scrollTop = 0; },
     poner: ({ clave, v }) => almacen.guardarAjustes({ [clave]: JSON.parse(v) }),
+    tema: ({ v }) => almacen.guardarAjustes({ tema: v === 'propio' ? { ...a().temaPropio } : { id: v, ...TEMAS[v] } }),
+    retocar: ({ clave, v }) => retocar(clave, JSON.parse(v)),
     mapaDe({ v }) { mapaDe = v; },
     brocha({ v }) { brocha = v; },
     celda: ({ k }) => mapaCon({ [k]: brocha }),

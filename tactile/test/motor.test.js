@@ -244,6 +244,40 @@ test('corregir la rotación cambia las posiciones y se conserva al rotar', () =>
   assert.match(generarDVW(p), /az2;/);
 });
 
+test('cambiar de puesto a mitad de partido vale desde ahí y no toca lo anterior', () => {
+  const p = partidoPrueba();
+  const jugadaRapida = [SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 4.4, 2)]];
+  const cerca = (e, toques) => situar(p, e, toques).V;
+  const antes = jugar(p, ...jugadaRapida);
+  const opuesto = cerca(antes.estado, antes.toques).find((j) => j.dorsal === 14).p;
+  p.eventos.push({ t: 'punto', gana: 'L', toques: [] }, { t: 'puesto', eq: 'V', dorsal: 14, rol: 'Central' });
+  const { estado, toques } = jugar(p, ...jugadaRapida);
+  const sitio = cerca(estado, toques);
+  assert.equal(sitio.find((j) => j.dorsal === 14).rol, 'Central');
+  assert.notDeepEqual(sitio.find((j) => j.dorsal === 14).p, opuesto);
+  assert.equal(new Set(sitio.map((j) => `${j.p.x} ${j.p.y}`)).size, 6);
+  assert.equal(sitio.filter((j) => j.libero).length, 1);
+  assert.equal(calcularEstado(p, 2).roles.V[14], undefined);
+  p.eventos.push({ t: 'puesto', eq: 'V', dorsal: 12, rol: 'Colocador' });
+  const { campo } = calcularEstado(p);
+  assert.equal(campo.V.colocador, 12);
+  assert.equal(campo.V.roles[11], 'Receptor');
+});
+
+test('en las seis rotaciones hay seis jugadores distintos aunque sobren centrales', () => {
+  const p = partidoPrueba();
+  for (const dorsal of [14, 12]) p.eventos.push({ t: 'puesto', eq: 'V', dorsal, rol: 'Central' });
+  for (let i = 0; i < 6; i++) {
+    const e = calcularEstado(p);
+    for (const fase of ['recepcion', 'ataque', 'defensa']) {
+      const s = situar(p, e, [], fase).V;
+      assert.equal(new Set(s.map((j) => j.dorsal)).size, 6);
+      assert.equal(new Set(s.map((j) => `${j.p.x} ${j.p.y}`)).size, 6);
+    }
+    p.eventos.push({ t: 'rotar', eq: 'V', sentido: 1 });
+  }
+});
+
 test('rejuego: tras atacar al bloqueo defiende el mismo equipo desde donde atacó', () => {
   const { toques } = jugar(partidoPrueba(), ...AL_BLOQUEO, [en('V', 1, 2.4), en('V', 5.2, 1)], [en('V', 5.2, 1), en('V', 8, 2.4)]);
   assert.equal(toques.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB VD VE');

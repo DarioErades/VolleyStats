@@ -72,6 +72,7 @@ export default function informe(app, { id, desdePista }, ir) {
       const color = (eq) => `<i class="punto-color" style="background:${partido.equipos[eq].color}"></i>`;
       if (ev.t === 'set') return `<li class="titulo">Set ${set}</li>`;
       if (ev.t === 'cambio') return `<li class="nota">${color(ev.eq)}Cambio de ${nombre(ev.eq)}: entra el ${ev.entra} por el ${ev.sale}</li>`;
+      if (ev.t === 'puesto') return `<li class="nota">${color(ev.eq)}${nombre(ev.eq)}: el ${ev.dorsal} pasa a ${ev.rol.toLowerCase()}</li>`;
       if (ev.t === 'orden') return `<li class="nota">${color(ev.eq)}Rotación de ${nombre(ev.eq)} corregida: ${ev.jugadores.join(' ')}</li>`;
       if (ev.t === 'tiempo') return `<li class="nota">${color(ev.eq)}Tiempo de ${nombre(ev.eq)}</li>`;
       if (ev.t !== 'punto') return '';

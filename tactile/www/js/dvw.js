@@ -1,5 +1,5 @@
 import { indiceDV, rival, subzona, zona, zonaSaque } from './geometria.js';
-import { calcularEstado, colocar, enPista, inicioPartido, posicionColocador, reloj, segundosDe } from './partido.js';
+import { calcularEstado, colocar, enPista, inicioPartido, posicionColocador, reloj, rolDe, segundosDe } from './partido.js';
 import { COMBINACIONES, valorar } from './jugada.js';
 
 const ROL_DV = { Líbero: 1, Receptor: 2, Opuesto: 3, Central: 4, Colocador: 5 };
@@ -183,6 +183,7 @@ function parcialesIntermedios(partido) {
 }
 
 function lineasJugadores(partido, eq, desde) {
+  const { roles } = calcularEstado(partido);
   const sets = partido.eventos.filter((e) => e.t === 'set');
   const entradas = [];
   let set = -1;
@@ -201,8 +202,9 @@ function lineasJugadores(partido, eq, desde) {
       return pos || ([alineacion.libero, alineacion.liberoSaque].includes(j.dorsal) || entradas[s]?.has(j.dorsal) ? '*' : '');
     });
     const id = `${eq}${dos(j.dorsal)}-${limpio(j.apellidos || j.nombre).slice(0, 3).toUpperCase()}`;
-    const especial = j.rol === 'Líbero' ? 'L' : '';
-    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre) || `Jugador ${j.dorsal}`, j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[j.rol] || '', 'False', '', '', ''].join(';');
+    const rol = rolDe(partido, eq, j.dorsal, roles[eq]);
+    const especial = rol === 'Líbero' ? 'L' : '';
+    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre) || `Jugador ${j.dorsal}`, j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[rol] || '', 'False', '', '', ''].join(';');
   });
 }
 
@@ -216,7 +218,7 @@ export function generarDVW(partido, { adelanto = 0 } = {}) {
     const e = partido.equipos[eq];
     return `${limpio(e.nombre).replace(/\s/g, '').slice(0, 3).toUpperCase()};${limpio(e.nombre)};${final.sets[eq]};${limpio(e.entrenador)};;${colorDV(e.color)};`;
   };
-  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.4.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
+  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.5.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
 
   return [
     '[3DATAVOLLEYSCOUT]', 'FILEFORMAT: 2.0', ...firma('GENERATOR'), ...firma('LASTCHANGE'),

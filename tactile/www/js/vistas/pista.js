@@ -7,7 +7,7 @@ import {
   CENTRAL, cercano, combinacion, completar, corregirValor, esperaBloqueo, esperaCentral, FUNDAMENTOS, GOLPES, interpretar, llamadaEn, posesion, proponerGanador, quitarUltimo,
   sitiosCentral, situar, TEMPOS, ultimoSaque, valorar
 } from '../jugada.js';
-import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, segundosDe } from '../partido.js';
+import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, rolDe, ROLES_JUGADOR, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
 import { aDibujo, deDibujo, fichas, marcasCentral, rejilla, suelo, trazos, VISTA } from './dibujo.js';
 import { botonesValor, editarToque, revisarPunto } from './revision.js';
@@ -32,7 +32,7 @@ export default function pista(app, { id }, ir) {
     <header class="marcador"></header>
     <div class="zona-pista">
       <svg class="pista" viewBox="${VISTA.x} ${VISTA.y} ${VISTA.ancho} ${VISTA.alto}" preserveAspectRatio="xMidYMid meet" aria-label="Pista">
-        ${suelo}<g id="rejilla"></g><g id="trazos"></g><g id="fichas"></g><g id="central"></g></svg>
+        ${suelo(ajustes.tema.textura)}<g id="rejilla"></g><g id="trazos"></g><g id="fichas"></g><g id="central"></g></svg>
       <div class="vivo" hidden><i class="asta"></i><i class="punta"></i></div><i class="aro" hidden></i><b class="globo" hidden></b>
       <p class="guia" role="status"></p>
     </div>
@@ -92,7 +92,7 @@ export default function pista(app, { id }, ir) {
     const g = $('#fichas');
     const sitio = situar(partido, estado, toques, ajustando && faseAjuste);
     svg.classList.toggle('sin-animar', !ajustes.animar || ajustando);
-    for (const f of fichas(partido, sitio, { girado: girado(), saca: estado.saca, conBalon: !toques.length && !(ajustando && faseAjuste), nombres: ajustes.nombres })) {
+    for (const f of fichas(partido, sitio, { girado: girado(), saca: estado.saca, conBalon: !toques.length && !(ajustando && faseAjuste), nombres: ajustes.nombres, forma: ajustes.tema.forma, tamano: ajustes.tema.tamano })) {
       let el = g.querySelector(`[data-clave="${f.clave}"]`);
       if (!el) {
         el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -496,21 +496,33 @@ export default function pista(app, { id }, ir) {
       const nuevo = { t: 'orden', eq, jugadores, colocador: jugadores.includes(colocador) ? colocador : jugadores[0], hora: Date.now() };
       if (ultimo.t === 'orden' && ultimo.eq === eq) partido.eventos.splice(-1, 1, nuevo);
       else partido.eventos.push(nuevo);
+      refrescar();
+    };
+    const refrescar = () => {
       estado = calcularEstado(partido);
       guardar();
       pintar();
     };
+    const puesto = (d) => (d === estado.campo[eq].colocador ? 'Colocador' : rolDe(partido, eq, d, estado.roles[eq]));
+    const ponerPuesto = (dorsal, rol) => {
+      const { jugadores, colocador } = estado.campo[eq];
+      if (dorsal === colocador && !jugadores.some((d) => d !== dorsal && puesto(d) === 'Colocador')) {
+        return aviso('Elige primero al nuevo colocador: su puesto pasa a este');
+      }
+      partido.eventos.push({ t: 'puesto', eq, dorsal, rol, hora: Date.now() });
+      refrescar();
+    };
     const pintarHoja = (h) => {
-      const { jugadores, colocador, libero, liberoSaque } = estado.campo[eq];
+      const { jugadores, libero, liberoSaque } = estado.campo[eq];
       const fuera = partido.equipos[eq].jugadores.filter((j) => !jugadores.includes(j.dorsal) && j.rol !== 'Líbero' && ![libero, liberoSaque].includes(j.dorsal));
-      h.cuerpo.innerHTML = `<p class="ayuda">${elegido == null ? 'Toca un jugador y después otro para intercambiarlos.' : `Toca con quién cambia el ${jugadores[elegido]}.`}</p>
+      h.cuerpo.innerHTML = `<p class="ayuda">${elegido == null ? 'Toca un jugador para cambiar su puesto o para intercambiarlo con otro.' : `Elige el puesto del ${jugadores[elegido]} o toca con quién cambia de sitio.`}</p>
         <div class="rotacion"><div class="rejilla">${[4, 3, 2, 5, 6, 1].map((pos) => {
           const d = jugadores[pos - 1];
-          return `<button class="casilla ${elegido === pos - 1 ? 'si' : ''}" data-a="pos" data-v="${pos - 1}"><small>P${pos}${pos === 1 && estado.saca === eq ? ' saca' : ''}</small>${dorsalHtml(d)}<span>${esc(nombreCorto(jugadorDe(partido, eq, d)))}</span><small>${d === colocador ? 'Colocador' : '&nbsp;'}</small></button>`;
+          return `<button class="casilla ${elegido === pos - 1 ? 'si' : ''}" data-a="pos" data-v="${pos - 1}"><small>P${pos}${pos === 1 && estado.saca === eq ? ' saca' : ''}</small>${dorsalHtml(d)}<span>${esc(nombreCorto(jugadorDe(partido, eq, d)))}</span><small>${puesto(d) || '&nbsp;'}</small></button>`;
         }).join('')}</div>
         <div class="acciones columna"><button class="boton" data-a="girar" data-v="1">${icono('girar')} Rotar</button><button class="boton" data-a="girar" data-v="-1">${icono('girarIzq')} Rotar atrás</button>
-          <button class="boton" data-a="coloca" ${elegido == null || jugadores[elegido] === colocador ? 'disabled' : ''}>Hacer colocador</button>
           <button class="boton" data-a="mover" ${toques.length ? 'disabled' : ''}>${icono('mover')} Mover en la pista</button></div></div>
+        ${elegido == null ? '' : `<div class="campo"><span>Puesto del ${jugadores[elegido]} desde ahora</span><div class="segmentos">${ROLES_JUGADOR.filter((r) => r !== 'Líbero').map((r) => `<button data-a="puesto" data-v="${r}" class="${puesto(jugadores[elegido]) === r ? 'si' : ''}">${r}</button>`).join('')}</div></div>`}
         ${fuera.length ? `<div class="campo"><span>Banquillo. Corrige la alineación, no cuenta como cambio</span><div class="chips">${fuera.map((j) => chipJugador(eq, j.dorsal, elegido == null ? 'usado' : '')).join('')}</div></div>` : ''}`;
     };
     abrirHoja({
@@ -530,9 +542,8 @@ export default function pista(app, { id }, ir) {
           } else if (a === 'girar') {
             ordenar(v > 0 ? [...lista.slice(1), lista[0]] : [lista[5], ...lista.slice(0, 5)]);
             elegido = null;
-          } else if (a === 'coloca') {
-            ordenar(lista, lista[elegido]);
-            elegido = null;
+          } else if (a === 'puesto') {
+            if (puesto(lista[elegido]) !== v) ponerPuesto(lista[elegido], v);
           } else if (a === 'elegir') {
             if (elegido == null) return aviso('Toca antes a quién sustituye');
             const sale = lista[elegido];
