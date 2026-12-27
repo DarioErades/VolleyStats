@@ -86,6 +86,11 @@ export function fichas(partido, sitio, { girado, saca, conBalon, resaltado, nomb
   }));
 }
 
+export function marcaSaque(p, girado) {
+  const { x, y } = aDibujo(p, girado);
+  return `<g class="trazo"><circle cx="${x}" cy="${y}" r="24"/></g>`;
+}
+
 export function trazos(toques, girado, soloUltimos) {
   const visibles = toques.filter((t) => !t.auto && !t.implicito);
   return visibles.map((t, i) => {

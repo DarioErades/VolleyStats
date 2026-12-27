@@ -65,7 +65,7 @@ export default function ajustes(app, { id }, ir) {
     anotar: () => [
       grupo('Trazos',
         opcion('trazo', 'Cómo se separan los toques', [['soltar', 'Soltando el dedo'], ['arrastrar', 'Solo arrastrando'], ['clics', 'Con clics']],
-          a().trazo === 'soltar' ? 'Cada vez que levantas el dedo termina un toque.' : a().trazo === 'clics' ? 'Arrastras el saque y después basta un clic donde va el balón en cada acción. También puedes seguir arrastrando.' : 'No levantas el dedo en toda la jugada: hay toque donde cambias de dirección o te paras. Al levantarlo termina el punto.'),
+          a().trazo === 'soltar' ? 'Cada vez que levantas el dedo termina un toque.' : a().trazo === 'clics' ? 'En el saque tocas de dónde sale y dónde se recibe. Después basta un clic donde va el balón en cada acción. También puedes arrastrar cuando quieras.' : 'No levantas el dedo en toda la jugada: hay toque donde cambias de dirección o te paras. Al levantarlo termina el punto.'),
         a().trazo === 'arrastrar' ? opcion('pausa', 'Parada que cuenta como toque', [[150, 'Corta'], [250, 'Media'], [400, 'Larga']], 'Sirve para marcar un toque que sigue recto.') : '',
         a().trazo !== 'arrastrar' ? interruptor('finAutomatico', 'Abrir el fin del punto si un saque o un ataque cae fuera') : '',
         interruptor('vibrar', 'Vibrar al anotar cada toque')),
