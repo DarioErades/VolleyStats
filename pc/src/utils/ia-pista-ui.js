@@ -1,4 +1,5 @@
-import { showToast, formatTimestamp, escapeHtml } from './helpers.js';
+import { minutoPartido, normalizarInicio } from './minuto-partido.js';
+import { showToast, escapeHtml } from './helpers.js';
 import { getPrefs, savePrefs } from './theme.js';
 import {
   ESQUINAS_POR_DEFECTO,
@@ -114,6 +115,8 @@ export function crearControladorIA({
   let geminiCargando = false;
   let probandoGemini = false;
 
+  const inicioPartido = () => normalizarInicio(getState()?.partido?.video_inicio);
+  const minuto = (t) => minutoPartido(t, inicioPartido());
   const getIaConfig = () => normalizarIaConfig(getState()?.partido?.ia_config);
   const getModoDireccion = () => (getOpcionesCodigos?.().direccionAtaque === 'conos' ? 'conos' : 'zonas');
 
@@ -311,10 +314,10 @@ export function crearControladorIA({
     barraEl.innerHTML = `
       <span class="ia-calib-texto">${escapeHtml(pasoTxt)}</span>
       <div class="ia-calib-acciones">
-        <label class="ia-calib-desde" title="A partir de qué segundo del vídeo se aplica esta pista">
+        <label class="ia-calib-desde" title="A partir de qué segundo se aplica esta pista">
           <span>Desde</span>
-          <input type="number" data-calib="desde" class="form-input ia-num-mini" min="0" step="1" value="${calibrandoDesde}">
-          <span>(${formatTimestamp(calibrandoDesde)})</span>
+          <input type="number" data-calib="desde" class="form-input ia-num-mini" step="1" value="${round2(calibrandoDesde - inicioPartido())}">
+          <span>(${minuto(calibrandoDesde)})</span>
         </label>
         <button type="button" class="btn btn-sm btn-secondary" data-calib="desde-actual" title="Usar el tiempo actual del vídeo">${icono('ubicacion')}</button>
         ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" data-calib="plantilla">Usar plantilla</button>' : ''}
@@ -328,7 +331,7 @@ export function crearControladorIA({
       </div>`;
     barraEl.querySelector('[data-calib="desde"]')?.addEventListener('change', (e) => {
       e.stopPropagation();
-      calibrandoDesde = Math.max(0, round2(Number(e.target.value) || 0));
+      calibrandoDesde = Math.max(0, round2((Number(e.target.value) || 0) + inicioPartido()));
       actualizarBarraCalibracion();
     });
     barraEl.querySelector('[data-calib="desde-actual"]')?.addEventListener('click', (e) => {
@@ -370,7 +373,7 @@ export function crearControladorIA({
       const desdeGuardado = calibrandoDesde;
       await guardarIaConfig({ calibraciones: nuevo.calibraciones });
       salirCalibracion();
-      showToast(`Pista guardada desde ${formatTimestamp(desdeGuardado)}`, 'success');
+      showToast(`Pista guardada desde ${minuto(desdeGuardado)}`, 'success');
     });
     barraEl.querySelector('[data-calib="cancelar"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -750,7 +753,7 @@ export function crearControladorIA({
         onResaltarAccion?.(null);
       }
       if (!silencioso) {
-        const extraTiempo = ajustarTiempo ? ` · tiempo ${formatTimestamp(item.tiempoGolpeo)}` : '';
+        const extraTiempo = ajustarTiempo ? ` · tiempo ${minuto(item.tiempoGolpeo)}` : '';
         showToast(`Dirección aplicada: ${etiquetaDireccion(item)}${extraTiempo}`, 'success');
         renderPanel();
         actualizarOverlay();
@@ -925,7 +928,7 @@ export function crearControladorIA({
     if (video && tSalto >= 0) {
       video.pause();
       video.currentTime = tSalto;
-      showToast(`Ataque #${item.dorsal} · ${formatTimestamp(tSalto)}`, 'info');
+      showToast(`Ataque #${item.dorsal} · ${minuto(tSalto)}`, 'info');
     } else if (tSalto > 0) {
       seekVideoTo?.(tSalto);
     }
@@ -1020,7 +1023,7 @@ export function crearControladorIA({
             ${cfg.calibraciones.map((c, idx) => `
               <div class="ia-calib-item ${activaAhora?.indice === idx ? 'activa' : ''}">
                 <button type="button" class="ia-tiempo-ir" data-calib-ir="${c.desde}" title="Saltar al inicio de esta calibración">
-                  <span>Desde ${formatTimestamp(c.desde)}</span>
+                  <span>Desde ${minuto(c.desde)}</span>
                   ${activaAhora?.indice === idx ? '<small>activa</small>' : ''}
                 </button>
                 <div class="ia-tiempo-btns">
@@ -1195,7 +1198,7 @@ export function crearControladorIA({
           ${lista.length ? lista.map((it) => {
             const diffT = (it.detectado && it.tiempoGolpeo > 0 && it.videoTimestamp > 0) ? round2(it.tiempoGolpeo - it.videoTimestamp) : null;
             const infoTiempo = (it.detectado && it.tiempoGolpeo > 0)
-              ? `<div class="ia-nota">${icono('cronometro')} ${formatTimestamp(it.tiempoGolpeo)}${diffT !== null && Math.abs(diffT) >= 0.1 ? ` (${diffT > 0 ? '+' : ''}${diffT}s)` : ''}</div>`
+              ? `<div class="ia-nota">${icono('cronometro')} ${minuto(it.tiempoGolpeo)}${diffT !== null && Math.abs(diffT) >= 0.1 ? ` (${diffT > 0 ? '+' : ''}${diffT}s)` : ''}</div>`
               : '';
             return `
             <div class="ia-card-ataque ${seleccionadoId === it.accionId ? 'seleccionada' : ''} ${it.estado === 'aplicado' ? 'aplicada' : ''}" data-ia-id="${it.accionId}">
@@ -1301,7 +1304,7 @@ export function crearControladorIA({
           ${delSetFino.length ? delSetFino.slice(-20).reverse().map((a) => `
             <div class="ia-tiempo-fila">
               <button type="button" class="ia-tiempo-ir" data-t-ir="${a.video_timestamp}" title="Saltar en el vídeo">
-                <span>${formatTimestamp(a.video_timestamp)}</span>
+                <span>${minuto(a.video_timestamp)}</span>
                 <strong>${a.tipo_accion === 'rival' ? 'RIVAL' : `#${a.dorsal} ${a.tipo_accion.slice(0, 3).toUpperCase()}`}</strong>
                 <small>${a.marcador_local}-${a.marcador_rival}</small>
               </button>
@@ -1381,7 +1384,7 @@ export function crearControladorIA({
         const cfg = getIaConfig();
         const cal = cfg.calibraciones[idx];
         if (!cal) return;
-        if (!confirm(`¿Eliminar la calibración desde ${formatTimestamp(cal.desde)}?`)) return;
+        if (!confirm(`¿Eliminar la calibración desde ${minuto(cal.desde)}?`)) return;
         const nuevo = eliminarCalibracion(cfg, idx);
         await guardarIaConfig({ calibraciones: nuevo.calibraciones });
         showToast('Calibración eliminada', 'info');
@@ -1664,7 +1667,7 @@ export function crearControladorIA({
         const nuevo = Math.max(0, round2(Number(getVideoTimestamp?.()) || 0));
         await window.apiPista.updateAccionPista(id, { video_timestamp: nuevo });
         await onAccionesModificadas();
-        showToast(`Tiempo fijado en ${formatTimestamp(nuevo)}`, 'info');
+        showToast(`Tiempo fijado en ${minuto(nuevo)}`, 'info');
         renderPanel();
       });
     });

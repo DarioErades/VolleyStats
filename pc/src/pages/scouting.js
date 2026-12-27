@@ -13,6 +13,8 @@ import { aplicarCambios, cambiosDeCampo, esFinSet, estadoTrasAcciones, resultado
 import { ytEmbedUrl, setupYoutubeTracking, teardownYoutubeTracking, toggleYoutubePlayPause, seekYoutubeBy, seekYoutubeTo, setYoutubeSpeed, getYoutubeCurrentTime, isYoutubeIframePresent } from '../utils/youtube-player.js';
 import { guardarPosicionVideo, leerPosicionVideo, aplicarPosicionEnVideo } from '../utils/video-posicion.js';
 import { icono } from '../utils/iconos.js';
+import { abrirInicioPartido } from '../utils/inicio-partido-ui.js';
+import { aSegundosPartido, aSegundosVideo, minutoAccion, minutoPartido, moverAcciones, normalizarInicio } from '../utils/minuto-partido.js';
 import { htmlMenu } from '../utils/menu-desplegable.js';
 import { paraPlaya } from '../utils/partido-marcador.js';
 import { htmlSeccionRetransmision, montarEnPagina, retransmision } from './retransmision.js';
@@ -106,6 +108,7 @@ export function registerScouting() {
         // estado del scouting
         scoutingState = {
             partidoId: params.partidoId,
+            videoNuevo: params.videoNuevo,
             partido,
             acciones,
             jugadorSeleccionado: partido.jugador1_nombre,
@@ -132,6 +135,7 @@ export function registerScouting() {
         container.style.padding = '16px';
         renderScoutingUI(container);
         iniciarRetransmisionPlaya();
+        avisarVideoNuevo();
         setupVideoPlayer(container);
         abrirYoutubeDescargadoSiExiste();
         restaurarEstadoVideoAlEntrar();
@@ -310,7 +314,7 @@ async function setupWhistleMouseNavigation(videoPath = scoutingState.partido.vid
         event.preventDefault();
         if (target === undefined) return;
         video.currentTime = target;
-        showToast(`Silbato: ${formatTimestamp(target)}`, 'info');
+        showToast(`Silbato: ${minuto(target)}`, 'info');
     };
     document.addEventListener('mousedown', mouseWhistleHandler);
 }
@@ -415,7 +419,8 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe">${icono('grafico')} Informe</button>
                     ${htmlMenu({ icono: 'video', texto: 'Vídeo', grupos: [{ opciones: [
                         { id: 'btn-generador-videos', icono: 'cinta', texto: 'Generar vídeos', ayuda: 'Resúmenes, puntos o jugadas sueltas', oculta: !['local', 'youtube'].includes(partido.video_tipo) },
-                        { id: 'btn-ia-playa', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y tiempos', oculta: !hasVideo }
+                        { id: 'btn-ia-playa', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y tiempos', oculta: !hasVideo },
+                        { id: 'btn-inicio-partido', icono: 'cronometro', texto: 'Inicio del partido', ayuda: 'El minuto del vídeo que cuenta como 00:00:00', oculta: !hasVideo }
                     ] }] })}
                     ${htmlMenu({ icono: 'balon', texto: 'Partido', grupos: [{ titulo: 'Datos del partido', opciones: [
                         { id: 'btn-ajustes-partido', icono: 'ajustes', texto: 'Ajustes del partido', ayuda: 'Torneo, jugadores, vídeo y retransmisión' },
@@ -599,8 +604,8 @@ function renderScoutingUI(container) {
                         </select>
                     </div>
                     <div>
-                        <label class="form-label">Tiempo del Vídeo (segundos)</label>
-                        <input type="number" id="edit-tiempo" class="form-input" step="0.01" min="0">
+                        <label class="form-label" id="edit-tiempo-etiqueta" for="edit-tiempo">${textoCampoTiempo()}</label>
+                        <input type="number" id="edit-tiempo" class="form-input" step="0.01">
                     </div>
                     <div>
                         <label class="form-label">Resultado Final</label>
@@ -699,6 +704,7 @@ function renderScoutingUI(container) {
         restablecerPaneles();
         showToast('Paneles en su tamaño y posición originales', 'info');
     });
+    document.getElementById('btn-inicio-partido')?.addEventListener('click', elegirInicioPartido);
     setupActionPanelEvents(container);
     setupNotesEvents();
     setupEditActionEvents();
@@ -865,7 +871,7 @@ function setupEditActionEvents() {
             detalle: document.getElementById('edit-detalle').value,
             resultado: document.getElementById('edit-resultado').value,
             tipo_saque: document.getElementById('edit-tipo').value === 'saque' ? document.getElementById('edit-tipo-saque').value : '',
-            video_timestamp: parseFloat(document.getElementById('edit-tiempo').value) || 0
+            video_timestamp: aSegundosVideo(document.getElementById('edit-tiempo').value, scoutingState.partido.video_inicio) || 0
         };
 
         await modificarAcciones({ cambios: { [scoutingState.editingActionId]: updatedData } });
@@ -933,6 +939,7 @@ function renderLocalVideoHtml(srcUrl) {
                 <div class="video-progress-bar" id="video-progress-bar"></div>
             </div>
             <span class="video-time" id="video-time">00:00 / 00:00</span>
+            <button id="btn-inicio-video" title="Elegir en qué minuto del vídeo empieza el partido (00:00:00)" aria-label="Inicio del partido">${icono('cronometro')}</button>
             <div style="display:flex; align-items:center; gap:2px; margin-left:8px; margin-right:8px;">
                 <button id="btn-speed-down" style="background:transparent; border:none; color:white; cursor:pointer;" title="Reducir Velocidad">-</button>
                 <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
@@ -994,8 +1001,8 @@ function setupVideoPlayer(container) {
     });
 
     const progressBar = document.getElementById('video-progress-bar');
-    const timeDisplay = document.getElementById('video-time');
     const playPause = document.getElementById('btn-play-pause');
+    document.getElementById('btn-inicio-video')?.addEventListener('click', elegirInicioPartido);
     const progress = document.getElementById('video-progress');
     const fullscreen = document.getElementById('btn-fullscreen');
 
@@ -1003,7 +1010,7 @@ function setupVideoPlayer(container) {
         if (!video.duration || !Number.isFinite(video.duration)) return;
         const pct = (video.currentTime / video.duration) * 100;
         progressBar.style.width = pct + '%';
-        timeDisplay.textContent = `${formatTimestamp(video.currentTime)} / ${formatTimestamp(video.duration)}`;
+        pintarRelojVideo();
         guardarPosicionActual(false);
     });
 
@@ -1090,25 +1097,7 @@ async function setupYoutubeDownload(container) {
 
         // sustituimos el placeholder por el video nativo
         if (videoContainer) {
-            videoContainer.innerHTML = `
-                <video id="local-video" preload="metadata">
-                    <source src="${localUrl}">
-                    Tu navegador no soporta la reproducción de vídeo
-                </video>
-                <div class="video-controls" id="video-controls">
-                    <button id="btn-play-pause">${icono('reproducir')}</button>
-                    <div class="video-progress" id="video-progress">
-                        <div class="video-progress-bar" id="video-progress-bar"></div>
-                    </div>
-                    <span class="video-time" id="video-time">00:00 / 00:00</span>
-                    <div style="display:flex; align-items:center; gap:2px; margin-left:8px; margin-right:8px;">
-                        <button id="btn-speed-down" style="background:transparent; border:none; color:white; cursor:pointer;" title="Reducir Velocidad">-</button>
-                        <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
-                        <button id="btn-speed-up" style="background:transparent; border:none; color:white; cursor:pointer;" title="Aumentar Velocidad">+</button>
-                    </div>
-                    <button id="btn-fullscreen">${icono('ampliar')}</button>
-                </div>
-            `;
+            videoContainer.innerHTML = renderLocalVideoHtml(localUrl);
             setupVideoPlayer(videoContainer);
             if (window.api.analyzeWhistles) setupWhistleMouseNavigation(localUrl);
         }
@@ -1672,7 +1661,7 @@ function seekVideo(seconds) {
 function seekVideoTo(seconds) {
     if (isYoutubeIframePresent()) {
         seekYoutubeTo(seconds);
-        showToast(`Saltando a ${formatTimestamp(seconds)} en YouTube Stream`, 'info');
+        showToast(`Saltando a ${minuto(seconds)} en YouTube Stream`, 'info');
         return;
     }
 
@@ -1680,7 +1669,7 @@ function seekVideoTo(seconds) {
     if (video && Number.isFinite(seconds)) {
         video.currentTime = Math.max(0, seconds);
         video.play().catch(() => {});
-        showToast(`Saltando a ${formatTimestamp(seconds)}`, 'info');
+        showToast(`Saltando a ${minuto(seconds)}`, 'info');
     }
 }
 
@@ -1738,6 +1727,54 @@ function toggleVideoReverse() {
             video.currentTime = Math.max(0, video.currentTime - 0.033);
         }, 33);
     }
+}
+
+const minuto = (t) => minutoPartido(t, scoutingState.partido.video_inicio);
+const minutoDe = (accion) => minutoAccion(accion.video_timestamp, scoutingState.partido.video_inicio);
+
+const textoCampoTiempo = () => (normalizarInicio(scoutingState.partido.video_inicio) ? 'Minuto de partido (segundos)' : 'Tiempo de vídeo (segundos)');
+
+function ponerTextoCampoTiempo() {
+    const etiqueta = document.getElementById('edit-tiempo-etiqueta');
+    if (etiqueta) etiqueta.textContent = textoCampoTiempo();
+}
+
+function pintarRelojVideo() {
+    const video = document.getElementById('local-video');
+    const reloj = document.getElementById('video-time');
+    if (!video || !reloj || !Number.isFinite(video.duration)) return;
+    reloj.textContent = `${minuto(video.currentTime)} / ${minuto(video.duration)}`;
+    reloj.title = normalizarInicio(scoutingState.partido.video_inicio) ? `Minuto de partido. En el vídeo: ${formatTimestamp(video.currentTime)}` : '';
+}
+
+function elegirInicioPartido() {
+    if (scoutingState.wizardModalAbierto) return;
+    const estado = scoutingState;
+    document.getElementById('local-video')?.pause();
+    estado.wizardModalAbierto = true;
+    abrirInicioPartido({
+        contenedor: document.querySelector('.scouting-layout').parentElement,
+        inicio: estado.partido.video_inicio,
+        acciones: estado.acciones,
+        tiempoActual: getVideoTimestamp,
+        duracion: () => document.getElementById('local-video')?.duration || 0,
+        mover: Boolean(estado.videoNuevo),
+        guardar: async (inicio, mover) => {
+            const anterior = normalizarInicio(estado.partido.video_inicio);
+            estado.partido.video_inicio = await window.api.fijarInicioPartido(estado.partidoId, inicio, mover);
+            if (mover) estado.acciones = moverAcciones(estado.acciones, estado.partido.video_inicio - anterior);
+            estado.videoNuevo = false;
+            refreshTimelineAndStats();
+            ponerTextoCampoTiempo();
+            pintarRelojVideo();
+        },
+        alCerrar: () => { estado.wizardModalAbierto = false; }
+    });
+}
+
+function avisarVideoNuevo() {
+    if (!scoutingState.videoNuevo) return;
+    showToast('Has cambiado de vídeo: marca su inicio en Vídeo > Inicio del partido para recolocar las acciones', 'info');
 }
 
 function getVideoTimestamp() {
@@ -1880,7 +1917,7 @@ function refreshTimelineAndStats() {
             document.getElementById('edit-resultado').value = action.resultado || 'continuidad';
             
             const tiempoInput = document.getElementById('edit-tiempo');
-            if (tiempoInput) tiempoInput.value = (action.video_timestamp || 0).toFixed(2);
+            if (tiempoInput) tiempoInput.value = aSegundosPartido(action.video_timestamp, scoutingState.partido.video_inicio);
 
             document.getElementById('edit-action-modal').style.display = 'flex';
             scoutingState.wizardModalAbierto = true;
@@ -2030,8 +2067,8 @@ function renderTimeline() {
             
             const labelComplejo = a.complejo || 'K1';
             return `
-                <div class="timeline-item ${resultado}" data-timestamp="${a.video_timestamp || 0}" style="cursor:pointer;" title="Haz clic para saltar al minuto ${formatTimestamp(a.video_timestamp)} en el vídeo">
-                    <span class="timestamp">${formatTimestamp(a.video_timestamp)}</span>
+                <div class="timeline-item ${resultado}" data-timestamp="${a.video_timestamp || 0}" style="cursor:pointer;" title="Haz clic para saltar al minuto ${minutoDe(a)} en el vídeo">
+                    <span class="timestamp">${minutoDe(a)}</span>
                     <span class="complex-badge">${labelComplejo}</span>
                     <strong>${playerTag}</strong>
                     ${(a.tipo_accion !== 'rival' && a.tipo_accion !== 'error_general') ? tipoLabel : ''}
@@ -2266,13 +2303,14 @@ function setupAjustesEvents() {
             const data = { torneo, fase, video_tipo, video_url, jugador1_lado: document.getElementById('ajustes-lado').value };
             console.log("[Ajustes] Guardando datos del partido:", data);
             await window.api.updatePartido(scoutingState.partidoId, data);
+            const videoNuevo = Boolean(video_url) && video_url !== scoutingState.partido.video_url && scoutingState.acciones.some(a => Number(a.video_timestamp) > 0);
             
             showToast('Ajustes del partido actualizados', 'success');
             if (modal) modal.style.display = 'none';
             scoutingState.wizardModalAbierto = false;
 
             // Recargamos el scouting para aplicar los ajustes y recargar el reproductor
-            router.navigate('scouting', { partidoId: scoutingState.partidoId });
+            router.navigate('scouting', { partidoId: scoutingState.partidoId, videoNuevo });
         } catch (err) {
             console.error("[Ajustes] Error al guardar cambios:", err);
         }

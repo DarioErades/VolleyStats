@@ -1,4 +1,5 @@
 import { router } from '../router.js';
+import { formatoReloj, minutoPartido, normalizarInicio } from '../utils/minuto-partido.js';
 import { showToast, formatTimestamp, escapeHtml } from '../utils/helpers.js';
 import { getPrefs } from '../utils/theme.js';
 import { TIPOS_ACCION } from '../utils/constants.js';
@@ -19,7 +20,7 @@ const ESQUINAS = ['fondo izquierda (lejos)', 'fondo derecha (lejos)', 'fondo der
 const CONFIANZA_ALTA = 75;
 
 const nivel = (c) => (c >= CONFIANZA_ALTA ? 'alta' : c >= 50 ? 'media' : 'baja');
-const conDecimas = (t) => `${formatTimestamp(t)}${(Math.floor((t % 1) * 100 + 0.001) / 100).toFixed(2).slice(1)}`;
+const conDecimas = (t, inicio) => (normalizarInicio(inicio) ? formatoReloj(t - inicio, { decimas: true }) : `${formatTimestamp(t)}${(Math.floor((t % 1) * 100 + 0.001) / 100).toFixed(2).slice(1)}`);
 const x1000 = (n) => (n * 1000).toFixed(1);
 
 async function rutaVideo(partido) {
@@ -206,7 +207,7 @@ export function registerIaPlaya() {
              ${cals.length ? '<button class="btn btn-sm btn-secondary" id="ia-cal-cambio" title="Si la cámara se mueve, marca la pista otra vez desde este momento">+ La cámara cambia aquí</button>' : ''}
            </div>
            ${cals.length > 1 ? cals.map((c, i) => `
-             <div class="ia-calib-item"><button class="ia-tiempo-ir" data-ir="${c.desde}">Desde <span>${formatTimestamp(c.desde)}</span></button>
+             <div class="ia-calib-item"><button class="ia-tiempo-ir" data-ir="${c.desde}">Desde <span>${minutoPartido(c.desde, partido.video_inicio)}</span></button>
              ${i ? `<button class="btn btn-sm btn-secondary" data-quitar="${i}">Quitar</button>` : ''}</div>`).join('') : ''}
            <div class="ia-subtitulo">Lado en el que empieza vuestra pareja cada set</div>
            <div class="ia-campo-sets" style="grid-template-columns:repeat(3,1fr);">
@@ -357,7 +358,7 @@ export function registerIaPlaya() {
       const { subtipo, video_timestamp: t } = det.aplicado ? accion : cambiosDe(det);
       return `<div class="${clases}">
         <div class="ia-card-cab"><span>${cab}</span><span class="ia-confianza ${nivel(det.confianza)}" title="Seguridad del resultado">${det.confianza}%</span></div>
-        <div class="ia-card-dir">${modo === 'direcciones' ? `${escapeHtml(subtipo || '')} · ` : ''}${conDecimas(t)}${det.velocidadKmh ? ` · ${det.velocidadKmh} km/h` : ''}</div>
+        <div class="ia-card-dir">${modo === 'direcciones' ? `${escapeHtml(subtipo || '')} · ` : ''}${conDecimas(t, partido.video_inicio)}${det.velocidadKmh ? ` · ${det.velocidadKmh} km/h` : ''}</div>
         <div class="ia-card-btns"><button class="btn btn-sm btn-secondary" data-ver="${det.accionId}">${icono('reproducir')} Ver</button>
           <button class="btn btn-sm btn-primary" data-aplicar="${det.accionId}" ${det.aplicado ? 'disabled' : ''}>${det.aplicado ? `${icono('ok')} Aplicado` : 'Aplicar'}</button></div></div>`;
     }

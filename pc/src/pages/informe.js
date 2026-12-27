@@ -1,7 +1,8 @@
 // pagina del informe con graficos
 
 import { router } from '../router.js';
-import { showToast, formatDate, formatTimestamp, escapeHtml, ladoJugador, getChartColors, getChartColorsAlpha, coloresTemaGrafico } from '../utils/helpers.js';
+import { minutoAccion } from '../utils/minuto-partido.js';
+import { showToast, formatDate, escapeHtml, ladoJugador, getChartColors, getChartColorsAlpha, coloresTemaGrafico } from '../utils/helpers.js';
 import { calcularStats, detectarPatrones } from '../utils/stats-calculator.js';
 import { generateCustomPdfHtml } from '../utils/pdf-generator.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../utils/pdf-secciones.js';
@@ -112,7 +113,7 @@ export function registerInforme() {
                             ${reviewOptions.map(option => `<button class="btn btn-sm ${option.id === currentReviewCategory ? 'btn-primary' : 'btn-secondary'} btn-review-filter" data-category="${option.id}">${option.label} (${option.count})</button>`).join('')}
                         </div>
                         <div class="review-list" style="max-height:160px; overflow:auto; display:grid; gap:6px;">
-                            ${reviewItems.length ? reviewItems.slice(0, 30).map(action => `<div class="timeline-item ${escapeHtml(action.resultado || '')}" style="display:flex; gap:10px; align-items:center;"><span class="timestamp">${formatTimestamp(action.video_timestamp)}</span><strong>${escapeHtml(action.jugador_nombre)}</strong><span>${escapeHtml(action.tipo_accion)}${action.subtipo ? ` · ${escapeHtml(action.subtipo)}` : ''}</span></div>`).join('') : '<span class="report-stat-sublabel">No hay jugadas en esta cola.</span>'}
+                            ${reviewItems.length ? reviewItems.slice(0, 30).map(action => `<div class="timeline-item ${escapeHtml(action.resultado || '')}" style="display:flex; gap:10px; align-items:center;"><span class="timestamp">${minutoAccion(action.video_timestamp, partido.video_inicio)}</span><strong>${escapeHtml(action.jugador_nombre)}</strong><span>${escapeHtml(action.tipo_accion)}${action.subtipo ? ` · ${escapeHtml(action.subtipo)}` : ''}</span></div>`).join('') : '<span class="report-stat-sublabel">No hay jugadas en esta cola.</span>'}
                         </div>
                     </div>
 
