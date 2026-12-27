@@ -1,11 +1,10 @@
 import * as almacen from '../almacen.js';
 import { compartirCopia } from '../archivos.js';
 import { MAPAS, SUBZONAS, ZONAS } from '../criterio.js';
-import { alTocar, aviso, claseValor, confirmar, esc, icono } from '../ui.js';
+import { alTocar, aviso, claseValor, confirmar, icono } from '../ui.js';
 import { aplicarTema, estilo, FORMAS, NOMBRES_APP, PARTES, TEMAS, TEXTURAS } from '../tema.js';
 import { dePista } from '../geometria.js';
 import { fichas, suelo, trazos, VISTA } from './dibujo.js';
-import { enlace } from '../directo.js';
 import { hojaDirecto } from './directo.js';
 import { importarTodo } from './importar.js';
 
@@ -117,7 +116,7 @@ export default function ajustes(app, { id }, ir) {
       opcion('puntosSet', 'Puntos por set', [[15, '15'], [21, '21'], [25, '25']]),
       opcion('puntosUltimo', 'Puntos del último set', [[15, '15'], [25, '25']]))],
     directo: () => [grupo('Directo para el entrenador',
-      `<div class="ajuste"><div><b>${enlace() ? `Vinculada a ${esc(enlace().club)}` : 'Estadísticas en la tablet del entrenador'}</b><small>${enlace() ? 'El entrenador ve el partido mientras lo anotas.' : 'Ve el partido en una web mientras lo anotas, y lo filtra todo.'}</small></div><button class="boton ${enlace() ? '' : 'principal'}" data-a="directo">${icono('directo')} ${enlace() ? 'Código y opciones' : 'Vincular'}</button></div>`)],
+      `<div class="ajuste"><div><b>Estadísticas en la tablet del entrenador</b><small>Pone tu código en la web y ve el partido mientras lo anotas.</small></div><button class="boton principal" data-a="directo">${icono('directo')} Ver el código</button></div>`)],
     datos: () => [grupo('Copia de seguridad',
       `<div class="ajuste"><div><b>Guardar todo</b><small>Partidos, equipos y formaciones en un archivo.</small></div><button class="boton" data-a="copia">${icono('enviar')} Guardar copia</button></div>`,
       `<div class="ajuste"><div><b>Importar</b><small>Una copia, un .dvw, un archivo de VolleyStats o una lista de dorsales.</small></div><button class="boton" data-a="importar">${icono('abrir')} Elegir archivo</button></div>`),

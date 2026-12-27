@@ -61,7 +61,7 @@ En **Ajustes → Temas** hay nueve temas listos y se pueden cambiar los colores 
 
 ## Directo para el entrenador
 
-Con la tablet vinculada a [VolleyStats Nube](../servidor-nube/README.md) en **Ajustes → Directo**, el entrenador ve en otra tablet todas las estadísticas mientras se anota, filtrables por jugador, rotación, zona, momento y lo demás. El icono de la pista enseña el QR y si se está emitiendo. Sin internet se anota igual y se envía al volver la conexión.
+El icono de directo de la pista enseña un código. El entrenador lo escribe en la web de [VolleyStats Nube](../servidor-nube/README.md), sin cuentas, y ve en otra tablet todas las estadísticas mientras se anota, filtrables por jugador, rotación, zona, momento y lo demás. El punto del icono dice si se está emitiendo. Sin internet se anota igual y se envía al volver la conexión.
 
 ## Desarrollo
 

@@ -218,7 +218,7 @@ export function generarDVW(partido, { adelanto = 0 } = {}) {
     const e = partido.equipos[eq];
     return `${limpio(e.nombre).replace(/\s/g, '').slice(0, 3).toUpperCase()};${limpio(e.nombre)};${final.sets[eq]};${limpio(e.entrenador)};;${colorDV(e.color)};`;
   };
-  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.6.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
+  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.6.1`, `${tipo}-VER: `, `${tipo}-NAM: `];
 
   return [
     '[3DATAVOLLEYSCOUT]', 'FILEFORMAT: 2.0', ...firma('GENERATOR'), ...firma('LASTCHANGE'),

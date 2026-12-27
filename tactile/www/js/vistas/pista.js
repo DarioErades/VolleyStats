@@ -10,7 +10,7 @@ import {
 import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, rolDe, ROLES_JUGADOR, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
 import { aDibujo, deDibujo, fichas, marcasCentral, marcaSaque, rejilla, suelo, trazos, VISTA } from './dibujo.js';
-import { alAbrirPartido, alCambiarDirecto, enlace, estadoDirecto } from '../directo.js';
+import { alAbrirPartido, alCambiarDirecto, estadoDirecto } from '../directo.js';
 import { hojaDirecto } from './directo.js';
 import { botonesValor, editarToque, revisarPunto } from './revision.js';
 
@@ -68,15 +68,13 @@ export default function pista(app, { id }, ir) {
       ${lado(orden[0], 0)}
       <div class="tanteos">${tanteo(orden[0])}<span class="sets"><small>Set ${estado.set}</small><b>${estado.sets[orden[0]]}-${estado.sets[orden[1]]}</b></span>${tanteo(orden[1])}</div>
       ${lado(orden[1], 1)}
-      ${enlace() ? `<button class="boton cuadrado directo" data-a="directo">${icono('directo')}</button>` : ''}
+      <button class="boton cuadrado directo" data-a="directo">${icono('directo')}</button>
       <button class="boton cuadrado" data-a="opciones" aria-label="Opciones del partido">${icono('opciones')}</button>`;
     pintarDirecto();
   }
 
   function pintarDirecto() {
     const boton = $('.marcador .directo');
-    if (Boolean(boton) !== Boolean(enlace())) return pintarMarcador();
-    if (!boton) return;
     const e = estadoDirecto(partido);
     boton.dataset.luz = e.clave;
     boton.setAttribute('aria-label', `Directo: ${e.texto}`);

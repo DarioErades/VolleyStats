@@ -1,28 +1,21 @@
-import { alCambiarDirecto, desvincular, emitir, enlace, estadoDirecto, guardarEnlace, refrescarCodigo, SERVIDOR, urlEntrenador, vincular } from '../directo.js';
+import { alCambiarDirecto, cambiarCodigo, crearCodigo, emitir, enlace, estadoDirecto, guardarEnlace, urlEntrenador } from '../directo.js';
 import { qrSVG } from '../qr.js';
 import { abrirHoja, alTocar, aviso, confirmar, esc, icono } from '../ui.js';
 
-const mostrarCodigo = (c) => `${c.slice(0, 4)} ${c.slice(4)}`;
+const sinCodigo = (fallo) => (fallo
+  ? `<p class="texto">${esc(fallo)}</p><div class="acciones"><button class="boton principal" data-a="crear">Reintentar</button></div>`
+  : '<p class="texto">Preparando el código</p>');
 
-const sinVincular = () => `<p class="texto">El entrenador ve en su tablet las estadísticas del partido mientras lo anotas, con filtros por jugador, rotación, zona y todo lo demás.</p>
-  <ol class="pasos"><li>Entra en <b>${esc(SERVIDOR.replace('https://', ''))}</b> con tu cuenta y abre «Club y dispositivos».</li><li>Pulsa «Generar código» y escríbelo aquí.</li></ol>
-  <form class="formulario" data-vincular>
-    <div class="fila-campos"><label class="campo crece"><span>Código de 6 letras</span><input name="codigo" class="codigo-directo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required></label>
-    <button class="boton principal">${icono('ok')} Vincular</button></div>
-    <details><summary>Usar otro servidor</summary><label class="campo"><span>Dirección</span><input name="servidor" inputmode="url" autocomplete="off" placeholder="${esc(SERVIDOR)}"></label></details>
-  </form>`;
-
-function vinculada(partido) {
-  const { club, codigo, servidor, auto } = enlace();
+function conCodigo(partido) {
+  const { codigo, servidor, auto } = enlace();
   const e = estadoDirecto(partido);
   return `<div class="directo-panel"><div>${qrSVG(urlEntrenador())}</div>
-      <div class="directo-datos"><p class="texto">En la tablet del entrenador, escanea el QR o entra en <b>${esc(servidor.replace(/^https?:\/\//, ''))}/directo</b> y escribe:</p>
-        <b class="codigo-grande">${esc(mostrarCodigo(codigo))}</b>
-        <p class="ayuda">Solo hace falta la primera vez. Siempre enseña el partido que estés anotando.</p>
-        <button class="boton" data-a="copiar">${icono('enviar')} Copiar enlace</button></div></div>
+      <div class="directo-datos"><p class="texto">En la tablet del entrenador, entra en <b>${esc(servidor.replace(/^https?:\/\//, ''))}</b> y escribe:</p>
+        <b class="codigo-grande">${esc(codigo)}</b>
+        <p class="ayuda">También vale escanear el QR. Se queda vinculada para los siguientes partidos.</p></div></div>
     ${partido ? `<label class="ajuste"><div><b>Emitir este partido</b><small class="luz ${e.clave}">${esc(e.texto)}</small></div><input type="checkbox" class="llave" data-emitir ${partido.directo ? 'checked' : ''}></label>` : ''}
     <label class="ajuste"><div><b>Emitir solos los partidos nuevos</b><small>Empiezan al abrir la pista.</small></div><input type="checkbox" class="llave" data-auto ${auto ? 'checked' : ''}></label>
-    <div class="ajuste"><div><b>Vinculada a ${esc(club)}</b><small>Los partidos de esta tablet se quedan aunque la desvincules.</small></div><button class="boton" data-a="desvincular">Desvincular</button></div>`;
+    <div class="ajuste"><div><b>Cambiar el código</b><small>Quien tenga el de ahora deja de ver los partidos.</small></div><button class="boton" data-a="cambiar">Código nuevo</button></div>`;
 }
 
 export function hojaDirecto(partido = null) {
@@ -31,42 +24,30 @@ export function hojaDirecto(partido = null) {
     titulo: 'Directo para el entrenador', ancha: true,
     alCerrar: () => quitar?.(),
     alMontar(h) {
-      let habiaEnlace = null;
-      const pintar = () => { habiaEnlace = Boolean(enlace()); h.cuerpo.innerHTML = habiaEnlace ? vinculada(partido) : sinVincular(); };
-      const actualizar = () => {
-        if (Boolean(enlace()) !== habiaEnlace) return pintar();
+      const pintar = (fallo) => { h.cuerpo.innerHTML = enlace() ? conCodigo(partido) : sinCodigo(fallo); };
+      const mensaje = (e) => (e.status ? e.message : 'Sin conexión con el servidor. Hace falta internet para sacar el código');
+      const crear = async () => {
+        pintar();
+        try {
+          await crearCodigo();
+          if (partido) await emitir(partido);
+          pintar();
+        } catch (e) { pintar(mensaje(e)); }
+      };
+      quitar = alCambiarDirecto(() => {
         const luz = h.cuerpo.querySelector('.luz');
         const e = estadoDirecto(partido);
         if (luz) { luz.className = `luz ${e.clave}`; luz.textContent = e.texto; }
-      };
-      quitar = alCambiarDirecto(actualizar);
-      pintar();
-      if (enlace()) {
-        const antes = enlace().codigo;
-        refrescarCodigo().then(() => { if (enlace() && enlace().codigo !== antes) pintar(); }).catch(() => {});
-      }
-      h.cuerpo.onsubmit = async (e) => {
-        e.preventDefault();
-        const f = e.target;
-        const boton = f.querySelector('.principal');
-        boton.disabled = true;
-        try {
-          await vincular(f.codigo.value, f.servidor.value);
-          if (partido) await emitir(partido);
-          pintar();
-          aviso('Tablet vinculada');
-        } catch (err) {
-          aviso(err.status ? err.message : 'No se ha podido conectar con el servidor', 'mal');
-          boton.disabled = false;
-        }
-      };
+      });
+      if (enlace()) pintar(); else crear();
       h.cuerpo.onchange = ({ target }) => {
         if ('emitir' in target.dataset) emitir(partido, target.checked);
         if ('auto' in target.dataset) guardarEnlace({ auto: target.checked });
       };
       alTocar(h.cuerpo, async (a) => {
-        if (a === 'copiar') navigator.clipboard.writeText(urlEntrenador()).then(() => aviso('Enlace copiado'), () => aviso('No se ha podido copiar', 'mal'));
-        if (a === 'desvincular' && await confirmar({ titulo: 'Desvincular la tablet', texto: 'El entrenador deja de recibir los partidos hasta que la vincules otra vez.', si: 'Desvincular' })) await desvincular();
+        if (a === 'crear') crear();
+        if (a !== 'cambiar' || !await confirmar({ titulo: 'Cambiar el código', texto: 'El entrenador tendrá que escribir el nuevo para seguir viendo los partidos.', si: 'Cambiar' })) return;
+        try { await cambiarCodigo(); pintar(); } catch (e) { aviso(mensaje(e), 'mal'); }
       });
     }
   });
