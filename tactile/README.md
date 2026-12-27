@@ -59,6 +59,10 @@ El reloj empieza en `00:00:00` con el primer saque. Cada acción guarda el momen
 
 En **Ajustes → Temas** hay nueve temas listos y se pueden cambiar los colores de la pista y de la app, la textura del suelo, la forma y el tamaño de los jugadores y el grosor de las flechas. Lo retocado se guarda como «Mi tema». Los temas están en `www/js/tema.js`.
 
+## Directo para el entrenador
+
+El icono de directo de la pista enseña un código. El entrenador lo escribe en la web de [VolleyStats Nube](../servidor-nube/README.md), sin cuentas, y ve en otra tablet todas las estadísticas mientras se anota, filtrables por jugador, rotación, zona, momento y lo demás. El punto del icono dice si se está emitiendo. Sin internet se anota igual y se envía al volver la conexión.
+
 ## Desarrollo
 
 ```bash

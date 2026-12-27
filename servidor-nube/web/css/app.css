@@ -230,6 +230,8 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .acceso-caja .marca img { width: 44px; height: 44px; }
 .acceso-caja > p { text-align: center; color: var(--muted); margin: 0 0 24px; }
 .acceso-caja form { display: grid; gap: 14px; }
+.acceso-directo { padding: 14px 0 24px; margin-bottom: 22px; border-bottom: 1px solid var(--border); }
+.acceso-directo input { height: 60px; text-align: center; text-transform: uppercase; font: 700 28px/1 'JetBrains Mono', monospace; letter-spacing: .16em; }
 .acceso-caja .btn { width: 100%; padding: 10px; }
 .pestanas { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
 .pestanas button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px; cursor: pointer; color: var(--muted); font-weight: 600; }

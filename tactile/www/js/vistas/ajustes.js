@@ -5,11 +5,12 @@ import { alTocar, aviso, claseValor, confirmar, icono } from '../ui.js';
 import { aplicarTema, estilo, FORMAS, NOMBRES_APP, PARTES, TEMAS, TEXTURAS } from '../tema.js';
 import { dePista } from '../geometria.js';
 import { fichas, suelo, trazos, VISTA } from './dibujo.js';
+import { hojaDirecto } from './directo.js';
 import { importarTodo } from './importar.js';
 
 const SECCIONES = [
   ['anotar', 'Anotar', 'editar'], ['valorar', 'Valoraciones', 'informe'], ['pista', 'Pista y códigos', 'campo'],
-  ['temas', 'Temas', 'tema'], ['partidos', 'Partidos nuevos', 'balon'], ['datos', 'Datos', 'guardar']
+  ['temas', 'Temas', 'tema'], ['partidos', 'Partidos nuevos', 'balon'], ['directo', 'Directo', 'directo'], ['datos', 'Datos', 'guardar']
 ];
 const SIMBOLOS = ['#', '+', '!', '-', '/'];
 const NOMBRES = { '#': 'perfecta', '+': 'positiva', '!': 'regular', '-': 'negativa', '/': 'se pasa la red' };
@@ -114,6 +115,8 @@ export default function ajustes(app, { id }, ir) {
       opcion('mejorDe', 'Al mejor de', [[3, '3 sets'], [5, '5 sets']]),
       opcion('puntosSet', 'Puntos por set', [[15, '15'], [21, '21'], [25, '25']]),
       opcion('puntosUltimo', 'Puntos del último set', [[15, '15'], [25, '25']]))],
+    directo: () => [grupo('Directo para el entrenador',
+      `<div class="ajuste"><div><b>Estadísticas en la tablet del entrenador</b><small>Pone tu código en la web y ve el partido mientras lo anotas.</small></div><button class="boton principal" data-a="directo">${icono('directo')} Ver el código</button></div>`)],
     datos: () => [grupo('Copia de seguridad',
       `<div class="ajuste"><div><b>Guardar todo</b><small>Partidos, equipos y formaciones en un archivo.</small></div><button class="boton" data-a="copia">${icono('enviar')} Guardar copia</button></div>`,
       `<div class="ajuste"><div><b>Importar</b><small>Una copia, un .dvw, un archivo de VolleyStats o una lista de dorsales.</small></div><button class="boton" data-a="importar">${icono('abrir')} Elegir archivo</button></div>`),
@@ -162,7 +165,8 @@ export default function ajustes(app, { id }, ir) {
       if (await confirmar({ titulo: 'Ajustes de serie', texto: 'Todos los ajustes vuelven a su valor inicial, también las exigencias.', si: 'Restablecer' })) await almacen.restablecerAjustes();
     },
     copia: () => compartirCopia(almacen.partidos(), almacen.equipos()).catch(() => aviso('No se ha podido guardar la copia', 'mal')),
-    importar: importarTodo
+    importar: importarTodo,
+    directo: () => hojaDirecto(id ? almacen.partido(id) : null)
   };
   const volver = () => (id ? ir('pista', { id }) : ir('inicio'));
   pintar();

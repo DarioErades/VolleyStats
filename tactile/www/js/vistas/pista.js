@@ -10,6 +10,8 @@ import {
 import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, rolDe, ROLES_JUGADOR, segundosDe } from '../partido.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
 import { aDibujo, deDibujo, fichas, marcasCentral, marcaSaque, rejilla, suelo, trazos, VISTA } from './dibujo.js';
+import { alAbrirPartido, alCambiarDirecto, estadoDirecto } from '../directo.js';
+import { hojaDirecto } from './directo.js';
 import { botonesValor, editarToque, revisarPunto } from './revision.js';
 
 const SAQUES_CORTOS = { M: 'Flot. salto', Q: 'Potente', H: 'Flot. pie', T: 'Pot. pie' };
@@ -66,7 +68,16 @@ export default function pista(app, { id }, ir) {
       ${lado(orden[0], 0)}
       <div class="tanteos">${tanteo(orden[0])}<span class="sets"><small>Set ${estado.set}</small><b>${estado.sets[orden[0]]}-${estado.sets[orden[1]]}</b></span>${tanteo(orden[1])}</div>
       ${lado(orden[1], 1)}
+      <button class="boton cuadrado directo" data-a="directo">${icono('directo')}</button>
       <button class="boton cuadrado" data-a="opciones" aria-label="Opciones del partido">${icono('opciones')}</button>`;
+    pintarDirecto();
+  }
+
+  function pintarDirecto() {
+    const boton = $('.marcador .directo');
+    const e = estadoDirecto(partido);
+    boton.dataset.luz = e.clave;
+    boton.setAttribute('aria-label', `Directo: ${e.texto}`);
   }
 
   const conClics = ajustes.trazo === 'clics';
@@ -584,6 +595,7 @@ export default function pista(app, { id }, ir) {
       html: `<div class="acciones">
           <button class="boton" data-a="informe">${icono('informe')} Informe e historial</button>
           <button class="boton" data-a="exportar">${icono('enviar')} Exportar .dvw</button>
+          <button class="boton" data-a="directo">${icono('directo')} Directo para el entrenador</button>
           <button class="boton" data-a="ajustes">${icono('opciones')} Ajustes de la app</button>
           <button class="boton" data-a="girarVista">${icono('cambio')} Cambiar los equipos de lado</button>
           <button class="boton" data-a="ajustar" ${toques.length || estado.setTerminado ? 'disabled' : ''}>${icono('mover')} Colocar jugadores a mano</button>
@@ -605,6 +617,7 @@ export default function pista(app, { id }, ir) {
     informe: () => ir('informe', { id, desdePista: true }),
     exportar: () => hojaExportar(partido),
     opciones: hojaOpciones,
+    directo: () => hojaDirecto(partido),
     ajustes: () => ir('ajustes', { id }),
     cambio({ eq }) { if (toques.length) aviso('Finaliza antes el punto', 'mal'); else hojaCambio(eq); },
     tiempo: ({ eq }) => evento({ t: 'tiempo', eq }),
@@ -663,8 +676,10 @@ export default function pista(app, { id }, ir) {
   };
 
   pintar();
+  alAbrirPartido(partido);
+  const quitarOyente = alCambiarDirecto(pintarDirecto);
   alTocar(app, (a, d) => { if (!soltarClic()) acciones[a]?.(d); });
-  return { volver: () => (ajustando ? acciones.finAjuste() : ir('inicio')), salir: quitarClic };
+  return { volver: () => (ajustando ? acciones.finAjuste() : ir('inicio')), salir() { quitarClic(); quitarOyente(); } };
 }
 
 export function hojaExportar(partido) {

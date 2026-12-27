@@ -1,12 +1,12 @@
 import { calcularEstado, posicionColocador } from './partido.js';
 import { valorar } from './jugada.js';
 
-const nuevo = () => ({
+export const filaNueva = () => ({
   puntos: 0, errores: 0,
   S: { total: 0 }, R: { total: 0 }, E: { total: 0 }, A: { total: 0 }, B: { total: 0 }, D: { total: 0 }, F: { total: 0 }
 });
 
-const sumar = (fila, t, v) => {
+export const sumar = (fila, t, v) => {
   fila[t.f].total++;
   fila[t.f][v] = (fila[t.f][v] || 0) + 1;
   if (v === '#' && 'SAB'.includes(t.f)) fila.puntos++;
@@ -31,12 +31,12 @@ export function toquesDelPartido(partido, set = 0) {
 export function resumen(partido, set = 0) {
   const salida = {};
   for (const eq of ['L', 'V']) {
-    salida[eq] = { equipo: nuevo(), jugadores: new Map(), rotaciones: {} };
+    salida[eq] = { equipo: filaNueva(), jugadores: new Map(), rotaciones: {} };
     for (let r = 1; r <= 6; r++) salida[eq].rotaciones[r] = { recibe: 0, cambia: 0, saca: 0, mantiene: 0 };
   }
   for (const t of toquesDelPartido(partido, set)) {
     const lado = salida[t.eq];
-    if (!lado.jugadores.has(t.j)) lado.jugadores.set(t.j, nuevo());
+    if (!lado.jugadores.has(t.j)) lado.jugadores.set(t.j, filaNueva());
     sumar(lado.jugadores.get(t.j), t, t.v);
     sumar(lado.equipo, t, t.v);
   }

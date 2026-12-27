@@ -37,10 +37,14 @@ export const equipos = () => [...datos.equipos.values()].sort((a, b) => a.nombre
 export const equipo = (id) => datos.equipos.get(id);
 export const ajustes = () => datos.ajustes;
 
+const oyentes = new Set();
+export const alGuardarPartido = (fn) => oyentes.add(fn);
+
 export function guardarPartido(p) {
   p.criterio ||= structuredClone(CRITERIO);
   p.modificado = Date.now();
   datos.partidos.set(p.id, p);
+  oyentes.forEach((fn) => fn(p));
   return escribir('partidos', p);
 }
 export function borrarPartido(id) {

@@ -1,0 +1,15 @@
+{
+  "id": "/directo",
+  "name": "VolleyStats Directo",
+  "short_name": "Directo",
+  "description": "Estadísticas del partido en directo para el entrenador",
+  "start_url": "/directo",
+  "scope": "/directo",
+  "display": "standalone",
+  "background_color": "#060a12",
+  "theme_color": "#0a111e",
+  "icons": [
+    { "src": "/img/icono.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/img/logo.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}
