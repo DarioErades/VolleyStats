@@ -45,7 +45,7 @@ Lo que se cambia a mano manda siempre sobre lo automático.
 
 ## Rotaciones
 
-`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Se pueden poner dos: uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando. Desde **Opciones → Colocar jugadores a mano** se guarda una colocación propia para cada rotación.
+`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Se pueden poner dos: uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando. Tocando el nombre del equipo en el marcador se intercambian jugadores, se rota o se cambia el puesto de uno (de opuesto a central, por ejemplo) al momento, incluso a mitad de jugada. **Mover en la pista** guarda para todo el partido la colocación de cada rotación: al empezar el punto, en ataque y en defensa.
 
 ## Equipos
 
@@ -53,7 +53,11 @@ Bastan los dorsales: el nombre del equipo, los nombres y los puestos son opciona
 
 ## Tiempo
 
-El reloj empieza en `00:00:00` con el primer saque. Cada acción guarda el momento en que empieza su trazo, y en el `.dvw` va como hora (`hh.mm.ss`) y en segundos.
+El reloj empieza en `00:00:00` con el primer saque. Cada acción guarda el momento en que empieza su flecha (con clics, el del clic anterior) y se le puede restar un segundo desde Ajustes, y en el `.dvw` va como hora (`hh.mm.ss`) y en segundos.
+
+## Temas
+
+En **Ajustes → Temas** hay nueve temas listos y se pueden cambiar los colores de la pista y de la app, la textura del suelo, la forma y el tamaño de los jugadores y el grosor de las flechas. Lo retocado se guarda como «Mi tema». Los temas están en `www/js/tema.js`.
 
 ## Desarrollo
 

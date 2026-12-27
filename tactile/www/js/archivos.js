@@ -1,3 +1,4 @@
+import { ajustes } from './almacen.js';
 import { aBytes, generarDVW, nombreArchivo } from './dvw.js';
 import { ROLES_JUGADOR, uid } from './partido.js';
 
@@ -36,7 +37,7 @@ async function guardarEnDocumentos(nombre, bytes) {
   return `Documentos/${CARPETA}`;
 }
 
-const archivoDVW = (p) => [nombreArchivo(p, 'dvw'), aBytes(generarDVW(p))];
+const archivoDVW = (p) => [nombreArchivo(p, 'dvw'), aBytes(generarDVW(p, { adelanto: ajustes().restarSegundo }))];
 export const compartirDVW = (p) => compartir(...archivoDVW(p));
 export const guardarDVW = (p) => guardarEnDocumentos(...archivoDVW(p));
 

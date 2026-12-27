@@ -45,20 +45,35 @@ export const rolDePuesto = (orden, puesto) => ROLES[orden][puesto];
 
 const punto = ([u, d]) => ({ u, d });
 
-export function formacion({ fase, posColocador, orden = 'A', primerAtaque = false, sirve = false }) {
+// Quien ha cambiado de puesto ocupa el sitio de su puesto nuevo y su compañero de línea se queda el que deja
+function repartir(posColocador, orden, roles) {
+  const reparto = {};
+  for (let pos = 1; pos <= 6; pos++) reparto[pos] = rolDePuesto(orden, puestoDesdeColocador(pos, posColocador));
+  for (let pos = 1; pos <= 6; pos++) {
+    const rol = roles[pos - 1];
+    if (!rol || rol === reparto[pos]) continue;
+    const otro = [1, 2, 3, 4, 5, 6].find((p) => p !== pos && esDelantero(p) === esDelantero(pos) && reparto[p] === rol && roles[p - 1] !== rol);
+    if (otro && rol !== 'Colocador' && reparto[pos] !== 'Colocador') [reparto[pos], reparto[otro]] = [reparto[otro], reparto[pos]];
+  }
+  return reparto;
+}
+
+export function formacion({ fase, posColocador, orden = 'A', primerAtaque = false, sirve = false, roles = [] }) {
+  const reparto = repartir(posColocador, orden, roles);
   const salida = {};
   for (let pos = 1; pos <= 6; pos++) {
     if (fase === 'recepcion') {
       salida[pos] = punto(RECEPCION[orden][posColocador][pos - 1]);
       continue;
     }
-    const rol = rolDePuesto(orden, puestoDesdeColocador(pos, posColocador));
+    const rol = reparto[pos];
     const linea = esDelantero(pos) ? 'delante' : 'detras';
     salida[pos] = punto((fase === 'ataque' ? ATAQUE : DEFENSA)[linea][rol]);
   }
   // Con el colocador en 1 el opuesto recibe en zona 4, así que en el primer ataque pega desde ahí
   if (fase === 'ataque' && primerAtaque && posColocador === 1 && orden === 'A') {
-    [salida[2], salida[4]] = [salida[4], salida[2]];
+    const [r, o] = ['Receptor', 'Opuesto'].map((rol) => [2, 3, 4].find((pos) => reparto[pos] === rol));
+    [salida[r], salida[o]] = [salida[o], salida[r]];
   }
   if (sirve) salida[1] = { u: 7.6, d: 9.9 };
   return salida;

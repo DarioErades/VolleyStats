@@ -6,6 +6,7 @@ import { FUNDAMENTOS } from '../jugada.js';
 import { aEquipo } from '../geometria.js';
 import { alTocar, claseValor, esc, icono } from '../ui.js';
 import { codigoVisible, revisarPunto } from './revision.js';
+import { ajustes } from '../almacen.js';
 import { hojaExportar } from './pista.js';
 
 const PESTANAS = { tabla: 'Estadísticas', rotaciones: 'Rotaciones', mapa: 'Direcciones', historial: 'Historial' };
@@ -71,10 +72,12 @@ export default function informe(app, { id, desdePista }, ir) {
       const color = (eq) => `<i class="punto-color" style="background:${partido.equipos[eq].color}"></i>`;
       if (ev.t === 'set') return `<li class="titulo">Set ${set}</li>`;
       if (ev.t === 'cambio') return `<li class="nota">${color(ev.eq)}Cambio de ${nombre(ev.eq)}: entra el ${ev.entra} por el ${ev.sale}</li>`;
+      if (ev.t === 'puesto') return `<li class="nota">${color(ev.eq)}${nombre(ev.eq)}: el ${ev.dorsal} pasa a ${ev.rol.toLowerCase()}</li>`;
+      if (ev.t === 'orden') return `<li class="nota">${color(ev.eq)}Rotación de ${nombre(ev.eq)} corregida: ${ev.jugadores.join(' ')}</li>`;
       if (ev.t === 'tiempo') return `<li class="nota">${color(ev.eq)}Tiempo de ${nombre(ev.eq)}</li>`;
       if (ev.t !== 'punto') return '';
       const codigos = codigosJugada(ev.toques, ev.gana, partido.criterio);
-      return `<li><button data-a="punto" data-i="${i}"><b>${e.puntos.L}-${e.puntos.V}</b><small>${reloj(segundosDe(inicio, ev.toques[0]?.hora || ev.hora))}</small>${color(ev.gana)}<span class="codigos">${codigos.map((c) => `<i class="codigo">${codigoVisible(c)}</i>`).join('') || 'Sin acciones'}</span>${icono('editar', 18)}</button></li>`;
+      return `<li><button data-a="punto" data-i="${i}"><b>${e.puntos.L}-${e.puntos.V}</b><small>${reloj(segundosDe(inicio, ev.toques[0]?.hora || ev.hora, ajustes().restarSegundo))}</small>${color(ev.gana)}<span class="codigos">${codigos.map((c) => `<i class="codigo">${codigoVisible(c)}</i>`).join('') || 'Sin acciones'}</span>${icono('editar', 18)}</button></li>`;
     });
     return `<ol class="historial">${filas.reverse().join('')}</ol>`;
   }

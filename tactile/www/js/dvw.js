@@ -1,5 +1,5 @@
 import { indiceDV, rival, subzona, zona, zonaSaque } from './geometria.js';
-import { calcularEstado, colocar, enPista, inicioPartido, posicionColocador, reloj, segundosDe } from './partido.js';
+import { calcularEstado, colocar, enPista, inicioPartido, posicionColocador, reloj, rolDe, segundosDe } from './partido.js';
 import { COMBINACIONES, valorar } from './jugada.js';
 
 const ROL_DV = { Líbero: 1, Receptor: 2, Opuesto: 3, Central: 4, Colocador: 5 };
@@ -90,7 +90,7 @@ function faseAtaque(toques, i, saca) {
   return toques.slice(0, i).some((x) => x.f === 'A') ? 's' : 'r';
 }
 
-function lineasScout(partido) {
+function lineasScout(partido, adelanto) {
   const lineas = [];
   const inicio = inicioPartido(partido);
   let hora = inicio;
@@ -98,7 +98,7 @@ function lineasScout(partido) {
     hora = ms || hora;
     const L = estado.campo.L;
     const V = estado.campo.V;
-    const segundos = segundosDe(inicio, hora);
+    const segundos = segundosDe(inicio, hora, adelanto);
     lineas.push([
       codigo, punto, ataque, '', ...coord, reloj(segundos, '.'), estado.set,
       posicionColocador(L), posicionColocador(V), 1, segundos, '', ...L.jugadores, ...V.jugadores, ''
@@ -124,6 +124,10 @@ function lineasScout(partido) {
       }
     } else if (ev.t === 'tiempo') {
       fila(`${SIGNO[ev.eq]}T`, antes, { ms });
+    } else if (ev.t === 'orden') {
+      const { colocador } = despues.campo[ev.eq];
+      if (colocador !== antes.campo[ev.eq].colocador) fila(`${SIGNO[ev.eq]}P${dos(colocador)}`, despues, { ms });
+      fila(`${SIGNO[ev.eq]}z${posicionColocador(despues.campo[ev.eq])}`, despues, { ms });
     } else if (ev.t === 'rotar') {
       fila(`${SIGNO[ev.eq]}z${posicionColocador(despues.campo[ev.eq])}`, despues, { ms });
     } else if (ev.t === 'punto') {
@@ -179,12 +183,14 @@ function parcialesIntermedios(partido) {
 }
 
 function lineasJugadores(partido, eq, desde) {
+  const { roles } = calcularEstado(partido);
   const sets = partido.eventos.filter((e) => e.t === 'set');
   const entradas = [];
   let set = -1;
   for (const e of partido.eventos) {
     if (e.t === 'set') set++;
     if (e.t === 'cambio' && e.eq === eq) (entradas[set] ||= new Set()).add(e.entra);
+    if (e.t === 'orden' && e.eq === eq) e.jugadores.forEach((d) => (entradas[set] ||= new Set()).add(d));
     if (e.t === 'libero' && e.eq === eq && e.dorsal) (entradas[set] ||= new Set()).add(e.dorsal);
   }
   const jugadores = [...partido.equipos[eq].jugadores].sort((a, b) => a.dorsal - b.dorsal);
@@ -196,12 +202,13 @@ function lineasJugadores(partido, eq, desde) {
       return pos || ([alineacion.libero, alineacion.liberoSaque].includes(j.dorsal) || entradas[s]?.has(j.dorsal) ? '*' : '');
     });
     const id = `${eq}${dos(j.dorsal)}-${limpio(j.apellidos || j.nombre).slice(0, 3).toUpperCase()}`;
-    const especial = j.rol === 'Líbero' ? 'L' : '';
-    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre) || `Jugador ${j.dorsal}`, j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[j.rol] || '', 'False', '', '', ''].join(';');
+    const rol = rolDe(partido, eq, j.dorsal, roles[eq]);
+    const especial = rol === 'Líbero' ? 'L' : '';
+    return [eq === 'L' ? 0 : 1, j.dorsal, desde + i, ...puestos, id, limpio(j.apellidos || j.nombre) || `Jugador ${j.dorsal}`, j.apellidos ? limpio(j.nombre) : '', '', especial, ROL_DV[rol] || '', 'False', '', '', ''].join(';');
   });
 }
 
-export function generarDVW(partido) {
+export function generarDVW(partido, { adelanto = 0 } = {}) {
   const final = calcularEstado(partido);
   const ahora = new Date();
   const sello = `${fechaDV(ahora.toISOString().slice(0, 10))} ${horaTexto(ahora)}`;
@@ -211,7 +218,7 @@ export function generarDVW(partido) {
     const e = partido.equipos[eq];
     return `${limpio(e.nombre).replace(/\s/g, '').slice(0, 3).toUpperCase()};${limpio(e.nombre)};${final.sets[eq]};${limpio(e.entrenador)};;${colorDV(e.color)};`;
   };
-  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.3.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
+  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.5.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
 
   return [
     '[3DATAVOLLEYSCOUT]', 'FILEFORMAT: 2.0', ...firma('GENERATOR'), ...firma('LASTCHANGE'),
@@ -228,7 +235,7 @@ export function generarDVW(partido) {
     ...Object.entries(NOMBRES_LLAMADA).map(([c, t]) => `${c};;${t};;16711680;3949;4454;4958;;;`),
     '[3WINNINGSYMBOLS]', '=~~~#~~~=~~~~~~~=/~~#~~~=/~~#~~~=~~~~~~~=~~~~~~~=~~~~~~~',
     '[3RESERVE]', '[3VIDEO]',
-    '[3SCOUT]', ...lineasScout(partido), ''
+    '[3SCOUT]', ...lineasScout(partido, adelanto), ''
   ].join('\r\n');
 }
 
@@ -247,5 +254,5 @@ export function aBytes(texto) {
 
 export function nombreArchivo(partido, extension) {
   const parte = (s) => limpio(s).normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '-') || 'equipo';
-  return `${partido.fecha} ${parte(partido.equipos.L.nombre)}-${parte(partido.equipos.V.nombre)}.${extension}`;
+  return `${extension === 'dvw' ? '&' : ''}${partido.fecha} ${parte(partido.equipos.L.nombre)}-${parte(partido.equipos.V.nombre)}.${extension}`;
 }

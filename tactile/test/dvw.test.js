@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aBytes, generarDVW, sinHuecos } from '../www/js/dvw.js';
+import { aBytes, generarDVW, nombreArchivo, sinHuecos } from '../www/js/dvw.js';
 import { resumen } from '../www/js/estadisticas.js';
 import { parsearDVW } from '../../pc/src/utils/dvw-import.js';
 import { anotar, en, partidoPrueba } from './util.js';
@@ -70,6 +70,14 @@ test('el tiempo cuenta desde el primer saque en la hora y en los segundos', () =
   assert.equal(saques[1][7], '00.00.20');
   assert.equal(saques[1][12], '20');
   assert.ok(filas.every((c) => /^\d\d\.\d\d\.\d\d$/.test(c[7])));
+});
+
+test('restar un segundo deja el primer saque en cero y el archivo empieza por &', () => {
+  const p = partidoCorto();
+  const segundos = (o) => generarDVW(p, o).split('[3SCOUT]\r\n')[1].split('\r\n').filter((l) => /^.\d\d[SREA]/.test(l)).map((l) => Number(l.split(';')[12]));
+  assert.deepEqual(segundos({ adelanto: true }), segundos().map((s) => Math.max(0, s - 1)));
+  assert.equal(segundos({ adelanto: true })[0], 0);
+  assert.match(nombreArchivo(p, 'dvw'), /^&2026-12-26 .*\.dvw$/);
 });
 
 test('la llamada del central va en la colocación y KE cuando no entra', () => {

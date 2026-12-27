@@ -1,4 +1,5 @@
-import { iniciar } from './almacen.js';
+import { ajustes as leerAjustes, iniciar } from './almacen.js';
+import { aplicarTema } from './tema.js';
 import { cerrarHojas, cerrarUltimaHoja } from './ui.js';
 import inicio from './vistas/inicio.js';
 import equipo from './vistas/equipo.js';
@@ -28,6 +29,7 @@ function volver() {
 }
 
 await iniciar();
+aplicarTema(leerAjustes().tema);
 ir('inicio');
 
 const { App, StatusBar, KeepAwake } = window.Capacitor?.Plugins || {};

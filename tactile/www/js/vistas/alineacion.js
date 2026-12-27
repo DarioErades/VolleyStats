@@ -1,6 +1,6 @@
 import * as almacen from '../almacen.js';
 import { rival } from '../geometria.js';
-import { calcularEstado, jugadorDe, nombreCorto, posiblesLiberos } from '../partido.js';
+import { calcularEstado, jugadorDe as buscarJugador, rolDe, nombreCorto, posiblesLiberos } from '../partido.js';
 import { alTocar, aviso, esc, icono, tinta } from '../ui.js';
 
 const ORDEN_51 = ['Colocador', 'Receptor', 'Central', 'Opuesto', 'Receptor', 'Central'];
@@ -21,11 +21,16 @@ function rellenar(jugadores) {
 export default function alineacion(app, { id }, ir) {
   const partido = almacen.partido(id);
   const estado = calcularEstado(partido);
+  const jugadorDe = (eq, d) => {
+    const j = buscarJugador(partido, eq, d);
+    return j && { ...j, rol: rolDe(partido, eq, d, estado.roles[eq]) };
+  };
   const anterior = partido.eventos.filter((e) => e.t === 'set').at(-1);
   const inicial = (eq) => {
     if (anterior) {
       const { jugadores, libero, liberoSaque = libero, colocador } = anterior[eq];
-      return { jugadores: [...jugadores], libero, liberoSaque, colocador: colocador ?? null };
+      const sigue = rolDe(partido, eq, colocador, estado.roles[eq]) === 'Colocador' || !Object.keys(estado.roles[eq]).length;
+      return { jugadores: [...jugadores], libero, liberoSaque, colocador: sigue ? colocador ?? null : null };
     }
     const liberos = partido.equipos[eq].jugadores.filter((j) => j.rol === 'Líbero').map((j) => j.dorsal);
     return { jugadores: rellenar(partido.equipos[eq].jugadores), libero: liberos[0] || null, liberoSaque: liberos[1] || liberos[0] || null, colocador: null };
@@ -33,17 +38,17 @@ export default function alineacion(app, { id }, ir) {
   const datos = { L: inicial('L'), V: inicial('V'), saca: anterior ? rival(anterior.saca) : 'L', hueco: null };
 
   // Con un solo Colocador entre los seis no hay nada que elegir
-  const colocadores = (eq) => datos[eq].jugadores.filter((d) => jugadorDe(partido, eq, d)?.rol === 'Colocador');
+  const colocadores = (eq) => datos[eq].jugadores.filter((d) => jugadorDe(eq, d)?.rol === 'Colocador');
   const colocador = (eq) => {
     const { jugadores, colocador: elegido } = datos[eq];
     return jugadores.includes(elegido) ? elegido : colocadores(eq)[0] ?? jugadores[0];
   };
   const chipDe = (accion, eq, d, si, extra = '') =>
-    `<button class="chip ${si ? 'si' : ''}" data-a="${accion}" data-eq="${eq}" data-dorsal="${d}" ${extra}><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`;
+    `<button class="chip ${si ? 'si' : ''}" data-a="${accion}" data-eq="${eq}" data-dorsal="${d}" ${extra}><b>${d}</b> ${esc(nombreCorto(jugadorDe(eq, d)))}</button>`;
 
   const casilla = (eq, pos) => {
     const dorsal = datos[eq].jugadores[pos - 1];
-    const j = jugadorDe(partido, eq, dorsal);
+    const j = jugadorDe(eq, dorsal);
     const elegida = datos.hueco?.eq === eq && datos.hueco.pos === pos;
     const { color } = partido.equipos[eq];
     return `<button class="casilla ${elegida ? 'si' : ''}" data-a="hueco" data-eq="${eq}" data-pos="${pos}">
