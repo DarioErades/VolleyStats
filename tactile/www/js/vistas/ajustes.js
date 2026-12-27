@@ -53,8 +53,10 @@ export default function ajustes(app, { id }, ir) {
         a().trazo === 'arrastrar' ? opcion('pausa', 'Parada que cuenta como toque', [[150, 'Corta'], [250, 'Media'], [400, 'Larga']], 'Sirve para marcar un toque que sigue recto.') : '',
         a().trazo !== 'arrastrar' ? interruptor('finAutomatico', 'Abrir el fin del punto si un saque o un ataque cae fuera') : '',
         interruptor('vibrar', 'Vibrar al anotar cada toque')),
+      grupo('Tiempo', interruptor('restarSegundo', 'Restar 1 segundo a las acciones', 'Todas menos el primer saque del partido, que sigue en 00:00:00. Se nota en pantalla y en el .dvw, también en los partidos ya hechos.')),
       grupo('Primer tiempo del central',
-        interruptor('central', 'Apuntar a qué entra el central', `Antes del ataque, ${a().trazo === 'clics' ? 'doble clic' : 'un toque'} en la pista: K1 corta delante, K2 corta atrás o K7 alma. Si no tocas nada queda como que no ha entrado (KE).${a().trazo === 'arrastrar' ? ' Mientras falte el ataque puedes levantar el dedo sin que acabe el punto.' : ''}`),
+        interruptor('central', 'Apuntar a qué entra el central', `Antes del ataque, ${a().trazo === 'clics' ? 'doble clic' : 'un toque'} en la pista: K1 corta delante, K2 corta atrás o K7 alma, según la zona donde tocas. Si no tocas nada queda como que no ha entrado (KE).${a().trazo === 'arrastrar' ? ' Mientras falte el ataque puedes levantar el dedo sin que acabe el punto.' : ''}`),
+        a().central ? interruptor('marcasCentral', 'Enseñar K1, K2 y K7 en la pista', 'Si lo quitas se apunta igual, por la zona donde tocas respecto al colocador.') : '',
         a().central && a().trazo !== 'clics' ? opcion('dobleClic', 'Se apunta con', [[false, 'Un clic'], [true, 'Doble clic']]) : '')
     ],
     valorar: () => [
@@ -67,6 +69,7 @@ export default function ajustes(app, { id }, ir) {
       grupo('Pista',
         opcion('rejilla', 'Zonas dibujadas', [['letras', 'Zonas y A B C D'], ['numeros', 'Solo zonas'], ['nada', 'Ninguna']], 'En recepción y defensa siempre salen los símbolos.'),
         interruptor('soloUltimos', 'Ver solo las dos últimas líneas', 'La última acción normal y la anterior muy clara. Si lo quitas se ven todas las de la jugada.'),
+        interruptor('animar', 'Animar a los jugadores', 'Si lo quitas pasan a su sitio de golpe, sin deslizarse, al recibir y al rotar.'),
         interruptor('nombres', 'Nombre debajo de cada jugador')),
       grupo('Códigos', interruptor('ocultarHuecos', 'Ocultar los ~~ de los códigos', 'Solo en pantalla. El .dvw los lleva siempre porque Data Volley los necesita.'))
     ],

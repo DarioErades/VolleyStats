@@ -132,6 +132,13 @@ input::placeholder { color: #8ba3a4; }
 .equipo-marcador.derecha { flex-direction: row-reverse; text-align: right; }
 .equipo-marcador .boton { padding: 0 12px; }
 .equipo-nombre { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; line-height: 1.2; }
+.equipo-nombre { text-align: left; min-height: 48px; }
+.derecha .equipo-nombre { text-align: right; }
+.equipo-nombre:disabled { opacity: 1; }
+.equipo-nombre small .ico { vertical-align: -2px; }
+.rotacion { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }
+.acciones.columna { flex-direction: column; }
+.acciones.columna .boton { justify-content: flex-start; }
 .derecha .equipo-nombre { grid-template-columns: 1fr auto; }
 .derecha .equipo-nombre .punto-color { order: 2; }
 .derecha .equipo-nombre small { order: 3; }
@@ -168,6 +175,7 @@ input::placeholder { color: #8ba3a4; }
 .central.si text { fill: #14211f; }
 #fichas { pointer-events: none; }
 .ficha { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+.sin-animar .ficha { transition: none; }
 .ficha .disco { stroke-width: 5; }
 .ficha .halo { fill: none; stroke: none; }
 .ficha.resaltada .halo { fill: rgba(255, 255, 255, .28); stroke: #fff; stroke-width: 6; }

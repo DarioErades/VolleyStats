@@ -96,6 +96,8 @@ export function calcularEstado(partido, hasta = partido.eventos.length) {
       if (ev.cuando !== 'recepcion') e.campo[ev.eq].liberoSaque = ev.dorsal;
     } else if (ev.t === 'rotar') {
       e.campo[ev.eq].jugadores = rotar(e.campo[ev.eq].jugadores, ev.sentido);
+    } else if (ev.t === 'orden') {
+      Object.assign(e.campo[ev.eq], { jugadores: [...ev.jugadores], colocador: ev.colocador });
     } else if (ev.t === 'saque') {
       e.saca = ev.eq;
     }
@@ -135,14 +137,16 @@ export function colocar(partido, eq, campo, { fase, sirve = false, primerAtaque 
   const orden = ordenEquipo(partido, eq, campo);
   const base = formacion({ fase, posColocador, orden, primerAtaque, sirve });
   const propia = partido.formaciones?.[eq]?.[`${fase}-${posColocador}`];
-  return propia && !sirve ? { ...base, ...propia } : base;
+  if (!propia) return base;
+  return sirve ? { ...base, ...propia, 1: base[1] } : { ...base, ...propia };
 }
 
 export const inicioPartido = (partido, enCurso = []) =>
   partido.eventos.find((e) => e.toques?.length)?.toques[0].hora || enCurso[0]?.hora || null;
 
-// Tiempo desde el primer saque, en segundos
-export const segundosDe = (inicio, hora) => (inicio && hora ? Math.max(0, Math.round((hora - inicio) / 1000)) : 0);
+// Tiempo desde el primer saque, en segundos. Con adelanto todo se resta menos ese saque, que sigue en 0
+export const segundosDe = (inicio, hora, adelanto = 0) =>
+  (inicio && hora ? Math.max(0, Math.round((hora - inicio) / 1000) - Number(adelanto)) : 0);
 export const reloj = (s, entre = ':') =>
   [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(entre);
 

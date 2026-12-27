@@ -76,11 +76,11 @@ function faseDe(toques, eq, estado) {
 }
 
 // Dónde está cada jugador en este momento de la jugada
-export function situar(partido, estado, toques = []) {
+export function situar(partido, estado, toques = [], fija = null) {
   const salida = { L: [], V: [] };
   for (const eq of ['L', 'V']) {
-    const fase = faseDe(toques, eq, estado);
-    const sirve = !toques.length && estado.saca === eq;
+    const fase = fija || faseDe(toques, eq, estado);
+    const sirve = !fija && !toques.length && estado.saca === eq;
     const quienes = enPista(partido, eq, estado.campo[eq], estado.saca === eq);
     const primerAtaque = fase === 'ataque' && !toques.some((t) => t.f === 'A');
     const sitios = colocar(partido, eq, estado.campo[eq], { fase: fase === 'saque' ? 'defensa' : fase, sirve, primerAtaque });

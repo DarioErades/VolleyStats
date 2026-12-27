@@ -34,7 +34,7 @@ export function revisarPunto({ partido, estado, toques, gana, titulo = 'Fin del 
     };
     hoja.cuerpo.innerHTML = `<div class="ganadores">${boton('L')}${boton('V')}</div>
       ${lista.length ? `<ol class="toques">${lista.map((t, i) => `<li>
-        <button class="toque-jugador" data-a="detalle" data-i="${i}" aria-label="Cambiar jugador y detalles">${dorsalHtml(partido, t)}<span><b>${FUNDAMENTOS[t.f]}</b><small>${[reloj(segundosDe(inicio, t.hora)), esc(nombreCorto(jugadorDe(partido, t.eq, t.j))), codigoVisible(codigoToque(lista, i, v[i]))].filter(Boolean).join(' · ')}</small></span></button>
+        <button class="toque-jugador" data-a="detalle" data-i="${i}" aria-label="Cambiar jugador y detalles">${dorsalHtml(partido, t)}<span><b>${FUNDAMENTOS[t.f]}</b><small>${[reloj(segundosDe(inicio, t.hora, ajustes().restarSegundo)), esc(nombreCorto(jugadorDe(partido, t.eq, t.j))), codigoVisible(codigoToque(lista, i, v[i]))].filter(Boolean).join(' · ')}</small></span></button>
         ${t.f === 'A' ? `<select data-golpe="${i}" aria-label="Golpe del ataque">${Object.entries(GOLPES).map(([k, x]) => `<option value="${k}" ${k === (t.golpe || 'H') ? 'selected' : ''}>${x}</option>`).join('')}</select>` : ''}
         <div class="valores">${botonesValor(t, v[i], i)}</div>
         <button class="boton cuadrado" data-a="detalle" data-i="${i}" aria-label="Más detalles">${icono('editar')}</button>

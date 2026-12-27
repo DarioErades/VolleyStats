@@ -3,7 +3,7 @@ import { calcularEstado } from './partido.js';
 
 const ALMACENES = ['partidos', 'equipos', 'ajustes'];
 const DE_SERIE = {
-  id: 'ajustes', trazo: 'soltar', pausa: 250, central: true, dobleClic: false, finAutomatico: true, vibrar: true,
+  id: 'ajustes', trazo: 'soltar', pausa: 250, central: true, marcasCentral: true, restarSegundo: false, animar: true, dobleClic: false, finAutomatico: true, vibrar: true,
   ocultarHuecos: true, rejilla: 'letras', soloUltimos: true, nombres: true, mejorDe: 5, puntosSet: 25, puntosUltimo: 15,
   criterio: CRITERIO
 };

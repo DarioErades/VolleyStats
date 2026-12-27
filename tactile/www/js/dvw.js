@@ -90,7 +90,7 @@ function faseAtaque(toques, i, saca) {
   return toques.slice(0, i).some((x) => x.f === 'A') ? 's' : 'r';
 }
 
-function lineasScout(partido) {
+function lineasScout(partido, adelanto) {
   const lineas = [];
   const inicio = inicioPartido(partido);
   let hora = inicio;
@@ -98,7 +98,7 @@ function lineasScout(partido) {
     hora = ms || hora;
     const L = estado.campo.L;
     const V = estado.campo.V;
-    const segundos = segundosDe(inicio, hora);
+    const segundos = segundosDe(inicio, hora, adelanto);
     lineas.push([
       codigo, punto, ataque, '', ...coord, reloj(segundos, '.'), estado.set,
       posicionColocador(L), posicionColocador(V), 1, segundos, '', ...L.jugadores, ...V.jugadores, ''
@@ -124,6 +124,10 @@ function lineasScout(partido) {
       }
     } else if (ev.t === 'tiempo') {
       fila(`${SIGNO[ev.eq]}T`, antes, { ms });
+    } else if (ev.t === 'orden') {
+      const { colocador } = despues.campo[ev.eq];
+      if (colocador !== antes.campo[ev.eq].colocador) fila(`${SIGNO[ev.eq]}P${dos(colocador)}`, despues, { ms });
+      fila(`${SIGNO[ev.eq]}z${posicionColocador(despues.campo[ev.eq])}`, despues, { ms });
     } else if (ev.t === 'rotar') {
       fila(`${SIGNO[ev.eq]}z${posicionColocador(despues.campo[ev.eq])}`, despues, { ms });
     } else if (ev.t === 'punto') {
@@ -185,6 +189,7 @@ function lineasJugadores(partido, eq, desde) {
   for (const e of partido.eventos) {
     if (e.t === 'set') set++;
     if (e.t === 'cambio' && e.eq === eq) (entradas[set] ||= new Set()).add(e.entra);
+    if (e.t === 'orden' && e.eq === eq) e.jugadores.forEach((d) => (entradas[set] ||= new Set()).add(d));
     if (e.t === 'libero' && e.eq === eq && e.dorsal) (entradas[set] ||= new Set()).add(e.dorsal);
   }
   const jugadores = [...partido.equipos[eq].jugadores].sort((a, b) => a.dorsal - b.dorsal);
@@ -201,7 +206,7 @@ function lineasJugadores(partido, eq, desde) {
   });
 }
 
-export function generarDVW(partido) {
+export function generarDVW(partido, { adelanto = 0 } = {}) {
   const final = calcularEstado(partido);
   const ahora = new Date();
   const sello = `${fechaDV(ahora.toISOString().slice(0, 10))} ${horaTexto(ahora)}`;
@@ -211,7 +216,7 @@ export function generarDVW(partido) {
     const e = partido.equipos[eq];
     return `${limpio(e.nombre).replace(/\s/g, '').slice(0, 3).toUpperCase()};${limpio(e.nombre)};${final.sets[eq]};${limpio(e.entrenador)};;${colorDV(e.color)};`;
   };
-  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.3.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
+  const firma = (tipo) => [`${tipo}-DAY: ${sello}`, `${tipo}-IDP: DVW`, `${tipo}-PRG: Tactile Stats`, `${tipo}-REL: 0.4.0`, `${tipo}-VER: `, `${tipo}-NAM: `];
 
   return [
     '[3DATAVOLLEYSCOUT]', 'FILEFORMAT: 2.0', ...firma('GENERATOR'), ...firma('LASTCHANGE'),
@@ -228,7 +233,7 @@ export function generarDVW(partido) {
     ...Object.entries(NOMBRES_LLAMADA).map(([c, t]) => `${c};;${t};;16711680;3949;4454;4958;;;`),
     '[3WINNINGSYMBOLS]', '=~~~#~~~=~~~~~~~=/~~#~~~=/~~#~~~=~~~~~~~=~~~~~~~=~~~~~~~',
     '[3RESERVE]', '[3VIDEO]',
-    '[3SCOUT]', ...lineasScout(partido), ''
+    '[3SCOUT]', ...lineasScout(partido, adelanto), ''
   ].join('\r\n');
 }
 
@@ -247,5 +252,5 @@ export function aBytes(texto) {
 
 export function nombreArchivo(partido, extension) {
   const parte = (s) => limpio(s).normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '-') || 'equipo';
-  return `${partido.fecha} ${parte(partido.equipos.L.nombre)}-${parte(partido.equipos.V.nombre)}.${extension}`;
+  return `${extension === 'dvw' ? '&' : ''}${partido.fecha} ${parte(partido.equipos.L.nombre)}-${parte(partido.equipos.V.nombre)}.${extension}`;
 }

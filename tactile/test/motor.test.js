@@ -221,6 +221,29 @@ test('equipo sin nombres ni puestos: la rotación funciona solo con dorsales', (
 
 const AL_BLOQUEO = [SAQUE, RECIBE_BIEN, [en('V', 5.2, 0.8), en('V', 1, 2.4)], [en('V', 1, 2.4), en('L', 8, 0.3)]];
 
+test('una colocación arrastrada vale todo el partido para esa rotación, también con el equipo sacando', () => {
+  const p = partidoPrueba();
+  p.formaciones.V['recepcion-1'] = { 5: { u: 1, d: 8 } };
+  p.formaciones.L['defensa-1'] = { 1: { u: 5, d: 5 }, 3: { u: 6, d: 2 } };
+  const sitio = (eq, pos, ...resto) => situar(p, calcularEstado(p), ...resto)[eq].find((j) => j.pos === pos).p;
+  assert.deepEqual(sitio('V', 5), en('V', 1, 8));
+  assert.deepEqual(sitio('L', 3), en('L', 6, 2));
+  assert.deepEqual(sitio('L', 1), en('L', 7.6, 9.9));
+  const { toques } = jugar(p, SAQUE);
+  assert.deepEqual(sitio('L', 1, toques), en('L', 5, 5));
+  p.eventos.push({ ...p.eventos[0] });
+  assert.deepEqual(sitio('V', 5), en('V', 1, 8));
+});
+
+test('corregir la rotación cambia las posiciones y se conserva al rotar', () => {
+  const p = partidoPrueba();
+  p.eventos.push({ t: 'orden', eq: 'V', jugadores: [12, 11, 13, 14, 15, 16], colocador: 11 });
+  assert.equal(calcularEstado(p).campo.V.colocador, 11);
+  p.eventos.push({ t: 'punto', gana: 'V', toques: [] });
+  assert.deepEqual(calcularEstado(p).campo.V.jugadores, [11, 13, 14, 15, 16, 12]);
+  assert.match(generarDVW(p), /az2;/);
+});
+
 test('rejuego: tras atacar al bloqueo defiende el mismo equipo desde donde atacó', () => {
   const { toques } = jugar(partidoPrueba(), ...AL_BLOQUEO, [en('V', 1, 2.4), en('V', 5.2, 1)], [en('V', 5.2, 1), en('V', 8, 2.4)]);
   assert.equal(toques.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB VD VE');
