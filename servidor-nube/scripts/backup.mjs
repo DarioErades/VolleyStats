@@ -15,7 +15,7 @@ if (!fs.existsSync(rutaDb)) {
 }
 
 fs.mkdirSync(dirBackups, { recursive: true });
-const marca = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15);
+const marca = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 const destino = path.join(dirBackups, `nube-${marca}.db`);
 
 const db = new DatabaseSync(rutaDb);
