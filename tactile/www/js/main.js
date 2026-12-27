@@ -1,4 +1,5 @@
 import { ajustes as leerAjustes, iniciar } from './almacen.js';
+import { iniciarDirecto } from './directo.js';
 import { aplicarTema } from './tema.js';
 import { cerrarHojas, cerrarUltimaHoja } from './ui.js';
 import inicio from './vistas/inicio.js';
@@ -29,6 +30,7 @@ function volver() {
 }
 
 await iniciar();
+iniciarDirecto();
 aplicarTema(leerAjustes().tema);
 ir('inicio');
 

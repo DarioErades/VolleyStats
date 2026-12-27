@@ -1,6 +1,6 @@
 {
   "name": "tactile-stats",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "Tactile Stats: estadística de voleibol al estilo Data Volley dibujando la jugada en la tablet",
   "type": "module",
