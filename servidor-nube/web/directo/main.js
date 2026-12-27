@@ -30,13 +30,15 @@ function entrada(error = '', codigo = '') {
   conexion?.cerrar();
   conexion = red = datos = null;
   app.className = 'entrada';
-  app.innerHTML = `<form><h1>El partido, en directo</h1><p>Escribe el código de 8 letras que sale en Tactile Stats, en «Directo para el entrenador».</p>
-    <label>Código<input name="codigo" value="${esc(codigo)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="ABCD 2345" required ${codigo ? '' : 'autofocus'}></label>
-    ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="principal">Ver el partido</button></form>`;
-  app.querySelector('form').onsubmit = (e) => {
+  app.innerHTML = `<form><h1>El partido, en directo</h1><p>Escribe el código que sale en la tablet que anota, en Tactile Stats.</p>
+    <label>Código<input name="codigo" value="${esc(codigo)}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC234" required ${codigo ? '' : 'autofocus'}></label>
+    ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}<button class="principal">Ver el partido</button><a href="/#/acceso">Entrar con mi cuenta</a></form>`;
+  const form = app.querySelector('form');
+  form.codigo.oninput = () => { if (limpiar(form.codigo.value).length === 6) form.requestSubmit(); };
+  form.onsubmit = (e) => {
     e.preventDefault();
     const c = limpiar(e.target.codigo.value);
-    if (c.length !== 8) return entrada('El código tiene 8 letras y números.', c);
+    if (c.length !== 6) return entrada('El código tiene 6 letras y números.', c);
     history.replaceState(null, '', `#${c}`);
     empezar(c);
   };
@@ -106,7 +108,7 @@ function marcador(c) {
   const [luz, texto] = situacion();
   const estado = `<div class="mandos-cab"><span class="luz ${luz}">${texto}</span>
     <button class="cuadrado" data-a="tema" aria-label="Tema claro u oscuro">${icono('tema')}</button><button class="cuadrado" data-a="salir" aria-label="Usar otro código">${icono('salir')}</button></div>`;
-  if (!c) return `<div class="titulo"><b>${esc(red?.club || 'VolleyStats')}</b></div>${estado}`;
+  if (!c) return `<div class="titulo"><b>VolleyStats</b></div>${estado}`;
   const { estado: e, partido, eq } = c;
   const lado = (x, clase) => `<div class="lado ${clase}"><button data-a="equipo" data-v="${x}" class="${x === eq ? 'si' : ''}" aria-pressed="${x === eq}"><i class="equipo-color" style="background:${esc(partido.equipos[x].color)}"></i><b>${esc(partido.equipos[x].nombre)}</b></button>
     <span class="saca">${e.saca === x && !e.setTerminado ? icono('balon', 22) : ''}</span><strong>${e.puntos[x]}</strong></div>`;

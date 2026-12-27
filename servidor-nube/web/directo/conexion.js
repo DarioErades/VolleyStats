@@ -5,7 +5,7 @@ const SIN_LATIDO = 50_000;
 // Mantiene el partido al día: aplica lo que llega y, si se ha perdido algo, lo pide entero
 export function conectar(codigo, avisar) {
   const ruta = `/api/directo/${encodeURIComponent(codigo)}`;
-  const e = { partidos: [], doc: null, elegido: null, conectado: false, club: '' };
+  const e = { partidos: [], doc: null, elegido: null, conectado: false };
   let fuente = null;
   let ultimo = Date.now();
   let cargando = false;
@@ -49,7 +49,7 @@ export function conectar(codigo, avisar) {
     ultimo = Date.now();
     fuente = new EventSource(`${ruta}/flujo`);
     recibir('latido', () => {});
-    recibir('lista', ({ club, partidos }) => { Object.assign(e, { club, partidos }); cargar(); });
+    recibir('lista', ({ partidos }) => { e.partidos = partidos; cargar(); });
     recibir('cambio', (c) => {
       const previa = e.partidos.find((p) => p.uid === c.uid);
       if (!previa && !c.ficha) return abrir();

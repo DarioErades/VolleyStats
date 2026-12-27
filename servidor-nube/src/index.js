@@ -679,30 +679,30 @@ const directo = crearDirecto({ db, fallo, ahora });
 const uidDirecto = (uid) => (UID_VALIDO.test(uid) ? uid : fallo(400, 'Partido no válido'));
 
 // Solo cuentan los fallos: una pantalla que se reconecta con su código bueno no se bloquea nunca
-function clubPorCodigo(req, codigo) {
+function tabletPorCodigo(req, codigo) {
   const clave = `directo:${ipDe(req)}`;
   if (superado(clave, 30)) fallo(429, 'Demasiados intentos, espera unos minutos');
-  try { return directo.clubDe(codigo); } catch (e) { limitar(clave, 30); throw e; }
+  try { return directo.tabletConCodigo(codigo); } catch (e) { limitar(clave, 30); throw e; }
 }
+const tabletDe = (req) => directo.tabletDe(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1]);
 
-ruta('GET', '/api/clubs/:id/directo', (req, { id }) => {
-  const m = miembro(usuarioDe(req), id);
-  return { codigo: directo.codigoDe(m.id), partidos: directo.lista(m.id) };
+ruta('POST', '/api/directo', (req) => {
+  if (!limitar(`directo-alta:${ipDe(req)}`, 20)) fallo(429, 'Demasiados intentos, espera unos minutos');
+  return directo.alta();
 });
 
-ruta('POST', '/api/clubs/:id/directo/codigo', (req, { id }) => ({ codigo: directo.codigoDe(miembro(usuarioDe(req), id, true).id, true) }));
+ruta('POST', '/api/directo/codigo', (req) => directo.cambiarCodigo(tabletDe(req)));
 
-ruta('POST', '/api/clubs/:id/directo/:uid', async (req, { id, uid }) => {
-  const m = miembro(usuarioDe(req), id);
-  const c = await leerCuerpo(req, 6 * 1024 * 1024);
-  return directo.publicar(m.id, uidDirecto(uid), c);
+ruta('POST', '/api/directo/partidos/:uid', async (req, { uid }) => {
+  const tablet = tabletDe(req);
+  return directo.publicar(tablet, uidDirecto(uid), await leerCuerpo(req, 6 * 1024 * 1024));
 });
 
-ruta('DELETE', '/api/clubs/:id/directo/:uid', (req, { id, uid }) => directo.borrar(miembro(usuarioDe(req), id, true).id, uidDirecto(uid)));
+ruta('DELETE', '/api/directo/partidos/:uid', (req, { uid }) => directo.borrar(tabletDe(req), uidDirecto(uid)));
 
-ruta('GET', '/api/directo/:codigo/flujo', (req, { codigo }, _url, res) => directo.abrirFlujo(req, res, clubPorCodigo(req, codigo)));
+ruta('GET', '/api/directo/:codigo/flujo', (req, { codigo }, _url, res) => directo.abrirFlujo(req, res, tabletPorCodigo(req, codigo)));
 
-ruta('GET', '/api/directo/:codigo/partidos/:uid', (req, { codigo, uid }) => directo.partido(clubPorCodigo(req, codigo).id, uidDirecto(uid)));
+ruta('GET', '/api/directo/:codigo/partidos/:uid', (req, { codigo, uid }) => directo.partido(tabletPorCodigo(req, codigo), uidDirecto(uid)));
 
 // ---------- estáticos ----------
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };

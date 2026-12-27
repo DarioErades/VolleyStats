@@ -2,7 +2,6 @@
 import { api } from '../api.js';
 import { estado, cargarYo, cargarClub, club, equipos } from '../estado.js';
 import { esc, toast, fFecha } from '../util.js';
-import { qrSVG } from '../../lib/tactile/qr.js';
 
 const TIPO = { web: 'Navegador', escritorio: 'VolleyStats escritorio', tablet: 'VolleyStats Tablet' };
 const hace = (t) => {
@@ -15,14 +14,13 @@ const hace = (t) => {
 
 export async function vistaClub(cont, ctx) {
   const c = club();
-  const [info, sesiones, directo] = await Promise.all([api('GET', `/api/clubs/${c.id}`), api('GET', '/api/sesiones'), api('GET', `/api/clubs/${c.id}/directo`)]);
-  const enlaceDirecto = `${location.origin}/directo#${directo.codigo}`;
+  const [info, sesiones] = await Promise.all([api('GET', `/api/clubs/${c.id}`), api('GET', '/api/sesiones')]);
   const admin = info.rol === 'admin';
   cont.innerHTML = `<div class="titulo-vista"><div><h1>${esc(info.nombre)}</h1><p>${info.miembros.length} miembros · ${estado.resumen?.partidos.length ?? 0} partidos en la nube</p></div></div>
     <div class="rejilla r2">
       <div class="tarjeta">
         <h3>Vincular un dispositivo</h3>
-        <p class="muted" style="margin:-6px 0 14px">En la app de escritorio (Ajustes de pista → Nube) o en la tablet (Ajustes → Nube) elige <b>Vincular con código</b>, o en Tactile Stats (Ajustes → Directo), y escribe este código. Caduca en 15 minutos y sirve una sola vez.</p>
+        <p class="muted" style="margin:-6px 0 14px">En la app de escritorio (Ajustes de pista → Nube) o en la tablet (Ajustes → Nube) elige <b>Vincular con código</b> y escribe este código. Caduca en 15 minutos y sirve una sola vez.</p>
         <div id="codigo-disp"><button class="btn btn-primario" id="btn-codigo">Generar código</button></div>
         <p class="muted" style="font-size:12px;margin:14px 0 0">Servidor: <span class="mono">${esc(location.origin)}</span></p>
       </div>
@@ -33,17 +31,6 @@ export async function vistaClub(cont, ctx) {
           <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-sm" id="btn-copiar">Copiar</button><button class="btn btn-sm" id="btn-nuevo-codigo">Cambiar código</button></div>`
         : '<p class="muted">Solo los administradores ven el código de invitación.</p>'}
       </div>
-    </div>
-
-    <div class="tarjeta seccion"><h3>Directo para el entrenador</h3>
-      <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center">
-        ${qrSVG(enlaceDirecto, 150)}
-        <div style="flex:1;min-width:260px"><p class="muted" style="margin:0 0 10px">Escanéalo con la tablet del entrenador, o entra en <b>${esc(location.host)}/directo</b> y escribe el código. Quien lo tenga ve los partidos en directo de Tactile Stats sin necesitar cuenta.</p>
-          <div class="codigo-grande" style="font-size:24px">${esc(directo.codigo)}</div>
-          <div style="display:flex;gap:8px;margin-top:12px"><a class="btn btn-sm" href="${esc(enlaceDirecto)}" target="_blank" rel="noopener">Abrir</a>${admin ? '<button class="btn btn-sm" id="btn-codigo-directo">Cambiar código</button>' : ''}</div></div>
-      </div>
-      ${directo.partidos.length ? `<div class="dispositivos" style="margin-top:16px">${directo.partidos.map((p) => `<div class="dispositivo"><div><b>${esc(p.equipos.L.nombre)} - ${esc(p.equipos.V.nombre)}</b><br><span class="muted" style="font-size:12px">${fFecha(p.fecha)} · ${p.marcador.sets.L}-${p.marcador.sets.V} · último dato ${hace(p.actualizado)}</span></div>
-        ${admin ? `<button class="btn btn-sm btn-peligro" data-borrar-directo="${esc(p.uid)}">Borrar</button>` : ''}</div>`).join('')}</div>` : ''}
     </div>
 
     <div class="rejilla r2 seccion">
@@ -97,14 +84,6 @@ export async function vistaClub(cont, ctx) {
     if (!confirm('El código actual dejará de funcionar. ¿Seguir?')) return;
     try { await api('PATCH', `/api/clubs/${c.id}`, { nuevoCodigo: true }); recargar(); } catch (e) { toast(e.message, 'bad'); }
   });
-  cont.querySelector('#btn-codigo-directo')?.addEventListener('click', async () => {
-    if (!confirm('Las tablets que usan el código actual dejarán de ver el directo hasta que pongan el nuevo. ¿Seguir?')) return;
-    try { await api('POST', `/api/clubs/${c.id}/directo/codigo`); recargar(); } catch (e) { toast(e.message, 'bad'); }
-  });
-  cont.querySelectorAll('[data-borrar-directo]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('El partido se quita de esta web. En la tablet que lo anotó no se borra. ¿Seguir?')) return;
-    try { await api('DELETE', `/api/clubs/${c.id}/directo/${encodeURIComponent(b.dataset.borrarDirecto)}`); recargar(); } catch (e) { toast(e.message, 'bad'); }
-  }));
   cont.querySelectorAll('[data-fusionar-de]').forEach((sel) => sel.addEventListener('change', async () => {
     if (!sel.value) return;
     const de = equipos().find((x) => x.uid === sel.dataset.fusionarDe);

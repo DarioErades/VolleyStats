@@ -31,6 +31,7 @@ b, strong, td { font-variant-numeric: tabular-nums; }
 .entrada form { width: min(440px, 100%); display: grid; gap: 18px; }
 .entrada h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.02em; }
 .entrada p { color: var(--text-2); } .entrada .error { color: var(--mal); font-weight: 600; }
+.entrada a { justify-self: center; padding: 10px; color: var(--text-2); }
 .entrada label { display: grid; gap: 8px; font-weight: 600; }
 .entrada input { height: 68px; width: 100%; border-radius: 12px; border: 2px solid var(--border); background: var(--card); padding: 0 18px; font: 700 30px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .principal { min-height: 56px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 18px; }

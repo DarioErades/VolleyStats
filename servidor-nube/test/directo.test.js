@@ -11,7 +11,7 @@ import { resumen } from '../../tactile/www/js/estadisticas.js';
 
 const PUERTO = 39872;
 const BASE = `http://127.0.0.1:${PUERTO}`;
-let proc; let dir; let token; let club; let codigo;
+let proc; let dir; let token; let codigo;
 
 async function api(metodo, ruta, cuerpo, t = token) {
   const r = await fetch(BASE + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
@@ -27,9 +27,7 @@ before(async () => {
     try { if ((await fetch(`${BASE}/api/salud`)).ok) break; } catch { /* aún arrancando */ }
     await new Promise((r) => setTimeout(r, 100));
   }
-  token = (await api('POST', '/api/registro', { email: 'd@x.es', password: 'secreta123' }, null)).token;
-  club = (await api('POST', '/api/clubs', { nombre: 'CV Norte' })).id;
-  ({ codigo } = await api('GET', `/api/clubs/${club}/directo`));
+  ({ token, codigo } = await api('POST', '/api/directo', null, null));
 });
 after(async () => {
   await new Promise((r) => { proc.once('exit', r); proc.kill(); });
@@ -65,7 +63,7 @@ async function escuchar(c) {
 
 test('el entrenador recibe solo lo que cambia y acaba con el mismo partido', async () => {
   const p = partidoPrueba();
-  const ruta = `/api/clubs/${club}/directo/${p.id}`;
+  const ruta = `/api/directo/partidos/${p.id}`;
   const pantalla = await escuchar(codigo.toLowerCase());
   assert.deepEqual((await pantalla.siguiente('lista')).partidos, []);
 
@@ -101,7 +99,7 @@ test('el entrenador recibe solo lo que cambia y acaba con el mismo partido', asy
 
 test('rechaza datos raros y limpia lo que se enseña', async () => {
   const p = partidoPrueba();
-  const ruta = `/api/clubs/${club}/directo/${p.id}`;
+  const ruta = `/api/directo/partidos/${p.id}`;
   p.equipos.L.color = '"><script>';
   const { cuerpo } = prepararEnvio(p, null);
   await api('POST', ruta, cuerpo);
@@ -114,12 +112,15 @@ test('rechaza datos raros y limpia lo que se enseña', async () => {
 });
 
 test('solo entra quien tiene el código y al cambiarlo se corta', async () => {
-  const otro = (await api('POST', '/api/registro', { email: 'otro@x.es', password: 'secreta123' }, null)).token;
-  await assert.rejects(api('GET', `/api/clubs/${club}/directo`, null, otro), { status: 404 });
-  assert.equal((await escuchar('ZZZZ2222')).estado, 404);
+  const otra = await api('POST', '/api/directo', null, null);
+  assert.match(otra.codigo, /^[A-Z2-9]{6}$/);
+  const ajena = await escuchar(otra.codigo);
+  assert.deepEqual((await ajena.siguiente('lista')).partidos, []);
+  ajena.cerrar();
+  assert.equal((await escuchar('ZZZ222')).estado, 404);
   const pantalla = await escuchar(codigo);
   await pantalla.siguiente('lista');
-  const nuevo = await api('POST', `/api/clubs/${club}/directo/codigo`);
+  const nuevo = await api('POST', '/api/directo/codigo');
   assert.notEqual(nuevo.codigo, codigo);
   assert.equal(await pantalla.siguiente('cambio'), null);
   assert.equal((await escuchar(codigo)).estado, 404);

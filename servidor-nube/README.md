@@ -20,13 +20,14 @@ Servidor de sincronización multi-dispositivo y portal web de estadísticas de *
 
 ## Directo para el entrenador
 
-1. En la web, **Club y dispositivos → Generar código**.
-2. En Tactile Stats, **Ajustes → Directo → Vincular** y se escribe ese código.
-3. La tablet del entrenador escanea el QR que aparece (o entra en `/directo` y escribe el código de 8 caracteres). No necesita cuenta y solo hace falta la primera vez.
+1. En Tactile Stats se pulsa el icono de directo de la pista (o **Ajustes → Directo**) y sale un código de 6 caracteres.
+2. La tablet del entrenador entra en la web y lo escribe, o escanea el QR. Queda recordado.
+
+Ninguna de las dos necesita cuenta: la tablet que anota se da de alta sola la primera vez.
 
 La tablet envía solo lo que cambia en cada toque y el servidor lo reparte por SSE. Sin conexión se sigue anotando y al volver se pone al día. Los filtros (set, jugador, fundamento, valoración, rotación, fase, momento, zonas, tipo de ataque...) se combinan entre sí y valen para todas las pestañas.
 
-Quien tenga el código ve los partidos en directo del club; se cambia en **Club y dispositivos** y el anterior deja de valer al momento.
+Quien tenga el código ve los partidos que emite esa tablet; con **Código nuevo** el anterior deja de valer al momento.
 
 ---
 

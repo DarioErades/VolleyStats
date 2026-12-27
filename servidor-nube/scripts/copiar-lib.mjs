@@ -13,7 +13,7 @@ MODULOS.forEach((m) => fs.copyFileSync(path.join(origen, m), path.join(destino, 
 
 // El directo calcula con los módulos de Tactile Stats: el entrenador ve los mismos números que la tablet que anota
 const origenTactile = path.join(raiz, '..', 'tactile', 'www', 'js');
-const TACTILE = ['geometria.js', 'criterio.js', 'formaciones.js', 'partido.js', 'jugada.js', 'dvw.js', 'estadisticas.js', 'qr.js'];
+const TACTILE = ['geometria.js', 'criterio.js', 'formaciones.js', 'partido.js', 'jugada.js', 'dvw.js', 'estadisticas.js'];
 fs.mkdirSync(path.join(destino, 'tactile'), { recursive: true });
 TACTILE.forEach((m) => fs.copyFileSync(path.join(origenTactile, m), path.join(destino, 'tactile', m)));
 console.log(`Copiados ${MODULOS.length + TACTILE.length} módulos a web/lib`);

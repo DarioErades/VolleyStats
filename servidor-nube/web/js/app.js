@@ -53,6 +53,7 @@ function cabecera(r, eq) {
           <div class="info">${esc(estado.yo?.usuario.nombre)}<br>${esc(estado.yo?.usuario.email)}</div>
           ${(estado.yo?.clubs || []).map((x) => `<button data-club="${x.id}">${x.id === c?.id ? `${icono('ok', 13)} ` : ''}${esc(x.nombre)}</button>`).join('')}
           <a href="#/club">Club y dispositivos</a>
+          <a href="/directo">Ver un partido en directo</a>
           <a href="#/clubs">Crear o unirse a un club</a>
           <button id="btn-recargar">Actualizar datos</button>
           <button id="btn-tema">Cambiar tema claro/oscuro</button>
@@ -90,6 +91,8 @@ function engancharCabecera() {
   });
 }
 
+const pantallaDeEntrenador = () => { try { return localStorage.getItem('directo.codigo'); } catch { return null; } };
+
 let renderId = 0;
 export async function render() {
   const id = ++renderId;
@@ -98,6 +101,7 @@ export async function render() {
   const mComp = /^\/compartir\/([^/]+)$/.exec(ruta);
   if (mComp) return vistaCompartir(app, decodeURIComponent(mComp[1]));
   if (!sesion.get()?.token) {
+    if (ruta === '/' && pantallaDeEntrenador()) return location.replace('/directo');
     if (ruta !== '/acceso') { location.hash = '#/acceso'; return; }
     return vistaAcceso(app, render);
   }
