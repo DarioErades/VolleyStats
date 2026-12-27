@@ -311,6 +311,7 @@ export async function initDatabase() {
   // cómo queda la acción: «En sistema», «Buena»... (ver utils/modos-playa.js)
   applyMigration(5, [{ table: 'acciones', column: 'detalle', definition: "TEXT DEFAULT ''" }]);
   applyMigration(6, [{ table: 'partidos', column: 'ia_config', definition: "TEXT DEFAULT ''" }]);
+  applyMigration(7, [{ table: 'partidos', column: 'video_inicio', definition: 'REAL DEFAULT 0' }]);
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_acciones_partido ON acciones(partido_id);
@@ -584,6 +585,7 @@ export async function initDatabasePista() {
     { table: 'acciones_pista', column: 'velocidad_colocacion', definition: "TEXT DEFAULT ''" },
     { table: 'acciones_pista', column: 'trayectoria_colocacion', definition: "TEXT DEFAULT ''" }
   ]);
+  applyMigration(11, [{ table: 'partidos_pista', column: 'video_inicio', definition: 'REAL DEFAULT 0' }]);
 
   return dbPista;
 }

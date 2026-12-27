@@ -1,5 +1,6 @@
 // Exportación e importación de partidos completos (pista y playa) para continuar el scouting
 // en otro ordenador, y resumen de marcador (sets + puntos) para la lista de partidos.
+import { normalizarInicio } from './minuto-partido.js';
 import { esFinSet, estadoTrasAcciones, setsGanados } from './marcador-playa.js';
 
 export const FORMATO_PARTIDO_PISTA = 'volleystats-partido-pista';
@@ -7,7 +8,7 @@ export const FORMATO_PARTIDO_PLAYA = 'volleystats-partido-playa';
 
 const CAMPOS_PARTIDO_PISTA = [
   'fecha', 'torneo', 'fase', 'equipo_nombre', 'rival_nombre',
-  'video_tipo', 'video_url', 'resultado', 'resultado_parciales',
+  'video_tipo', 'video_url', 'video_inicio', 'resultado', 'resultado_parciales',
   'notas', 'finalizado', 'llevar_rotaciones', 'rotaciones_iniciales',
   'calidad_ignorados', 'origen_uid', 'tiempo_jugado',
   'modo_scouting', 'rival_roster', 'rotaciones_rival', 'ia_config'
@@ -24,7 +25,7 @@ const CAMPOS_ACCION_PISTA = [
 
 const CAMPOS_PARTIDO_PLAYA = [
   'fecha', 'torneo', 'fase', 'jugador1_nombre', 'jugador2_nombre', 'jugador1_lado',
-  'video_tipo', 'video_url', 'resultado', 'notas', 'finalizado', 'ia_config'
+  'video_tipo', 'video_url', 'video_inicio', 'resultado', 'notas', 'finalizado', 'ia_config'
 ];
 
 const CAMPOS_ACCION_PLAYA = [
@@ -237,12 +238,12 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
   const partidoId = db.prepare(`
     INSERT INTO partidos_pista (
       fecha, torneo, fase, equipo_id, equipo_nombre, rival_nombre,
-      video_tipo, video_url, resultado, resultado_parciales, notas, finalizado,
+      video_tipo, video_url, video_inicio, resultado, resultado_parciales, notas, finalizado,
       carpeta_id, llevar_rotaciones, rotaciones_iniciales, calidad_ignorados,
       origen_uid, tiempo_jugado, modo_scouting, rival_equipo_id, rival_roster, rotaciones_rival, ia_config
     ) VALUES (
       @fecha, @torneo, @fase, @equipo_id, @equipo_nombre, @rival_nombre,
-      @video_tipo, @video_url, @resultado, @resultado_parciales, @notas, @finalizado,
+      @video_tipo, @video_url, @video_inicio, @resultado, @resultado_parciales, @notas, @finalizado,
       NULL, @llevar_rotaciones, @rotaciones_iniciales, @calidad_ignorados,
       @origen_uid, @tiempo_jugado, @modo_scouting, @rival_equipo_id, @rival_roster, @rotaciones_rival, @ia_config
     )
@@ -255,6 +256,7 @@ export function importarPartidoPista(db, payload, { resolverEquipo, insertarAcci
     rival_nombre: String(p.rival_nombre || 'Rival'),
     video_tipo,
     video_url,
+    video_inicio: normalizarInicio(p.video_inicio),
     resultado: String(p.resultado || ''),
     resultado_parciales: String(p.resultado_parciales || ''),
     notas: String(p.notas || ''),
@@ -362,10 +364,10 @@ export function importarPartidoPlaya(db, payload, { videoExiste = () => false } 
   const partidoId = db.prepare(`
     INSERT INTO partidos (
       fecha, torneo, fase, jugador1_nombre, jugador2_nombre, jugador1_lado,
-      video_tipo, video_url, resultado, notas, finalizado, ia_config, carpeta_id
+      video_tipo, video_url, video_inicio, resultado, notas, finalizado, ia_config, carpeta_id
     ) VALUES (
       @fecha, @torneo, @fase, @jugador1_nombre, @jugador2_nombre, @jugador1_lado,
-      @video_tipo, @video_url, @resultado, @notas, @finalizado, @ia_config, NULL
+      @video_tipo, @video_url, @video_inicio, @resultado, @notas, @finalizado, @ia_config, NULL
     )
   `).run({
     fecha: String(p.fecha || new Date().toISOString().slice(0, 10)),
@@ -376,6 +378,7 @@ export function importarPartidoPlaya(db, payload, { videoExiste = () => false } 
     jugador1_lado: String(p.jugador1_lado || ''),
     video_tipo,
     video_url,
+    video_inicio: normalizarInicio(p.video_inicio),
     resultado: String(p.resultado || ''),
     notas: String(p.notas || ''),
     finalizado: p.finalizado ? 1 : 0,

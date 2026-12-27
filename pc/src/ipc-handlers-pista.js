@@ -1,3 +1,4 @@
+import { guardarInicioPartido, minutoAccion } from './utils/minuto-partido.js';
 import { ipcMain, dialog, shell, app } from 'electron';
 import { getDBPista } from './database.js';
 import { exec, execFile, spawn } from 'node:child_process';
@@ -266,6 +267,8 @@ ipcMain.handle('pista:partidos:update', (_event, id, data) => {
   const stmt = db.prepare(`UPDATE partidos_pista SET ${sets} WHERE id = @id`);
   return stmt.run({ ...safeData, id });
 });
+
+ipcMain.handle('pista:partidos:fijarInicio', (_event, id, inicio, mover) => guardarInicioPartido(getDBPista(), { partidos: 'partidos_pista', acciones: 'acciones_pista' }, id, inicio, Boolean(mover)));
 
 ipcMain.handle('pista:partidos:delete', (_event, id) => {
   const db = getDBPista();
@@ -1552,12 +1555,13 @@ ipcMain.handle('pista:acciones:exportCSV', async (_event, partidoId) => {
   });
   if (canceled || !filePath) return null;
 
-  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'equipo', 'dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'codigo', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'video_timestamp', 'es_favorito', 'created_at'];
+  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'equipo', 'dorsal', 'rotacion', 'tipo_accion', 'subtipo', 'resultado', 'codigo', 'zona_origen', 'zona_destino', 'subzona_destino', 'cono_destino', 'video_timestamp', 'minuto_partido', 'es_favorito', 'created_at'];
   const escape = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [cols.join(';')];
+  acciones.forEach(a => { a.minuto_partido = minutoAccion(a.video_timestamp, partido.video_inicio); });
   acciones.forEach(a => lines.push(cols.map(c => escape(a[c])).join(';')));
 
   fs.writeFileSync(filePath, '\ufeff' + lines.join('\n'), 'utf8');
