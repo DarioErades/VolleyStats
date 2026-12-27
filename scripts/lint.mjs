@@ -9,6 +9,8 @@ const carpetas = [
   'scripts',
   'tablet/www/js',
   'tablet/ota-server/src',
+  'tactile/www/js',
+  'tactile/test',
   'servidor-nube/src',
   'servidor-nube/web/js',
   'servidor-nube/test',
