@@ -1,5 +1,6 @@
 import { router } from '../../router.js';
-import { showToast, formatTimestamp, escapeHtml } from '../../utils/helpers.js';
+import { minutoPartido, normalizarInicio } from '../../utils/minuto-partido.js';
+import { showToast, escapeHtml } from '../../utils/helpers.js';
 import { getPrefs, savePrefs } from '../../utils/theme.js';
 import {
   ESQUINAS_POR_DEFECTO,
@@ -111,6 +112,9 @@ export function registerIaPista() {
     }
     let acciones = await window.apiPista.getAccionesPista(partidoId);
     let iaConfig = normalizarIaConfig(partido.ia_config);
+
+    const inicioPartido = normalizarInicio(partido.video_inicio);
+    const minuto = (t) => minutoPartido(t, inicioPartido);
 
     let videoLocalPath = '';
     if (partido.video_tipo === 'local' && partido.video_url) {
@@ -381,7 +385,7 @@ export function registerIaPista() {
         <div class="ia-calib-barra" style="position:static;transform:none;max-width:none;margin-top:8px;">
           <span class="ia-calib-texto">${escapeHtml(paso)}</span>
           <div class="ia-calib-acciones">
-            <label class="ia-calib-desde"><span>Desde</span><input type="number" id="ia-cal-desde" class="form-input ia-num-mini" min="0" step="1" value="${calibrandoDesde}"><span>(${formatTimestamp(calibrandoDesde)})</span></label>
+            <label class="ia-calib-desde"><span>Desde</span><input type="number" id="ia-cal-desde" class="form-input ia-num-mini" step="1" value="${round2(calibrandoDesde - inicioPartido)}"><span>(${minuto(calibrandoDesde)})</span></label>
             ${esquinasBorrador.length < 4 ? '<button type="button" class="btn btn-sm btn-secondary" id="ia-cal-plantilla">Plantilla</button>' : ''}
             <button type="button" class="btn btn-sm btn-secondary" id="ia-cal-limpiar">${icono('restablecer')}</button>
             <button type="button" class="btn btn-sm btn-primary" id="ia-cal-guardar" ${esquinasBorrador.length < 4 ? 'disabled' : ''}>${icono('ok')} Guardar</button>
@@ -389,7 +393,7 @@ export function registerIaPista() {
           </div>
         </div>`;
       barra.querySelector('#ia-cal-desde')?.addEventListener('change', (e) => {
-        calibrandoDesde = Math.max(0, round2(Number(e.target.value) || 0));
+        calibrandoDesde = Math.max(0, round2((Number(e.target.value) || 0) + inicioPartido));
         actualizarBarraCalib();
       });
       barra.querySelector('#ia-cal-plantilla')?.addEventListener('click', () => {
@@ -640,7 +644,7 @@ export function registerIaPista() {
             <div class="ia-calib-lista" style="margin-top:8px;">
               ${iaConfig.calibraciones.map((c, idx) => `
                 <div class="ia-calib-item ${activa?.indice === idx ? 'activa' : ''}">
-                  <button type="button" class="ia-tiempo-ir" data-cal-ir="${c.desde}"><span>Desde ${formatTimestamp(c.desde)}</span></button>
+                  <button type="button" class="ia-tiempo-ir" data-cal-ir="${c.desde}"><span>Desde ${minuto(c.desde)}</span></button>
                   <div class="ia-tiempo-btns">
                     <button type="button" data-cal-edit="${idx}">${icono('editar')}</button>
                     <button type="button" data-cal-del="${idx}">${icono('eliminar')}</button>
@@ -699,7 +703,7 @@ export function registerIaPista() {
                 <div class="ia-card-ataque ${it.estado === 'aplicado' ? 'aplicada' : ''}">
                   <div class="ia-card-cab">
                     <span><strong>#${it.dorsal}</strong> ${it.tipoAccion === 'saque' ? 'SAQ' : 'ATQ'} · S${it.setNumero} (${it.marcador})</span>
-                    <span class="ia-confianza ${it.detectado ? 'alta' : 'baja'}">${it.detectado ? `${formatTimestamp(it.tiempoGolpeo)} (${diff >= 0 ? '+' : ''}${diff}s)` : 'Sin det.'}</span>
+                    <span class="ia-confianza ${it.detectado ? 'alta' : 'baja'}">${it.detectado ? `${minuto(it.tiempoGolpeo)} (${diff >= 0 ? '+' : ''}${diff}s)` : 'Sin det.'}</span>
                   </div>
                   ${it.motivo ? `<div class="ia-nota">${escapeHtml(it.motivo)}</div>` : ''}
                   <div class="ia-card-btns">

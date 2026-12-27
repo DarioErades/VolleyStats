@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   getPartido: (id) => ipcRenderer.invoke('partidos:getById', id),
   createPartido: (data) => ipcRenderer.invoke('partidos:create', data),
   updatePartido: (id, data) => ipcRenderer.invoke('partidos:update', id, data),
+  fijarInicioPartido: (id, inicio, mover) => ipcRenderer.invoke('partidos:fijarInicio', id, inicio, mover),
   deletePartido: (id) => ipcRenderer.invoke('partidos:delete', id),
   movePartidoToCarpeta: (partidoId, carpetaId) => ipcRenderer.invoke('partidos:moveToCarpeta', partidoId, carpetaId),
   // jugadores
@@ -91,6 +92,7 @@ contextBridge.exposeInMainWorld('apiPista', {
   getPartidoPista: (id) => ipcRenderer.invoke('pista:partidos:getById', id),
   createPartidoPista: (data) => ipcRenderer.invoke('pista:partidos:create', data),
   updatePartidoPista: (id, data) => ipcRenderer.invoke('pista:partidos:update', id, data),
+  fijarInicioPartidoPista: (id, inicio, mover) => ipcRenderer.invoke('pista:partidos:fijarInicio', id, inicio, mover),
   deletePartidoPista: (id) => ipcRenderer.invoke('pista:partidos:delete', id),
   movePartidoPistaToCarpeta: (partidoId, carpetaId) => ipcRenderer.invoke('pista:partidos:moveToCarpeta', partidoId, carpetaId),
   importPartidoPistaFromTablet: () => ipcRenderer.invoke('pista:partidos:importFromTablet'),

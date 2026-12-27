@@ -25,6 +25,8 @@ import { crearControladorIA } from '../../utils/ia-pista-ui.js';
 import { normalizarIaConfig, ladoEquipoEnAccion } from '../../utils/ia-pista-geometria.js';
 import { aplicarDesfasesAlGuardar } from '../../utils/ajustes-tiempo-pista.js';
 import { icono } from '../../utils/iconos.js';
+import { abrirInicioPartido } from '../../utils/inicio-partido-ui.js';
+import { aSegundosPartido, aSegundosVideo, minutoAccion, minutoPartido, moverAcciones, normalizarInicio } from '../../utils/minuto-partido.js';
 import { htmlMenu } from '../../utils/menu-desplegable.js';
 import { paraPista } from '../../utils/partido-marcador.js';
 import { htmlSeccionRetransmision, montarEnPagina, retransmision } from '../retransmision.js';
@@ -264,6 +266,7 @@ export function registerScoutingPista() {
         // Estado inicial
         scoutingState = {
             partidoId: params.partidoId,
+            videoNuevo: params.videoNuevo,
             partido,
             roster,
             acciones,
@@ -367,6 +370,7 @@ export function registerScoutingPista() {
         container.style.padding = '16px';
         renderScoutingUI(container);
         iniciarRetransmisionPista();
+        avisarVideoNuevo();
         updateUI(); // aviso de rotación pendiente (de los dos equipos en modo complejo)
         setupVideoPlayer(container);
         abrirYoutubeDescargadoSiExiste();
@@ -447,7 +451,7 @@ async function irASilbato(direccion) {
         return;
     }
     video.currentTime = target;
-    showToast(`Silbato: ${formatTimestamp(target)}`, 'info');
+    showToast(`Silbato: ${minuto(target)}`, 'info');
 }
 
 async function setupWhistleMouseNavigation(videoPath = scoutingState.partido.video_url) {
@@ -510,7 +514,8 @@ function renderScoutingUI(container) {
                     <button class="btn btn-sm btn-secondary" id="btn-ver-informe" title="Ver el informe del partido">${icono('grafico')} Informe</button>
                     ${htmlMenu({ icono: 'video', texto: 'Vídeo', grupos: [{ opciones: [
                         { id: 'btn-generador-videos', icono: 'cinta', texto: 'Generar vídeos', ayuda: 'Resúmenes, puntos o jugadas sueltas' },
-                        { id: 'btn-ia-ataques', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y ajuste de tiempos', oculta: !esModoAvanzado() }
+                        { id: 'btn-ia-ataques', icono: 'ia', texto: 'Análisis con IA', ayuda: 'Direcciones y ajuste de tiempos', oculta: !esModoAvanzado() },
+                        { id: 'btn-inicio-partido', icono: 'cronometro', texto: 'Inicio del partido', ayuda: 'El minuto del vídeo que cuenta como 00:00:00', oculta: !hasVideo }
                     ] }] })}
                     ${htmlMenu({ icono: 'modulos', texto: 'Ver', grupos: [{ titulo: 'Pantalla', opciones: [
                         { id: 'btn-modulos', icono: 'modulos', texto: 'Ventanas', ayuda: 'Cuáles se ven y su distribución' },
@@ -541,6 +546,7 @@ function renderScoutingUI(container) {
         ${renderModals()}
     `;
 
+    document.getElementById('btn-inicio-partido')?.addEventListener('click', elegirInicioPartido);
     setupActionPanelEvents(container);
     setupModalsEvents();
     setupDiseno();
@@ -1109,7 +1115,7 @@ function refrescarModulos() {
         const ultimas = acciones.filter(a => a.tipo_accion !== 'fin_set').slice(-8).reverse();
         pintarModulo('ultimas', ultimas.length ? ultimas.map(a => `
             <div class="mod-ultima ${a.equipo === 'rival' ? 'rival' : ''}">
-                <span class="mod-ultima-t">${formatTimestamp(a.video_timestamp)}</span>
+                <span class="mod-ultima-t">${minutoDe(a)}</span>
                 <strong>${a.dorsal ? `${a.equipo === 'rival' ? '*' : '#'}${a.dorsal}` : ''}</strong>
                 <span>${TIPOS_ACCION_PISTA[a.tipo_accion]?.label || a.tipo_accion}${a.subtipo ? ` · ${escapeHtml(subtipoVisible(a.subtipo))}` : ''}</span>
                 <span class="mod-ultima-res">${a.resultado || ''}</span>
@@ -2597,9 +2603,9 @@ function renderModals() {
                         </div>
                     </div>
                     <div>
-                        <label class="form-label">Tiempo de vídeo (segundos)</label>
+                        <label class="form-label" id="edit-tiempo-etiqueta" for="edit-tiempo">${textoCampoTiempo()}</label>
                         <div style="display:flex;gap:8px;align-items:center;">
-                            <input type="number" id="edit-tiempo" class="form-input" min="0" step="0.01" placeholder="0.00" style="flex:1;">
+                            <input type="number" id="edit-tiempo" class="form-input" step="0.01" placeholder="0.00" style="flex:1;">
                             <button type="button" id="btn-edit-tiempo-actual" class="btn btn-sm btn-secondary" title="Usar el tiempo actual del vídeo">${icono('ubicacion')} Actual</button>
                         </div>
                     </div>
@@ -2998,6 +3004,7 @@ function renderLocalVideoHtml(srcUrl) {
             <button id="btn-play-pause">${icono('reproducir')}</button>
             <div class="video-progress" id="video-progress"><div class="video-progress-bar" id="video-progress-bar"></div></div>
             <span class="video-time" id="video-time">00:00 / 00:00</span>
+            <button id="btn-inicio-video" title="Elegir en qué minuto del vídeo empieza el partido (00:00:00)" aria-label="Inicio del partido">${icono('cronometro')}</button>
             <div style="display:flex; align-items:center; gap:2px; margin-left:8px; margin-right:8px;">
                 <button id="btn-speed-down" style="background:transparent; border:none; color:white; cursor:pointer;" title="Reducir Velocidad">-</button>
                 <span class="speed-indicator" id="speed-indicator" style="min-width:30px; text-align:center;">1x</span>
@@ -3051,7 +3058,7 @@ function seekVideo(seconds) {
 function seekVideoTo(seconds) {
     if (isYoutubeIframePresent()) {
         seekYoutubeTo(seconds);
-        showToast(`Saltando a ${formatTimestamp(seconds)} en YouTube Stream`, 'info');
+        showToast(`Saltando a ${minuto(seconds)} en YouTube Stream`, 'info');
         return;
     }
 
@@ -3059,8 +3066,56 @@ function seekVideoTo(seconds) {
     if (video && Number.isFinite(seconds)) {
         video.currentTime = Math.max(0, seconds);
         video.play().catch(() => {});
-        showToast(`Saltando a ${formatTimestamp(seconds)}`, 'info');
+        showToast(`Saltando a ${minuto(seconds)}`, 'info');
     }
+}
+
+const minuto = (t) => minutoPartido(t, scoutingState.partido.video_inicio);
+const minutoDe = (accion) => minutoAccion(accion.video_timestamp, scoutingState.partido.video_inicio);
+
+const textoCampoTiempo = () => (normalizarInicio(scoutingState.partido.video_inicio) ? 'Minuto de partido (segundos)' : 'Tiempo de vídeo (segundos)');
+
+function ponerTextoCampoTiempo() {
+    const etiqueta = document.getElementById('edit-tiempo-etiqueta');
+    if (etiqueta) etiqueta.textContent = textoCampoTiempo();
+}
+
+function pintarRelojVideo() {
+    const video = document.getElementById('local-video');
+    const reloj = document.getElementById('video-time');
+    if (!video || !reloj || !Number.isFinite(video.duration)) return;
+    reloj.textContent = `${minuto(video.currentTime)} / ${minuto(video.duration)}`;
+    reloj.title = normalizarInicio(scoutingState.partido.video_inicio) ? `Minuto de partido. En el vídeo: ${formatTimestamp(video.currentTime)}` : '';
+}
+
+function elegirInicioPartido() {
+    if (scoutingState.wizardModalAbierto) return;
+    const estado = scoutingState;
+    document.getElementById('local-video')?.pause();
+    estado.wizardModalAbierto = true;
+    abrirInicioPartido({
+        contenedor: document.querySelector('.scouting-layout').parentElement,
+        inicio: estado.partido.video_inicio,
+        acciones: estado.acciones,
+        tiempoActual: getVideoTimestamp,
+        duracion: () => document.getElementById('local-video')?.duration || 0,
+        mover: Boolean(estado.videoNuevo),
+        guardar: async (inicio, mover) => {
+            const anterior = normalizarInicio(estado.partido.video_inicio);
+            estado.partido.video_inicio = await window.apiPista.fijarInicioPartidoPista(estado.partidoId, inicio, mover);
+            if (mover) estado.acciones = moverAcciones(estado.acciones, estado.partido.video_inicio - anterior);
+            estado.videoNuevo = false;
+            refreshTimelineAndStats();
+            ponerTextoCampoTiempo();
+            pintarRelojVideo();
+        },
+        alCerrar: () => { estado.wizardModalAbierto = false; }
+    });
+}
+
+function avisarVideoNuevo() {
+    if (!scoutingState.videoNuevo) return;
+    showToast('Has cambiado de vídeo: marca su inicio en Vídeo > Inicio del partido para recolocar las acciones', 'info');
 }
 
 function getVideoTimestamp() {
@@ -3130,15 +3185,15 @@ function setupVideoPlayer(container) {
     const video = document.getElementById('local-video');
     if (!video) return;
     const playPause = document.getElementById('btn-play-pause');
+    document.getElementById('btn-inicio-video')?.addEventListener('click', elegirInicioPartido);
     const progress = document.getElementById('video-progress');
     const progressBar = document.getElementById('video-progress-bar');
-    const timeDisplay = document.getElementById('video-time');
 
     video.addEventListener('timeupdate', () => {
         if (!video.duration || !Number.isFinite(video.duration)) return;
         const pct = (video.currentTime / video.duration) * 100;
         progressBar.style.width = pct + '%';
-        timeDisplay.textContent = `${formatTimestamp(video.currentTime)} / ${formatTimestamp(video.duration)}`;
+        pintarRelojVideo();
         guardarPosicionActual(false);
     });
     video.addEventListener('play', () => playPause.innerHTML = icono('pausa'));
@@ -4069,8 +4124,8 @@ function renderRallyTimeline(rally) {
         else if (a.tipo_accion === 'tiempo_muerto') { who = icono('cronometro'); resBadge = ''; }
         else if (a.tipo_accion === 'cambio') { who = `${icono('cambio')} CAMBIO`; resBadge = ''; }
         return `
-            <div class="timeline-item ${resClass} ${deRival ? 'accion-rival' : ''}" data-id="${a.id}" data-timestamp="${a.video_timestamp}" style="display:flex; align-items:center; gap:8px; padding:8px 12px; cursor:pointer;" title="Haz clic para saltar al minuto ${formatTimestamp(a.video_timestamp)} en el vídeo">
-                <span class="timestamp" data-timestamp="${a.video_timestamp}" style="cursor:pointer; text-decoration:underline; font-weight:bold;">${formatTimestamp(a.video_timestamp)}</span>
+            <div class="timeline-item ${resClass} ${deRival ? 'accion-rival' : ''}" data-id="${a.id}" data-timestamp="${a.video_timestamp}" style="display:flex; align-items:center; gap:8px; padding:8px 12px; cursor:pointer;" title="Haz clic para saltar al minuto ${minutoDe(a)} en el vídeo">
+                <span class="timestamp" data-timestamp="${a.video_timestamp}" style="cursor:pointer; text-decoration:underline; font-weight:bold;">${minutoDe(a)}</span>
                 <strong class="${deRival ? 'texto-rival' : ''}" style="${deRival ? '' : 'color:var(--accent);'} font-weight:bold;">${who}</strong>
                 <span>${abbr}</span>
                 ${a.subtipo ? `<span style="color:var(--text-secondary);">· ${escapeHtml(subtipoVisible(a.subtipo))}</span>` : ''}
@@ -4240,7 +4295,7 @@ function abrirEdicionAccion(id) {
     const tipo = TIPOS_EDITABLES.includes(accion.tipo_accion) ? accion.tipo_accion : 'ataque';
     document.getElementById('edit-tipo').value = tipo;
     document.getElementById('edit-dorsal').value = accion.dorsal ?? '';
-    document.getElementById('edit-tiempo').value = Number(accion.video_timestamp || 0).toFixed(2);
+    document.getElementById('edit-tiempo').value = aSegundosPartido(accion.video_timestamp, scoutingState.partido.video_inicio);
     const selOri = document.getElementById('edit-zona-origen');
     const selDst = document.getElementById('edit-zona-destino');
     const selSub = document.getElementById('edit-subzona-destino');
@@ -4662,14 +4717,15 @@ function setupModalsEvents() {
     });
     document.getElementById('btn-edit-tiempo-actual')?.addEventListener('click', () => {
         const inp = document.getElementById('edit-tiempo');
-        if (inp) inp.value = Math.max(0, Number(getVideoTimestamp()) || 0).toFixed(2);
+        if (inp) inp.value = aSegundosPartido(getVideoTimestamp(), scoutingState.partido.video_inicio);
     });
 
     document.getElementById('btn-save-edit')?.addEventListener('click', async () => {
         if (!scoutingState.editingActionId) return;
         const accion = scoutingState.acciones.find(a => a.id === scoutingState.editingActionId);
         if (!accion) return;
-        const tiempo = parseFloat(document.getElementById('edit-tiempo').value);
+        const campoTiempo = document.getElementById('edit-tiempo');
+        const tiempo = campoTiempo.validity.badInput ? NaN : aSegundosVideo(campoTiempo.value, scoutingState.partido.video_inicio);
         if (!Number.isFinite(tiempo) || tiempo < 0) {
             showToast('Introduce un tiempo de vídeo válido', 'warning');
             return;
@@ -4854,6 +4910,7 @@ function setupModalsEvents() {
         }
 
         await window.apiPista.updatePartidoPista(scoutingState.partidoId, { torneo, fase, llevar_rotaciones, video_tipo, video_url, modo_scouting, ...extraRival });
+        const videoNuevo = Boolean(video_url) && video_url !== scoutingState.partido.video_url && scoutingState.acciones.some(a => Number(a.video_timestamp) > 0);
         scoutingState.partido.torneo = torneo;
         scoutingState.partido.fase = fase;
         scoutingState.partido.llevar_rotaciones = llevar_rotaciones;
@@ -4865,7 +4922,7 @@ function setupModalsEvents() {
         showToast('Ajustes guardados', 'success');
 
         // Recargamos el scouting para aplicar los ajustes y recargar el reproductor
-        router.navigate('scouting-pista', { partidoId: scoutingState.partidoId });
+        router.navigate('scouting-pista', { partidoId: scoutingState.partidoId, videoNuevo });
     });
 
     // 4b. Lineup Set Modal
@@ -5123,7 +5180,7 @@ function setupModalsEvents() {
             ? `${seleccion.length} puntos`
             : `${seleccion.length} jugadas${puntoEnteroActivo() ? ' · se exportará el punto entero de cada una' : ''}`;
         preview.innerHTML = `<strong style="font-size:12px;">${nota}</strong>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${seleccion.slice(0, 12).map(a => `<button type="button" class="btn btn-sm btn-secondary btn-preview-video" data-time="${a.video_timestamp}" style="padding:4px 7px;">${formatTimestamp(a.video_timestamp)} · ${TIPOS_ACCION_PISTA[a.tipo_accion]?.abbr || a.tipo_accion}</button>`).join('')}${seleccion.length > 12 ? `<span style="font-size:12px; color:var(--text-muted); align-self:center;">+${seleccion.length - 12} más</span>` : ''}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${seleccion.slice(0, 12).map(a => `<button type="button" class="btn btn-sm btn-secondary btn-preview-video" data-time="${a.video_timestamp}" style="padding:4px 7px;">${minutoDe(a)} · ${TIPOS_ACCION_PISTA[a.tipo_accion]?.abbr || a.tipo_accion}</button>`).join('')}${seleccion.length > 12 ? `<span style="font-size:12px; color:var(--text-muted); align-self:center;">+${seleccion.length - 12} más</span>` : ''}</div>
             <p style="font-size:11px; color:var(--text-muted); margin:8px 0 0;">Pulsa una jugada para llevar el vídeo a ese momento antes de exportar.</p>`;
         preview.querySelectorAll('.btn-preview-video').forEach(btn => btn.addEventListener('click', () => seekVideoTo(Number(btn.dataset.time))));
     };

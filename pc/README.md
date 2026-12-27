@@ -13,6 +13,7 @@ Aplicación de escritorio multiplataforma para scouting, análisis táctico, ví
 ### Vídeo y generador de clips
 - Reproducción de vídeo **local** (streaming por protocolo `local-video://`) y **YouTube** (reproductor embebido o descarga local cacheada con `yt-dlp`).
 - Atajos de teclado configurables, avance/retroceso rápido, cámara lenta, aceleración momentánea y detección de silbatos.
+- **Inicio del partido**: eliges qué minuto del vídeo es el `00:00:00` y las acciones se muestran en minuto de partido (Vídeo > Inicio del partido). Si cambias de vídeo, las acciones se pueden mover con el nuevo inicio.
 - Generador de vídeos y *highlights* con `ffmpeg`: filtrado por jugador, complejo, acción o resultado, portada opcional, tarjeta de jugadas y **marcador gráfico personalizable** superpuesto.
 
 ### Informes, estadísticas y sincronización

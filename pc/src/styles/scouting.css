@@ -1112,3 +1112,18 @@ input:checked + .toggle-slider:before {
 
 .cambio-campo-linea { text-align: center; padding: 4px; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
 .tipos-saque { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+
+/* Inicio del partido */
+.inicio-partido { max-width: min(500px, 90vw); }
+.inicio-partido-cuerpo { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.inicio-partido-cuerpo p { margin: 0; }
+.inicio-partido-fila { display: flex; gap: 8px; margin-top: 4px; }
+.inicio-partido-fila .form-input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.inicio-partido-fila .btn { white-space: nowrap; }
+.inicio-partido-opciones { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.inicio-partido-opciones label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.inicio-partido-opciones label:has(:checked) { border-color: var(--accent-primary); }
+.inicio-partido-opciones b { display: block; font-size: 14px; color: var(--text-primary); }
+.inicio-partido-opciones small { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.inicio-partido-error { font-size: 13px; color: var(--danger, #ef4444); }
+.inicio-partido-pie { gap: 8px; }

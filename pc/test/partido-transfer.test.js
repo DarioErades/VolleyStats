@@ -138,7 +138,7 @@ test('exportar e importar un partido de pista a mitad de scout conserva todo el 
   const partidoId = dbOrigen.insertar('partidos_pista', {
     fecha: '2026-12-23', torneo: 'Liga', fase: 'J5', equipo_id: equipoId,
     equipo_nombre: 'CV Local', rival_nombre: 'CV Rival',
-    video_tipo: 'local', video_url: 'C:\\videos\\partido.mp4',
+    video_tipo: 'local', video_url: 'C:\\videos\\partido.mp4', video_inicio: 61.5,
     resultado: '14-12', resultado_parciales: '', notas: 'Nota en curso', finalizado: 0,
     llevar_rotaciones: 1, rotaciones_iniciales: JSON.stringify({ 1: { 1: 7, 2: 12 }, 2: { 1: 12, 2: 7 } }),
     calidad_ignorados: '[]', origen_uid: null, tiempo_jugado: null,
@@ -189,6 +189,7 @@ test('exportar e importar un partido de pista a mitad de scout conserva todo el 
   assert.equal(pDest.finalizado, 0);
   assert.equal(pDest.resultado, '14-12');
   assert.equal(pDest.video_url, '');
+  assert.equal(pDest.video_inicio, 61.5);
   assert.equal(pDest.modo_scouting, 'complejo');
   assert.equal(pDest.llevar_rotaciones, 1);
 
@@ -209,7 +210,7 @@ test('exportar e importar un partido de playa conserva acciones, youtube y devue
   const partidoId = dbOrigen.insertar('partidos', {
     fecha: '2026-12-23', torneo: 'Open', fase: 'Semis',
     jugador1_nombre: 'Ana', jugador2_nombre: 'Bea', jugador1_lado: '2',
-    video_tipo: 'youtube', video_url: 'https://youtu.be/abc123',
+    video_tipo: 'youtube', video_url: 'https://youtu.be/abc123', video_inicio: 754,
     resultado: '1-0', notas: 'Vamos bien', finalizado: 0
   }).lastInsertRowid;
 
@@ -241,6 +242,7 @@ test('exportar e importar un partido de playa conserva acciones, youtube y devue
   const pDest = dbDestino.prepare('SELECT * FROM partidos WHERE id = ?').get(imp.partidoId);
   assert.equal(pDest.video_tipo, 'youtube');
   assert.equal(pDest.video_url, 'https://youtu.be/abc123');
+  assert.equal(pDest.video_inicio, 754);
   assert.equal(pDest.jugador1_lado, '2');
 
   const accDest = dbDestino.tablas.acciones.filter((a) => a.partido_id === imp.partidoId);

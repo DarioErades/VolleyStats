@@ -1,3 +1,4 @@
+import { guardarInicioPartido, minutoAccion } from './utils/minuto-partido.js';
 import { ipcMain, dialog, BrowserWindow, shell, app } from 'electron';
 import { getDB } from './database.js';
 import { exec, execFile, spawn } from 'node:child_process';
@@ -160,6 +161,8 @@ ipcMain.handle('partidos:update', (_event, id, data) => {
   const stmt = db.prepare(`UPDATE partidos SET ${sets} WHERE id = @id`);
   return stmt.run({ ...safeData, id });
 });
+
+ipcMain.handle('partidos:fijarInicio', (_event, id, inicio, mover) => guardarInicioPartido(getDB(), { partidos: 'partidos', acciones: 'acciones' }, id, inicio, Boolean(mover)));
 
 ipcMain.handle('partidos:delete', (_event, id) => {
   const db = getDB();
@@ -838,12 +841,13 @@ ipcMain.handle('acciones:exportCSV', async (_event, partidoId) => {
   });
   if (canceled || !filePath) return null;
 
-  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'jugador_nombre', 'complejo', 'tipo_accion', 'tipo_saque', 'subtipo', 'detalle', 'resultado', 'video_timestamp', 'es_favorito', 'created_at'];
+  const cols = ['id', 'set_numero', 'marcador_local', 'marcador_rival', 'jugador_nombre', 'complejo', 'tipo_accion', 'tipo_saque', 'subtipo', 'detalle', 'resultado', 'video_timestamp', 'minuto_partido', 'es_favorito', 'created_at'];
   const escape = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [cols.join(';')];
+  acciones.forEach(a => { a.minuto_partido = minutoAccion(a.video_timestamp, partido.video_inicio); });
   acciones.forEach(a => lines.push(cols.map(c => escape(a[c])).join(';')));
 
   fs.writeFileSync(filePath, '\ufeff' + lines.join('\n'), 'utf8');

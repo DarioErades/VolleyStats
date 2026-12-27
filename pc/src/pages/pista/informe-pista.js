@@ -1,5 +1,5 @@
 import { router } from '../../router.js';
-import { showToast, formatDate, formatTimestamp, escapeHtml, coloresTemaGrafico } from '../../utils/helpers.js';
+import { showToast, formatDate, escapeHtml, coloresTemaGrafico } from '../../utils/helpers.js';
 import { TIPOS_ACCION_PISTA } from '../../utils/constants-pista.js';
 import { calcularStatsPista, calcularTiempoJugadoPista, detectarPatronesPista } from '../../utils/stats-calculator-pista.js';
 import { validarDatosPista } from '../../utils/data-validation-pista.js';
@@ -9,6 +9,7 @@ import { leerRosterRival } from '../../utils/codigos-pista.js';
 import { montarPanelMapasZonas } from '../../utils/mapas-zonas-pista.js';
 import { montarMapaTrayectoriasColocacion } from '../../utils/mapa-trayectorias-pista.js';
 import { elegirSeccionesPdf, filtrarSeccionesPdf } from '../../utils/pdf-secciones.js';
+import { minutoAccion } from '../../utils/minuto-partido.js';
 import { icono } from '../../utils/iconos.js';
 import { htmlMenu } from '../../utils/menu-desplegable.js';
 
@@ -34,7 +35,7 @@ function construirLineaPuntos(acciones) {
 
 // Marcador punto a punto por set: una casilla por punto con el resultado acumulado (igual que en
 // la app de tablet), más la racha máxima y la mayor ventaja de cada equipo.
-function renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival) {
+function renderMarcadorPuntoAPunto(inicio, rallies, nombreLocal, nombreRival) {
     const sets = [...new Set(rallies.map(r => r.set))].sort((a, b) => a - b);
     if (!sets.length) return '<p class="report-stat-sublabel">Sin puntos registrados.</p>';
 
@@ -48,7 +49,7 @@ function renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival) {
             const num = equipo === 'local' ? r.marcador.local : r.marcador.rival;
             const color = equipo === 'local' ? '#10b981' : '#ef4444';
             return gana
-                ? `<span title="${formatTimestamp(r.acciones[r.acciones.length - 1]?.video_timestamp || 0)}" style="display:inline-block; width:26px; height:26px; line-height:26px; text-align:center; background:${color}; color:#fff; border-radius:4px; font-size:11px; font-weight:700; margin:1px;">${num}</span>`
+                ? `<span title="${minutoAccion(r.acciones[r.acciones.length - 1]?.video_timestamp || 0, inicio)}" style="display:inline-block; width:26px; height:26px; line-height:26px; text-align:center; background:${color}; color:#fff; border-radius:4px; font-size:11px; font-weight:700; margin:1px;">${num}</span>`
                 : `<span style="display:inline-block; width:26px; height:26px; margin:1px;"></span>`;
         };
         return `
@@ -444,7 +445,7 @@ export function registerInformePista() {
 
                 <div class="report-section" style="margin-top: 24px;" data-pdf-sec="marcador">
                     <h2 class="report-section-title">${icono('lista', 18)} Marcador Punto a Punto</h2>
-                    ${renderMarcadorPuntoAPunto(rallies, nombreLocal, nombreRival)}
+                    ${renderMarcadorPuntoAPunto(partido.video_inicio, rallies, nombreLocal, nombreRival)}
                 </div>
             </div>
         `;
@@ -454,7 +455,7 @@ export function registerInformePista() {
             if (!list) return;
             const selected = actionsForReview(acciones, currentReviewCategory);
             list.innerHTML = selected.length
-                ? selected.slice(0, 30).map(action => `<div class="timeline-item" style="display:flex; gap:10px;"><span class="timestamp">${formatTimestamp(action.video_timestamp)}</span><strong>#${Number(action.dorsal) || '-'}</strong><span>${escapeHtml(TIPOS_ACCION_PISTA[action.tipo_accion]?.label || action.tipo_accion)} · ${escapeHtml(action.subtipo || action.resultado || '')}</span></div>`).join('')
+                ? selected.slice(0, 30).map(action => `<div class="timeline-item" style="display:flex; gap:10px;"><span class="timestamp">${minutoAccion(action.video_timestamp, partido.video_inicio)}</span><strong>#${Number(action.dorsal) || '-'}</strong><span>${escapeHtml(TIPOS_ACCION_PISTA[action.tipo_accion]?.label || action.tipo_accion)} · ${escapeHtml(action.subtipo || action.resultado || '')}</span></div>`).join('')
                 : '<span class="report-stat-sublabel">No hay jugadas en esta cola.</span>';
         };
         renderReviewQueue();
