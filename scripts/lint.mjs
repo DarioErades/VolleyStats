@@ -13,6 +13,7 @@ const carpetas = [
   'tactile/test',
   'servidor-nube/src',
   'servidor-nube/web/js',
+  'servidor-nube/web/directo',
   'servidor-nube/test',
 ];
 
