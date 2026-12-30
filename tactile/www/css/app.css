@@ -154,6 +154,8 @@ input::placeholder { color: #8ba3a4; }
 .equipo-nombre small { grid-column: 1 / -1; color: var(--tenue); font-size: 14px; }
 .tanteos { display: flex; align-items: center; gap: 12px; }
 .tanteo { position: relative; min-width: 98px; height: 54px; display: grid; place-items: center; background: var(--c); color: var(--t); border-radius: 8px; }
+.tanteo:disabled { opacity: 1; }
+.tanteo:active:not(:disabled) { filter: brightness(1.25); }
 .tanteo b { font: 700 42px/1 var(--condensada); font-variant-numeric: tabular-nums; }
 .tanteo .ico { position: absolute; top: 4px; right: 4px; }
 .sets { display: grid; justify-items: center; line-height: 1.15; }

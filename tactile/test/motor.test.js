@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { faltasDePosicion, formacion } from '../www/js/formaciones.js';
-import { calcularEstado, enPista, posicionColocador } from '../www/js/partido.js';
+import { faltasDePosicion, formacion, girarHasta, montar51 } from '../www/js/formaciones.js';
+import { calcularEstado, colocar, enPista, ordenEquipo, posicionColocador } from '../www/js/partido.js';
 import { completar, corregirValor, llamadaEn, quitarUltimo, ganadorPorValor, interpretar, proponerGanador, situar, valorar } from '../www/js/jugada.js';
 import { crearCortador } from '../www/js/trazo.js';
 import { MAPAS } from '../www/js/criterio.js';
@@ -305,4 +305,60 @@ test('tras recepción o defensa negativa el ataque es bola alta, también el del
   const { toques } = jugar(partidoPrueba(), SAQUE, [RECIBE_BIEN[0], en('V', 4.5, 5)], [en('V', 4.5, 5), en('V', 4.4, 2)], [en('V', 4.4, 2), en('L', 2, 7)]);
   assert.equal(valorar(toques)[1], '-');
   assert.equal(toques[3].tempo, 'H');
+});
+
+test('tocar dónde se apoya tras el bloqueo deja bloqueo, defensa y colocación por separado', () => {
+  const hasta = [[en('L', 8, 9.5), en('V', 4.5, 7)], [en('V', 4.5, 7), en('V', 5.8, 1)], [en('V', 5.8, 1), en('V', 1, 2)], [en('V', 1, 2), { x: 9, y: 1.2 }]];
+  const mismo = jugar(partidoPrueba(), ...hasta, [{ x: 9, y: 1.2 }, en('V', 2, 4)], [en('V', 2, 4), en('V', 5.5, 1.5)], [en('V', 5.5, 1.5), en('V', 8, 1)]).toques;
+  assert.equal(mismo.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB VD VE');
+  assert.deepEqual(mismo[5].ini, en('V', 2, 4));
+  assert.equal(valorar(mismo)[3], '!');
+  const otro = jugar(partidoPrueba(), ...hasta, [{ x: 9, y: 1.2 }, en('L', 7, 5)], [en('L', 7, 5), en('L', 5.5, 1.5)]).toques;
+  assert.equal(otro.slice(3).map((t) => t.eq + t.f).join(' '), 'VA LB LD');
+});
+
+test('llevar al colocador a una posición gira a los seis sin cambiar el orden', () => {
+  for (let pos = 1; pos <= 6; pos++) {
+    const seis = girarHasta([1, 2, 3, 4, 5, 6], 3, pos);
+    assert.equal(seis[pos - 1], 3);
+    assert.equal(seis[pos % 6], 4);
+  }
+});
+
+test('montar el 5-1 cruza a los puestos y no mueve al colocador', () => {
+  const p = partidoPrueba();
+  const { campo } = calcularEstado(p);
+  const rol = (d) => p.equipos.L.jugadores.find((j) => j.dorsal === d).rol;
+  const lio = [2, 5, 1, 3, 6, 4];
+  const a = montar51(lio, rol, 1, 'A');
+  const b = montar51(lio, rol, 1, 'B');
+  assert.equal(a[2], 1);
+  assert.deepEqual([3, 4, 5, 0, 1].map((i) => rol(a[i])), ['Receptor', 'Central', 'Opuesto', 'Receptor', 'Central']);
+  assert.deepEqual([3, 4, 5, 0, 1].map((i) => rol(b[i])), ['Central', 'Receptor', 'Opuesto', 'Central', 'Receptor']);
+  assert.equal(ordenEquipo(p, 'L', { ...campo.L, jugadores: b }), 'B');
+  assert.deepEqual([...montar51([1, 2, 3, 4, 5, 8], rol, 1, 'A')].sort(), [1, 2, 3, 4, 5, 8]);
+});
+
+test('doble cambio: coloca el que entra, o quien se elija, y se deshace al volver', () => {
+  const p = partidoPrueba();
+  p.eventos.push({ t: 'cambio', eq: 'L', sale: 1, entra: 9 }, { t: 'cambio', eq: 'L', sale: 4, entra: 8, colocador: 8, doble: true });
+  let { L } = calcularEstado(p).campo;
+  assert.deepEqual([L.jugadores, L.colocador, posicionColocador(L)], [[9, 2, 3, 8, 5, 6], 8, 4]);
+  p.eventos.push({ t: 'cambio', eq: 'L', sale: 8, entra: 4 }, { t: 'cambio', eq: 'L', sale: 9, entra: 1, colocador: 1, doble: true });
+  ({ L } = calcularEstado(p).campo);
+  assert.deepEqual([L.jugadores, L.colocador], [[1, 2, 3, 4, 5, 6], 1]);
+  p.eventos.splice(-2, 2);
+  p.eventos.at(-1).colocador = 9;
+  ({ L } = calcularEstado(p).campo);
+  assert.equal(L.colocador, 9);
+  assert.equal(Object.keys(colocar(p, 'L', L, { fase: 'ataque' })).length, 6);
+});
+
+test('puntos sueltos sin jugada: cuentan, rotan y salen en el dvw', () => {
+  const p = partidoPrueba();
+  for (const gana of ['V', 'V', 'L']) p.eventos.push({ t: 'punto', gana, toques: [], hora: 1e12 });
+  const e = calcularEstado(p);
+  assert.deepEqual([e.puntos, e.saca], [{ L: 1, V: 2 }, 'L']);
+  assert.equal(posicionColocador(e.campo.V), 6);
+  assert.match(generarDVW(p), /^\*p01:02/m);
 });

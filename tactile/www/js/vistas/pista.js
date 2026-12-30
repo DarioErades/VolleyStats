@@ -5,9 +5,10 @@ import { crearCortador } from '../trazo.js';
 import { aEquipo, dentro, distancia, ladoDe, RED, rival, subzona, zona } from '../geometria.js';
 import {
   CENTRAL, cercano, combinacion, completar, corregirValor, esperaBloqueo, esperaCentral, FUNDAMENTOS, GOLPES, interpretar, llamadaEn, posesion, proponerGanador, quitarUltimo,
-  sitiosCentral, situar, TEMPOS, ultimoSaque, valorar
+  sitiosCentral, situar, soltarContradicciones, TEMPOS, ultimoSaque, valorar
 } from '../jugada.js';
 import { calcularEstado, inicioPartido, jugadorDe, ladoGirado, nombreCorto, posiblesLiberos, posicionColocador, reloj, rolDe, ROLES_JUGADOR, segundosDe } from '../partido.js';
+import { girarHasta, montar51, puestoDesdeColocador } from '../formaciones.js';
 import { abrirHoja, alTocar, aviso, claseValor, confirmar, esc, icono, tinta } from '../ui.js';
 import { aDibujo, deDibujo, fichas, marcasCentral, marcaSaque, rejilla, suelo, trazos, VISTA } from './dibujo.js';
 import { botonesValor, editarToque, revisarPunto } from './revision.js';
@@ -55,12 +56,12 @@ export default function pista(app, { id }, ir) {
       const enJuego = !estado.setTerminado;
       return `<div class="equipo-marcador ${i ? 'derecha' : ''}">
         <button class="equipo-nombre" data-a="rotacion" data-eq="${eq}" aria-label="Cambiar la rotación de ${esc(nombre)}" ${enJuego ? '' : 'disabled'}><i class="punto-color" style="background:${color}"></i><b>${esc(nombre)}</b>
-          <small>${icono('girar', 14)} Colocador en P${posicionColocador(estado.campo[eq])}</small></button>
+          <small>${icono('girar', 14)} Coloca el ${estado.campo[eq].colocador} en P${posicionColocador(estado.campo[eq])}</small></button>
         <button class="boton" data-a="cambio" data-eq="${eq}" ${enJuego ? '' : 'disabled'}>${icono('cambio')}<span>${estado.cambios[eq]}</span></button>
         <button class="boton" data-a="tiempo" data-eq="${eq}" aria-label="Tiempo muerto" ${enJuego ? '' : 'disabled'}>${icono('tiempo')}<span>${estado.tiempos[eq]}</span></button>
       </div>`;
     };
-    const tanteo = (eq) => `<span class="tanteo" style="--c:${partido.equipos[eq].color};--t:${tinta(partido.equipos[eq].color)}">${estado.saca === eq ? icono('balon', 18) : ''}<b>${estado.puntos[eq]}</b></span>`;
+    const tanteo = (eq) => `<button class="tanteo" data-a="sumar" data-eq="${eq}" aria-label="Punto para ${esc(partido.equipos[eq].nombre)}" ${estado.setTerminado ? 'disabled' : ''} style="--c:${partido.equipos[eq].color};--t:${tinta(partido.equipos[eq].color)}">${estado.saca === eq ? icono('balon', 18) : ''}<b>${estado.puntos[eq]}</b></button>`;
     $('.marcador').innerHTML = `
       <button class="boton cuadrado" data-a="salir" aria-label="Salir al inicio">${icono('atras')}</button>
       ${lado(orden[0], 0)}
@@ -78,7 +79,7 @@ export default function pista(app, { id }, ir) {
     if (estado.setTerminado) return 'Set terminado';
     if (!toques.length && conClics) return origenSaque ? 'Ahora toca donde recibe' : `Saca ${partido.equipos[estado.saca].nombre}: toca desde dónde saca`;
     if (!toques.length) return `Saca ${partido.equipos[estado.saca].nombre}: arrastra desde el fondo hasta quien recibe`;
-    if (esperaBloqueo(toques)) return `Al bloqueo: finaliza si es punto. Si hay rejuego, ${conClics ? 'toca donde deja el balón' : 'arrastra la defensa de'} ${partido.equipos[toques.at(-1).eq].nombre}`;
+    if (esperaBloqueo(toques)) return conClics ? 'Al bloqueo: finaliza si es punto. Si sigue, toca donde se apoya' : `Al bloqueo: finaliza si es punto. Si hay rejuego, arrastra la defensa de ${partido.equipos[toques.at(-1).eq].nombre}`;
     const { eq, contactos, ultimo } = posesion(toques);
     const equipo = partido.equipos[eq].nombre;
     if (contactos === 0) return ultimo.f === 'S' ? `Recepción de ${equipo}: arrastra hasta donde va el balón` : `Defensa de ${equipo}: ${conClics ? 'toca donde la deja' : 'arrastra desde quien la toca'}`;
@@ -109,7 +110,7 @@ export default function pista(app, { id }, ir) {
 
   function pintarRejilla() {
     const p = posesion(toques);
-    const toca = p && p.contactos === 0;
+    const toca = p && p.contactos === 0 && !(conClics && esperaBloqueo(toques));
     $('#rejilla').innerHTML = rejilla(girado(), ajustes.rejilla, partido.criterio, toca ? { eq: p.eq, f: p.ultimo.f === 'S' ? 'R' : 'D' } : null);
   }
 
@@ -342,7 +343,8 @@ export default function pista(app, { id }, ir) {
     if (!origenSaque) return aviso(`Saca ${partido.equipos[estado.saca].nombre}: toca primero desde dónde saca`, 'mal');
     if (anadir(origenSaque, p, origenSaque.t)) cerrarSiToca();
   }
-  const origenClic = () => (esperaBloqueo(toques) ? toques.at(-1).ini : toques.at(-1).fin);
+  // Tras el bloqueo son dos toques: dónde se apoya y a dónde va ese apoyo
+  const origenClic = () => toques.at(-1).fin;
   function quitarClic() {
     clearTimeout(clic?.espera);
     clic = null;
@@ -478,23 +480,55 @@ export default function pista(app, { id }, ir) {
   const chipJugador = (eq, d, clase = '') => `<button class="chip ${clase}" data-a="elegir" data-v="${d}"><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`;
 
   function hojaCambio(eq) {
+    const { jugadores: enCampo, colocador, libero, liberoSaque } = estado.campo[eq];
+    const puesto = (d) => rolDe(partido, eq, d, estado.roles[eq]);
+    const fuera = partido.equipos[eq].jugadores.filter((j) => !enCampo.includes(j.dorsal) && j.rol !== 'Líbero' && ![libero, liberoSaque].includes(j.dorsal)).map((j) => j.dorsal);
+    const opuesto = enCampo.find((_, i) => puestoDesdeColocador(i + 1, posicionColocador(estado.campo[eq])) === 3);
+    const deBanquillo = (rol) => fuera.find((d) => puesto(d) === rol) ?? null;
+    let doble = false;
     let sale = null;
-    const enCampo = estado.campo[eq].jugadores;
-    const fuera = partido.equipos[eq].jugadores.filter((j) => !enCampo.includes(j.dorsal) && j.rol !== 'Líbero' && ![estado.campo[eq].libero, estado.campo[eq].liberoSaque].includes(j.dorsal)).map((j) => j.dorsal);
+    const pareja = [{ sale: colocador, entra: deBanquillo('Opuesto') }, { sale: opuesto, entra: deBanquillo('Colocador') }];
+    let coloca = null;
+    const seis = () => enCampo.map((d) => pareja.find((p) => p.sale === d)?.entra ?? d);
+    const colocara = () => {
+      const lista = seis();
+      return lista.includes(coloca) ? coloca : lista.find((d) => d !== colocador && puesto(d) === 'Colocador') ?? pareja[1].entra;
+    };
+    const chips = (lista, accion, si, i = '', bloqueado = null) => `<div class="chips">${lista.map((d) => `<button class="chip ${d === si ? 'si' : ''}" data-a="${accion}" data-v="${d}" data-i="${i}" ${d === bloqueado ? 'disabled' : ''}><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`).join('')}</div>`;
+    const vacio = '<p class="vacio">No queda nadie en el banquillo.</p>';
+    const simple = () => `<div class="campo"><span>Sale</span>${chips(enCampo, 'sale', sale)}</div>
+      <div class="campo"><span>Entra</span>${fuera.length ? `<div class="chips">${fuera.map((d) => chipJugador(eq, d, sale ? '' : 'usado')).join('')}</div>` : vacio}</div>`;
+    const deDos = () => {
+      if (fuera.length < 2) return '<p class="vacio">Hacen falta dos jugadores en el banquillo.</p>';
+      const listo = pareja.every((p) => p.entra);
+      return `<div class="columnas">${pareja.map((p, i) => `<section><h3>${i ? 'Por el opuesto' : 'Por el colocador'}</h3>
+          <div class="campo"><span>Sale</span>${chips(enCampo, 'saleDoble', p.sale, i, pareja[1 - i].sale)}</div>
+          <div class="campo"><span>Entra</span>${chips(fuera, 'entraDoble', p.entra, i, pareja[1 - i].entra)}</div></section>`).join('')}</div>
+        ${listo ? `<div class="campo"><span>Quién coloca después</span>${chips(seis(), 'coloca', colocara())}</div>` : ''}
+        <div class="acciones"><button class="boton principal" data-a="hacerDoble" ${listo ? '' : 'disabled'}>${icono('cambio')} Hacer el doble cambio</button></div>`;
+    };
     const pintarHoja = (h) => {
-      h.cuerpo.innerHTML = `<div class="campo"><span>Sale</span><div class="chips">${enCampo.map((d) => `<button class="chip ${d === sale ? 'si' : ''}" data-a="sale" data-v="${d}"><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`).join('')}</div></div>
-        <div class="campo"><span>Entra</span>${fuera.length ? `<div class="chips">${fuera.map((d) => chipJugador(eq, d, sale ? '' : 'usado')).join('')}</div>` : '<p class="vacio">No queda nadie en el banquillo.</p>'}</div>`;
+      h.cuerpo.innerHTML = `<div class="segmentos"><button data-a="tipo" data-v="" class="${doble ? '' : 'si'}">Un cambio</button><button data-a="tipo" data-v="1" class="${doble ? 'si' : ''}">Doble cambio</button></div>${doble ? deDos() : simple()}`;
     };
     abrirHoja({
-      titulo: `Cambio de ${partido.equipos[eq].nombre}`,
+      titulo: `Cambio de ${partido.equipos[eq].nombre}`, ancha: true,
       alMontar(h) {
         pintarHoja(h);
-        alTocar(h.cuerpo, (a, { v }) => {
-          if (a === 'sale') { sale = Number(v); return pintarHoja(h); }
-          if (!sale) return aviso('Elige antes quién sale');
-          partido.eventos.push({ t: 'cambio', eq, sale, entra: Number(v), hora: Date.now() });
+        const hacer = (...cambios) => {
+          partido.eventos.push(...cambios.map((c) => ({ t: 'cambio', eq, ...c, hora: Date.now() })));
           h.cerrar();
           actualizar();
+        };
+        alTocar(h.cuerpo, (a, { v, i }) => {
+          if (a === 'tipo') doble = Boolean(v);
+          else if (a === 'sale') sale = Number(v);
+          else if (a === 'saleDoble') pareja[i].sale = Number(v);
+          else if (a === 'entraDoble') pareja[i].entra = Number(v);
+          else if (a === 'coloca') coloca = Number(v);
+          else if (a === 'hacerDoble') return hacer(pareja[0], { ...pareja[1], colocador: colocara(), doble: true });
+          else if (!sale) return aviso('Elige antes quién sale');
+          else return hacer({ sale, entra: Number(v) });
+          pintarHoja(h);
         });
       }
     });
@@ -518,6 +552,8 @@ export default function pista(app, { id }, ir) {
       pintar();
     };
     const puesto = (d) => (d === estado.campo[eq].colocador ? 'Colocador' : rolDe(partido, eq, d, estado.roles[eq]));
+    const montado = (orden) => montar51(estado.campo[eq].jugadores, puesto, estado.campo[eq].colocador, orden);
+    const hayPuestos = () => estado.campo[eq].jugadores.some((d) => d !== estado.campo[eq].colocador && puesto(d));
     const ponerPuesto = (dorsal, rol) => {
       const { jugadores, colocador } = estado.campo[eq];
       if (dorsal === colocador && !jugadores.some((d) => d !== dorsal && puesto(d) === 'Colocador')) {
@@ -527,20 +563,23 @@ export default function pista(app, { id }, ir) {
       refrescar();
     };
     const pintarHoja = (h) => {
-      const { jugadores, libero, liberoSaque } = estado.campo[eq];
+      const { jugadores, colocador, libero, liberoSaque } = estado.campo[eq];
       const fuera = partido.equipos[eq].jugadores.filter((j) => !jugadores.includes(j.dorsal) && j.rol !== 'Líbero' && ![libero, liberoSaque].includes(j.dorsal));
-      h.cuerpo.innerHTML = `<p class="ayuda">${elegido == null ? 'Toca un jugador para cambiar su puesto o para intercambiarlo con otro.' : `Elige el puesto del ${jugadores[elegido]} o toca con quién cambia de sitio.`}</p>
+      h.cuerpo.innerHTML = `<p class="ayuda">${elegido == null ? 'Toca un jugador para cambiar su puesto, intercambiarlo con otro o meter a alguien del banquillo.' : `Elige el puesto del ${jugadores[elegido]} o toca con quién cambia de sitio.`}</p><div class="columnas"><section>
         <div class="rotacion"><div class="rejilla">${[4, 3, 2, 5, 6, 1].map((pos) => {
           const d = jugadores[pos - 1];
           return `<button class="casilla ${elegido === pos - 1 ? 'si' : ''}" data-a="pos" data-v="${pos - 1}"><small>P${pos}${pos === 1 && estado.saca === eq ? ' saca' : ''}</small>${dorsalHtml(d)}<span>${esc(nombreCorto(jugadorDe(partido, eq, d)))}</span><small>${puesto(d) || '&nbsp;'}</small></button>`;
         }).join('')}</div>
         <div class="acciones columna"><button class="boton" data-a="girar" data-v="1">${icono('girar')} Rotar</button><button class="boton" data-a="girar" data-v="-1">${icono('girarIzq')} Rotar atrás</button>
-          <button class="boton" data-a="mover" ${toques.length ? 'disabled' : ''}>${icono('mover')} Mover en la pista</button></div></div>
+          <button class="boton" data-a="mover" ${toques.length ? 'disabled' : ''}>${icono('mover')} Mover en la pista</button></div></div></section><section>
         ${elegido == null ? '' : `<div class="campo"><span>Puesto del ${jugadores[elegido]} desde ahora</span><div class="segmentos">${ROLES_JUGADOR.filter((r) => r !== 'Líbero').map((r) => `<button data-a="puesto" data-v="${r}" class="${puesto(jugadores[elegido]) === r ? 'si' : ''}">${r}</button>`).join('')}</div></div>`}
-        ${fuera.length ? `<div class="campo"><span>Banquillo. Corrige la alineación, no cuenta como cambio</span><div class="chips">${fuera.map((j) => chipJugador(eq, j.dorsal, elegido == null ? 'usado' : '')).join('')}</div></div>` : ''}`;
+        ${elegido != null ? '' : `<div class="campo"><span>Colocador en</span><div class="segmentos">${[1, 2, 3, 4, 5, 6].map((p) => `<button data-a="girarA" data-v="${p}" class="${jugadores[p - 1] === colocador ? 'si' : ''}">P${p}</button>`).join('')}</div></div>
+        <div class="campo"><span>Quién coloca</span><div class="chips">${jugadores.map((d) => `<button class="chip ${d === colocador ? 'si' : ''}" data-a="coloca" data-v="${d}"><b>${d}</b> ${esc(nombreCorto(jugadorDe(partido, eq, d)))}</button>`).join('')}</div></div>
+        <div class="campo"><span>Montar el 5-1. Junto al colocador va</span><div class="segmentos">${[['A', 'Un receptor'], ['B', 'Un central']].map(([o, texto]) => `<button data-a="montar" data-v="${o}" class="${hayPuestos() && String(montado(o)) === String(jugadores) ? 'si' : ''}">${texto}</button>`).join('')}</div></div>`}
+        ${elegido != null && fuera.length ? `<div class="campo"><span>Banquillo. Corrige la alineación, no cuenta como cambio</span><div class="chips">${fuera.map((j) => chipJugador(eq, j.dorsal)).join('')}</div></div>` : ''}</section></div>`;
     };
     abrirHoja({
-      titulo: `Rotación de ${nombre}`,
+      titulo: `Rotación de ${nombre}`, ancha: true,
       pie: '<button class="boton principal" data-cerrar>Listo</button>',
       alMontar(h) {
         pintarHoja(h);
@@ -556,6 +595,13 @@ export default function pista(app, { id }, ir) {
           } else if (a === 'girar') {
             ordenar(v > 0 ? [...lista.slice(1), lista[0]] : [lista[5], ...lista.slice(0, 5)]);
             elegido = null;
+          } else if (a === 'girarA') {
+            ordenar(girarHasta(lista, estado.campo[eq].colocador, Number(v)));
+          } else if (a === 'coloca') {
+            if (Number(v) !== estado.campo[eq].colocador) ponerPuesto(Number(v), 'Colocador');
+          } else if (a === 'montar') {
+            if (!hayPuestos()) return aviso('Pon antes el puesto de cada jugador: toca a uno para elegirlo');
+            ordenar(montado(v));
           } else if (a === 'puesto') {
             if (puesto(lista[elegido]) !== v) ponerPuesto(lista[elegido], v);
           } else if (a === 'elegir') {
@@ -627,6 +673,16 @@ export default function pista(app, { id }, ir) {
     },
     siguienteSet: () => ir('alineacion', { id }),
     finalizar,
+    // Sin repasar: con jugada a medias la cierra para ese equipo y sin jugada suma el punto suelto
+    sumar({ eq }) {
+      if (ajustando || estado.setTerminado) return;
+      const lista = toques.length ? completar(partido, estado, soltarContradicciones(toques, eq), eq) : [];
+      partido.eventos.push({ t: 'punto', gana: eq, toques: lista, hora: Date.now() });
+      toques = [];
+      if (ajustes.vibrar) navigator.vibrate?.(12);
+      actualizar();
+      if (lista.length) aviso(`Punto para ${partido.equipos[eq].nombre}. Con Deshacer vuelve la jugada`);
+    },
     async deshacer() {
       if (origenSaque) {
         origenSaque = null;
@@ -641,12 +697,12 @@ export default function pista(app, { id }, ir) {
       }
       const ultimo = partido.eventos.at(-1);
       if (ultimo.t === 'set') return;
-      if (ultimo.t === 'punto') {
+      if (ultimo.t === 'punto' && ultimo.toques.length) {
         const si = await confirmar({ titulo: 'Deshacer el último punto', texto: `Era para ${partido.equipos[ultimo.gana].nombre}. La jugada vuelve a quedar abierta con sus acciones.`, si: 'Deshacer' });
         if (!si) return;
         toques = ultimo.toques.filter((t) => !t.auto);
       }
-      partido.eventos.pop();
+      if (partido.eventos.pop().doble) partido.eventos.pop();
       actualizar();
     },
     editar({ i }) {
