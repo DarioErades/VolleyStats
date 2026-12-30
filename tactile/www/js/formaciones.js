@@ -37,11 +37,29 @@ const DEFENSA = {
 export const esDelantero = (pos) => pos >= 2 && pos <= 4;
 export const puestoDesdeColocador = (pos, posColocador) => (pos - posColocador + 6) % 6;
 
-export function ordenDe(rolEnPuesto1) {
-  return rolEnPuesto1 === 'Central' ? 'B' : 'A';
+export const rolDePuesto = (orden, puesto) => ROLES[orden][puesto];
+
+// Los seis girados hasta dejar a uno en la posición que se pide
+export function girarHasta(seis, dorsal, pos) {
+  const k = (seis.indexOf(dorsal) - pos + 7) % 6;
+  return seis.map((_, i) => seis[(i + k) % 6]);
 }
 
-export const rolDePuesto = (orden, puesto) => ROLES[orden][puesto];
+// Reordena a los seis en 5-1 sin mover al colocador. Quien no encaja en ningún puesto ocupa los huecos
+export function montar51(seis, puestoDe, colocador, orden = 'A') {
+  const inicio = seis.indexOf(colocador);
+  const resto = [1, 2, 3, 4, 5].map((i) => seis[(inicio + i) % 6]);
+  const sacar = (i) => (i < 0 ? null : resto.splice(i, 1)[0]);
+  const sitios = ROLES[orden].map((rol, i) => (i ? sacar(resto.findIndex((d) => puestoDe(d) === rol)) : colocador));
+  const llenos = sitios.map((d) => d ?? resto.shift());
+  return seis.map((_, i) => llenos[(i - inicio + 6) % 6]);
+}
+
+// El orden que más se parece a los puestos que tienen; si no dicen nada, el A
+export function ordenDeSeis(roles) {
+  const parecido = (orden) => roles.filter((rol, i) => i && rol === ROLES[orden][i]).length;
+  return parecido('B') > parecido('A') ? 'B' : 'A';
+}
 
 const punto = ([u, d]) => ({ u, d });
 

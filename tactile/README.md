@@ -6,7 +6,7 @@ Es una aplicación independiente de [VolleyStats Tablet](../tablet/README.md): s
 
 ## Cómo se anota un punto
 
-Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se separan: levantando el dedo en cada toque, o sin levantarlo en toda la jugada, donde cuenta como toque cada cambio de dirección o parada. El tercer modo es con clics: el saque son dos toques, de dónde sale y dónde se recibe, y después cada acción es un clic donde va el balón, con doble clic para la llamada del central.
+Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se separan: levantando el dedo en cada toque, o sin levantarlo en toda la jugada, donde cuenta como toque cada cambio de dirección o parada. El tercer modo es con clics: el saque son dos toques, de dónde sale y dónde se recibe, y después cada acción es un clic donde va el balón (tras un ataque al bloqueo, uno donde se apoya y otro a donde va ese apoyo), con doble clic para la llamada del central.
 
 1. **Saque**: desde el fondo hasta quien recibe. El receptor es el jugador más cercano al final del trazo.
 2. **Recepción**: hasta donde va el balón. El símbolo sale de la zona en la que cae: `#`, `+`, `!`, `-`, o `/` si se pasa de campo. El equipo se coloca solo en posición de ataque.
@@ -15,7 +15,7 @@ Cada trazo es un toque de balón. En **Ajustes → Anotar** se elige cómo se se
 5. **Ataque**: hasta donde cae el balón. Si acaba en la red es un ataque al bloqueo: al finalizar el punto se apunta bloqueo `#` y ataque `/`. Si se sigue jugando es un rejuego y el balón vuelve a donde se atacó, para que defienda el mismo equipo (bloqueo `!` y ataque `!`). El rebote también se puede dibujar empezando el trazo en la red.
 6. **Defensa**, y vuelta a empezar.
 
-**Finalizar punto** propone el ganador según dónde cayó el último balón y enseña todas las acciones con sus símbolos para corregirlas. Marcador, saque y rotaciones se calculan solos, y corregir un punto antiguo desde el historial los recoloca.
+**Finalizar punto** propone el ganador según dónde cayó el último balón y enseña todas las acciones con sus símbolos para corregirlas. Marcador, saque y rotaciones se calculan solos, y corregir un punto antiguo desde el historial los recoloca. Tocando el marcador de un equipo se le suma el punto sin repasar: con la jugada a medias la cierra a su favor, y sin jugada es un punto suelto.
 
 ## Símbolos automáticos
 
@@ -45,7 +45,7 @@ Lo que se cambia a mano manda siempre sobre lo automático.
 
 ## Rotaciones
 
-`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Se pueden poner dos: uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando. Tocando el nombre del equipo en el marcador se intercambian jugadores, se rota o se cambia el puesto de uno (de opuesto a central, por ejemplo) al momento, incluso a mitad de jugada. **Mover en la pista** guarda para todo el partido la colocación de cada rotación: al empezar el punto, en ataque y en defensa.
+`www/js/formaciones.js` tiene las seis recepciones del 5-1 para los dos órdenes habituales (receptor o central al lado del colocador) y los tests comprueban que ninguna comete falta de posición. El líbero entra por el central zaguero, salvo cuando ese central saca. Se pueden poner dos: uno para los puntos que empiezan recibiendo y otro para los que empiezan sacando. Tocando el nombre del equipo en el marcador se intercambian jugadores, se rota o se cambia el puesto de uno (de opuesto a central, por ejemplo) al momento, incluso a mitad de jugada. Ahí mismo se elige en qué posición está el colocador (los demás giran con él), quién coloca y se monta el 5-1 con los puestos de cada uno. En **Cambio** hay un doble cambio que propone colocador y opuesto por los del banquillo. **Mover en la pista** guarda para todo el partido la colocación de cada rotación: al empezar el punto, en ataque y en defensa.
 
 ## Equipos
 

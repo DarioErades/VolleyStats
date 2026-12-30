@@ -99,8 +99,12 @@ function moverAlBalon(salida, toques) {
   const { ultimo, eq, contactos } = p;
   if (ultimo.f !== 'S') {
     const quien = ultimo.implicito ? toques.at(-2) : ultimo;
-    const autor = salida[quien.eq].find((j) => j.dorsal === quien.j);
-    if (autor) autor.p = { ...quien.ini };
+    const llevar = (t) => {
+      const autor = salida[t.eq].find((j) => j.dorsal === t.j);
+      if (autor) autor.p = { ...t.ini };
+    };
+    llevar(quien);
+    if (ultimo.f === 'B' && toques.at(-2)?.f === 'A') llevar(toques.at(-2));
   }
   if (contactos === 1 && ultimo.eq === eq && dentro(ultimo.fin, 3)) {
     const colocador = salida[eq].find((j) => j.colocador && j.dorsal !== ultimo.j);

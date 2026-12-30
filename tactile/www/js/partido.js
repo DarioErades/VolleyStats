@@ -1,6 +1,6 @@
 import { rival } from './geometria.js';
 import { CRITERIO } from './criterio.js';
-import { esDelantero, formacion, ordenDe, puestoDesdeColocador, rolDePuesto } from './formaciones.js';
+import { esDelantero, formacion, ordenDeSeis, puestoDesdeColocador, rolDePuesto } from './formaciones.js';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -44,13 +44,14 @@ function campoNuevo(partido, eq, { jugadores, libero, liberoSaque, colocador }, 
   return { roles, jugadores: [...jugadores], libero: libero || null, liberoSaque: (liberoSaque === undefined ? libero : liberoSaque) || null, colocador: colocador || deRol || jugadores[0] };
 }
 
-function aplicarCambio(partido, campo, { eq, sale, entra }) {
+function aplicarCambio(partido, campo, { eq, sale, entra, colocador }) {
   const i = campo.jugadores.indexOf(sale);
   if (i < 0) return;
   campo.jugadores[i] = entra;
   const esColocador = (d) => rolDe(partido, eq, d, campo.roles) === 'Colocador';
   if (sale === campo.colocador) campo.colocador = campo.jugadores.find(esColocador) || entra;
   else if (esColocador(entra) && !esColocador(campo.colocador)) campo.colocador = entra;
+  if (colocador && colocador !== campo.colocador && campo.jugadores.includes(colocador)) aplicarPuesto(partido, campo, { eq, dorsal: colocador, rol: 'Colocador' });
 }
 
 // Quien pasa a colocar le deja su puesto al colocador anterior
@@ -58,7 +59,8 @@ function aplicarPuesto(partido, campo, { eq, dorsal, rol }) {
   const antes = campo.jugadores.includes(dorsal) ? campo.colocador : null;
   if (rol === 'Colocador' && antes && antes !== dorsal) {
     const heredado = rolDe(partido, eq, dorsal, campo.roles);
-    if (heredado && heredado !== 'Colocador') campo.roles[antes] = heredado;
+    if (!heredado) delete campo.roles[antes];
+    else if (heredado !== 'Colocador') campo.roles[antes] = heredado;
     campo.colocador = dorsal;
   } else if (dorsal === antes && rol !== 'Colocador') {
     campo.colocador = campo.jugadores.find((d) => d !== dorsal && rolDe(partido, eq, d, campo.roles) === 'Colocador') || antes;
@@ -132,8 +134,8 @@ const esCentral = (partido, eq, dorsal, puesto, orden, roles) => {
 };
 
 export function ordenEquipo(partido, eq, campo) {
-  const siguiente = campo.jugadores[posicionColocador(campo) % 6];
-  return ordenDe(jugadorDe(partido, eq, siguiente)?.rol);
+  const posCol = posicionColocador(campo);
+  return ordenDeSeis(campo.jugadores.map((_, i) => rolDe(partido, eq, campo.jugadores[(posCol - 1 + i) % 6], campo.roles)));
 }
 
 // Los seis que pisan la pista: el líbero entra solo por el central zaguero, menos cuando ese central saca.

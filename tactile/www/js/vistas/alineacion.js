@@ -1,4 +1,5 @@
 import * as almacen from '../almacen.js';
+import { girarHasta, montar51 } from '../formaciones.js';
 import { rival } from '../geometria.js';
 import { calcularEstado, jugadorDe as buscarJugador, rolDe, nombreCorto, posiblesLiberos } from '../partido.js';
 import { alTocar, aviso, esc, icono, tinta } from '../ui.js';
@@ -37,12 +38,13 @@ export default function alineacion(app, { id }, ir) {
   };
   const datos = { L: inicial('L'), V: inicial('V'), saca: anterior ? rival(anterior.saca) : 'L', hueco: null };
 
-  // Con un solo Colocador entre los seis no hay nada que elegir
   const colocadores = (eq) => datos[eq].jugadores.filter((d) => jugadorDe(eq, d)?.rol === 'Colocador');
   const colocador = (eq) => {
     const { jugadores, colocador: elegido } = datos[eq];
     return jugadores.includes(elegido) ? elegido : colocadores(eq)[0] ?? jugadores[0];
   };
+  const montado = (eq, orden) => montar51(datos[eq].jugadores, (d) => jugadorDe(eq, d)?.rol, colocador(eq), orden);
+  const hayPuestos = (eq) => datos[eq].jugadores.some((d) => d !== colocador(eq) && jugadorDe(eq, d)?.rol);
   const chipDe = (accion, eq, d, si, extra = '') =>
     `<button class="chip ${si ? 'si' : ''}" data-a="${accion}" data-eq="${eq}" data-dorsal="${d}" ${extra}><b>${d}</b> ${esc(nombreCorto(jugadorDe(eq, d)))}</button>`;
 
@@ -71,9 +73,11 @@ export default function alineacion(app, { id }, ir) {
         <button class="boton" data-a="rotar" data-eq="${eq}" data-sentido="1">${icono('girar')} Rotar</button>
         <button class="boton" data-a="rellenar" data-eq="${eq}">Rellenar 5-1</button>
       </div>
+      ${seis.length < 6 ? '' : `<div class="chips"><small class="rotulo">Colocador en</small><div class="segmentos">${[1, 2, 3, 4, 5, 6].map((p) => `<button data-a="girarA" data-eq="${eq}" data-pos="${p}" class="${seis[p - 1] === colocador(eq) ? 'si' : ''}">P${p}</button>`).join('')}</div></div>
+      <div class="chips"><small class="rotulo">5-1, junto a él</small><div class="segmentos">${[['A', 'Un receptor'], ['B', 'Un central']].map(([o, texto]) => `<button data-a="montar" data-eq="${eq}" data-orden="${o}" class="${hayPuestos(eq) && String(montado(eq, o)) === String(seis) ? 'si' : ''}">${texto}</button>`).join('')}</div></div>`}
       <p class="ayuda">${datos.hueco?.eq === eq ? `Elige quién va en P${datos.hueco.pos}` : 'Toca una posición y luego un jugador'}</p>
       <div class="chips">${banquillo(eq)}</div>
-      ${colocadores(eq).length === 1 || !seis.length ? '' : `<div class="chips"><small>Quién coloca</small>${seis.map((d) => chipDe('colocador', eq, d, d === colocador(eq))).join('')}</div>`}
+      ${seis.length < 6 ? '' : `<div class="chips"><small class="rotulo">Quién coloca</small>${seis.map((d) => chipDe('colocador', eq, d, d === colocador(eq))).join('')}</div>`}
       ${liberos.length ? [['libero', 'Líbero al recibir'], ['liberoSaque', 'Líbero al sacar']].map(([cual, texto]) => `<div class="chips"><small class="rotulo">${texto}</small>${liberos.map((j) => chipDe('libero', eq, j.dorsal, datos[eq][cual] === j.dorsal, `data-cual="${cual}"`)).join('')}</div>`).join('') : ''}
     </section>`;
   };
@@ -106,6 +110,11 @@ export default function alineacion(app, { id }, ir) {
     rotar({ eq, sentido }) {
       const l = datos[eq].jugadores;
       datos[eq].jugadores = sentido > 0 ? [...l.slice(1), l[0]] : [l[5], ...l.slice(0, 5)];
+    },
+    girarA({ eq, pos }) { datos[eq].jugadores = girarHasta(datos[eq].jugadores, colocador(eq), Number(pos)); },
+    montar({ eq, orden }) {
+      if (!hayPuestos(eq)) return aviso('Este equipo no tiene puestos: se ponen al editar el equipo o ya en la pista');
+      datos[eq].jugadores = montado(eq, orden);
     },
     rellenar({ eq }) { datos[eq].jugadores = rellenar(partido.equipos[eq].jugadores); },
     async empezar() {
